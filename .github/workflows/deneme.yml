@@ -1,0 +1,16 @@
+name: Xcode yetenek denemesi
+on: { push: { paths: ['.github/workflows/deneme.yml'] } }
+permissions: { contents: read }
+jobs:
+  bak:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - run: |
+          xcodebuild -version
+          xcodebuild -help | sed -n '/exportOptionsPlist/,$p'
+          xcrun altool --help 2>&1 || true
+          D="$(xcode-select -p)/.."
+          grep -rlaiE "createAppRecord|CreateApp(Record|StoreConnect)|appRecord" "$D/SharedFrameworks" "$D/Frameworks" "$D/PlugIns" 2>/dev/null | head -20 || true
+          for f in $(grep -rlaiE "createAppRecord|appRecord" "$D/SharedFrameworks" "$D/Frameworks" "$D/PlugIns" 2>/dev/null | head -8); do echo "== $f"; strings -a "$f" | grep -iE "app ?record|/v1/apps" | sort -u | head -60; done
