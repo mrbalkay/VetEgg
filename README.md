@@ -89,4 +89,14 @@ Site Cloudflare gibi bir vekil arkasındaysa nginx `real_ip` ayarını yap; yoks
 npm test
 ```
 
+3B sahne `web/js/stage3d.js` (oda, aletler, bakım hareketleri), `cat3d.js` (kedi ve tüyler) ve `sound.js` (kodla üretilen sesler) içindedir. Ses ve model dosyası yoktur. Ekran kartı 3B'yi desteklemezse çizimli oda açılır; denemek için adrese `?2b` ekle.
+
+`web/js/three.js`, three.js 0.188 (MIT) sürümünün yalnızca kullanılan sınıflarıdır. Yeni bir sınıf gerekirse aşağıdaki listeye ekleyip boş bir klasörde yeniden üret:
+
+```bash
+npm i three@0.188.0 esbuild && echo "export { LISTE } from 'three';" > giris.js && npx esbuild giris.js --bundle --minify --format=esm --target=es2022 --legal-comments=inline --outfile=three.js
+```
+
+LISTE: WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, Vector2, Vector3, Vector4, Color, Quaternion, Raycaster, Plane, ShaderMaterial, MeshLambertMaterial, MeshStandardMaterial, MeshBasicMaterial, BufferGeometry, InstancedBufferGeometry, BufferAttribute, IcosahedronGeometry, SphereGeometry, CylinderGeometry, ConeGeometry, TorusGeometry, PlaneGeometry, BoxGeometry, CircleGeometry, RingGeometry, LatheGeometry, TubeGeometry, ExtrudeGeometry, Shape, CatmullRomCurve3, CanvasTexture, HemisphereLight, DirectionalLight, SRGBColorSpace, PCFShadowMap, DoubleSide, DynamicDrawUsage, RepeatWrapping
+
 Sunucu testleri boş bir MySQL veritabanı ister; nasıl verileceği `test/api.test.js` başında yazar. Kurulum paketi `npm run paket` ile `dist/vetegg.zip` olarak oluşur.

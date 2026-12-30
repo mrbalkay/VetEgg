@@ -92,6 +92,7 @@ const ICON = {
   cicek: '<g fill="#ff7f86"><circle cx="20" cy="11" r="6"/><circle cx="29" cy="18" r="6"/><circle cx="25" cy="28" r="6"/><circle cx="15" cy="28" r="6"/><circle cx="11" cy="18" r="6"/></g><circle cx="20" cy="20" r="5" fill="#ffc53d"/>',
   egg: P('M20 4c8 0 13 12 13 20a13 12 0 0 1-26 0C7 16 12 4 20 4z', '#fff') + '<circle cx="15" cy="18" r="2.5" fill="#ef5a45"/><circle cx="25" cy="25" r="3" fill="#ef5a45"/>',
   phone: P('M11 3h18v34H11z', '#6fd0ea') + P('M18 32h4M20 10v12M15 18l5 5 5-5'),
+  ses: P('M5 15h7l9-8v26l-9-8H5z', '#ffc53d') + P('M26 14q5 6 0 12M30 9q10 11 0 22'),
   menu: P('M7 11h26M7 20h26M7 29h26'),
   tasma: '<ellipse cx="20" cy="16" rx="15" ry="10" fill="none" stroke="#ef5a45" stroke-width="5"/><circle cx="20" cy="29" r="6" fill="#ffc53d"/>',
   asi: P('M12 22L24 10l6 6-12 12z', '#6fd0ea') + P('M15 25L5 35M21 7l12 12M29 13l6-6M32 4l5 5'),

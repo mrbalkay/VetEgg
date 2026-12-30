@@ -54,3 +54,17 @@ Bağımlılıksız HTML/CSS/JS, SVG çizimler; oyun kuralları arayüzden ayrı 
 - **Çocuk güvenliği:** satın almadan ve abonelik yönetiminden önce yetişkin sorusu.
 - **Mağaza kuralları:** uygulamada kod girişi ve dış ödeme bağlantısı yoktur; geri yükleme, yenileme açıklaması, koşullar ve gizlilik vardır. Kodlar hediye olarak yalnızca web sitesinde kalır.
 - **Kapsam dışı:** Android'de abonelik sürerken aylık/yıllık arasında geçiş (iptal edip dönem sonunda diğeri alınır), ücretsiz deneme.
+
+## Sürüm 4: 3B sahne ve ses
+
+Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
+
+- Tara: tarak kedinin üstünde gezer, tüyler tarağın gittiği yöne yatar, dolaşık yerler açılıp parlar, kopan tüyler uçar.
+- Mama: kutu kabın üstünde eğilir, kap dolar. Kedi eğilip yer; çıtırtı, "nyam" ve yutma sesleriyle kaptaki azalır.
+- Oyna: top fırlatılır, fare yerde gezdirilir, olta sallanır. Kedi zıplar ve pati atar.
+- Temizle: her kaka kürekle ayrı alınır. Muayene ve aşı: alet doğru yere tutulur, bulgu sonra gelir.
+- Sevmek: parmağın altındaki tüy hareket eder, kedi mırlar. Buruna dokununca hapşırır, patiye dokununca pati verir.
+- Her işte "Kendiliğinden" ve "Vazgeç" düğmesi vardır; klavye ve ekran okuyucu düğmeleri kalır.
+- Kurallar `engine.js` içinde değişmedi; iş bitince aynı kural çalışır, yarıda bırakılan iş hiçbir şey harcamaz.
+- Yavaş cihazda önce tüy katmanı, sonra çözünürlük azalır. 3B açılamazsa çizimli oda kullanılır.
+- Sesler menüden kapatılır ve seçim cihazda saklanır.

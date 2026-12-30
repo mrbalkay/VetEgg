@@ -25,6 +25,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .stat.mid b { background: var(--yolk); } .stat.low b { background: var(--tomato); } .stat.low { font-weight: 800; }
 
 #scene { flex: 1; position: relative; overflow: clip; container-type: size; }
+#world, #ui, #world canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } #world canvas { touch-action: none; cursor: grab; } #world canvas:active { cursor: grabbing; }
 .room { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sky, .room { transition: filter .8s; }
 .night .room { filter: brightness(.45) saturate(.8) hue-rotate(8deg); }
@@ -108,3 +109,15 @@ dialog p { margin: 6px 0; }
 .items .cat { grid-template-columns: 62px 1fr auto; } .cat > svg { width: 62px; height: 64px; }
 .plain { padding-left: 22px; } a.go { display: inline-flex; align-items: center; color: inherit; text-decoration: none; } a { color: #0b5f67; }
 summary { padding: 10px 0; font-weight: 700; cursor: pointer; }
+
+/* 3B sahne: dokunuşlar tuvale gider, düğmeler klavye ve ekran okuyucu için kalır */
+.g3 #ui, .g3 .intro { pointer-events: none; } .g3 .intro :is(.plate, .go) { pointer-events: auto; } .g3 :is(#egg, #pet, #tray) { pointer-events: none; }
+.g3 .intro #egg { flex: 1 1 0; height: auto; min-height: 0; } .g3.busy #say { display: none; }
+.patient img { height: 190px; } .cat > img { width: 62px; height: 62px; }
+#dock { position: relative; }
+#care { position: absolute; inset: 0; z-index: 1; background: #fff; padding: 10px max(12px, env(safe-area-inset-right), calc(50vw - 380px)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left), calc(50vw - 380px)); display: grid; grid-template-columns: 1fr auto auto; gap: 4px 8px; align-items: center; }
+#care p { grid-column: 1 / -1; margin: 0; font-size: 19px; font-weight: 700; line-height: 1.15; } #care button { min-height: 44px; padding: 0 12px; background: #fff; border-radius: 14px; } #care [data-auto][disabled] { background: #e7eced; }
+#care i { height: 24px; border: var(--line); border-radius: 12px; overflow: hidden; background: var(--sky); } #care b { display: block; height: 100%; width: 0; background: #3bb58a; transition: width .15s; }
+.fx.zz { bottom: auto; font-size: 38px; font-weight: 800; color: #fff; animation: rise 2.4s both; }
+@media (max-width: 480px) { #care button { font-size: 14px; padding: 0 8px; letter-spacing: 0; } }
+@media (max-height: 520px) { .g3 #say { left: 14px; transform: none; max-width: 34%; font-size: 16px; } .g3 #say::after { display: none; } #care { grid-template-columns: auto 1fr auto auto; } #care p { grid-column: auto; } }

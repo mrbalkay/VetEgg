@@ -1,0 +1,328 @@
+// Üç boyutlu kedi: gövde uzaklık fonksiyonlarından örülür, tüyler üst üste binen saydam kabuklarla çizilir.
+// Her köşe kendi tarama yönünü ve dolaşıklığını tutar; tarak ve el bunları gerçekten değiştirir.
+import * as T from './three.js';
+
+const { sin, cos, abs, min, max, hypot, PI, exp, random } = Math;
+export const clamp = (v, a = 0, b = 1) => min(b, max(a, v));
+export const ease = (a, b, rate, dt) => a + (b - a) * (1 - exp(-rate * dt));
+const step = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k / 4; };
+const ball = (x, y, z, cx, cy, cz, r) => hypot(x - cx, y - cy, z - cz) - r;
+const ell = (x, y, z, cx, cy, cz, a, b, c) => { x -= cx; y -= cy; z -= cz; const k0 = hypot(x / a, y / b, z / c), k1 = hypot(x / a / a, y / b / b, z / c / c); return k1 ? k0 * (k0 - 1) / k1 : -min(a, b, c); };
+const noise = (x, y, z) => (sin(x * 5.1 + sin(y * 3.7)) + sin(y * 4.6 + 1.3 + sin(z * 4.1)) + sin(z * 5.3 + 2.1 + sin(x * 3.3))) / 3;
+
+export const COAT = {
+  sari: { a: '#f59a3c', b: '#c9601a', c: '#fff1da', eye: '#7fb23a', stripes: 1 },
+  gri: { a: '#a3b1ba', b: '#5f707b', c: '#f4f7f8', eye: '#d9a520', stripes: 1 },
+  smokin: { a: '#39434d', b: '#242c34', c: '#ffffff', eye: '#b9c93a', tuxedo: 1 },
+  krem: { a: '#f8e6cb', b: '#7b5442', c: '#fffaf0', eye: '#46a4e4', points: 1 },
+  benekli: { a: '#fffaf2', b: '#ee8a34', c: '#fffaf2', eye: '#2fa08f', patches: 1 },
+};
+const SIZE = { yavru: [.76, 1.2], genc: [.9, 1.08], yetiskin: [1.02, 1] };
+
+/* ---------- Biçim ---------- */
+const headSdf = (x, y, z) => {
+  x = abs(x);
+  let d = ell(x, y, z, 0, .03, 0, .66, .55, .55);
+  d = smin(d, ball(x, y, z, .31, -.15, .2, .31), .16);
+  d = smin(d, ball(x, y, z, 0, -.07, .47, .14), .12);
+  d = smin(d, ball(x, y, z, .105, -.2, .52, .145), .07);
+  return smin(d, ball(x, y, z, 0, -.31, .43, .13), .08);
+};
+const bodySdf = (x, y, z) => {
+  x = abs(x);
+  let d = ell(x, y, z, 0, .43, -.12, .52, .43, .48);
+  d = smin(d, ell(x, y, z, 0, .84, .07, .36, .42, .34), .22);
+  d = smin(d, ell(x, y, z, .36, .3, .1, .25, .3, .36), .12);
+  return smin(d, ball(x, y, z, 0, 1.12, .06, .28), .16);
+};
+const pawSdf = (x, y, z) => smin(ell(x, y, z, 0, 0, 0, .15, .11, .24), ell(x, y, z, 0, .01, .12, .155, .115, .14), .06);
+
+function star(detail, [cx, cy, cz], sdf) {
+  const src = new T.IcosahedronGeometry(1, detail).attributes.position, seen = new Map(), pos = [], nor = [], idx = [];
+  for (let i = 0; i < src.count; i++) {
+    const x = src.getX(i), y = src.getY(i), z = src.getZ(i), key = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
+    let n = seen.get(key);
+    if (n === undefined) {
+      n = pos.length / 3; seen.set(key, n);
+      let t = 1.6; for (let k = 0; k < 40; k++) { const d = sdf(cx + x * t, cy + y * t, cz + z * t); t -= d * .85; if (abs(d) < .0008) break; }
+      const px = cx + x * t, py = cy + y * t, pz = cz + z * t, e = .004;
+      const g = new T.Vector3(sdf(px + e, py, pz) - sdf(px - e, py, pz), sdf(px, py + e, pz) - sdf(px, py - e, pz), sdf(px, py, pz + e) - sdf(px, py, pz - e)).normalize();
+      pos.push(px, py, pz); nor.push(g.x, g.y, g.z);
+    }
+    idx.push(n);
+  }
+  return geo(pos, nor, idx);
+}
+function geo(pos, nor, idx) {
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx);
+  if (nor) g.setAttribute('normal', new T.BufferAttribute(new Float32Array(nor), 3)); else g.computeVertexNormals();
+  return g;
+}
+// Halkalardan örülen parça: bacak, kuyruk, kulak
+function rings(n, m, at, down) {
+  const pos = [], idx = [];
+  for (let i = 0; i <= n; i++) for (let j = 0; j < m; j++) pos.push(...at(i / n, j / m * 2 * PI));
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + (j + 1) % m; down ? idx.push(a, b, a + m, b, b + m, a + m) : idx.push(a, a + m, b, b, a + m, b + m); }
+  return geo(pos, null, idx);
+}
+let shapes; // biçimler bir kez hesaplanır, renkler kedi başına
+const getShapes = () => shapes ??= {
+  head: star(18, [0, 0, 0], headSdf), body: star(16, [0, .6, 0], bodySdf), paw: star(8, [0, 0, 0], pawSdf),
+  leg: rings(16, 18, (v, a) => { const r = (.15 - .025 * v + .045 * step(.72, .95, v)) * Math.sqrt(1 - max(0, (v - .9) / .1) ** 2) * (v < .06 ? .4 + v * 10 : 1); return [cos(a) * r, -v * .72, sin(a) * r * (1 + .45 * step(.7, .95, v)) + .06 * step(.7, .95, v)]; }, true),
+  tail: rings(26, 14, (v, a) => { const r = (.085 + .03 * v) * Math.sqrt(1 - max(0, (v - .88) / .12) ** 2); return [cos(a) * r, v * 1.25, sin(a) * r]; }),
+  ear: rings(12, 24, (v, a) => { const w = .225 * (1 - v ** 1.5) ** .85, s = sin(a), d = .12 * (1 - v * .8); return [cos(a) * w + .03 * v, v * .4, s > 0 ? -s * d * .25 - .02 * v : s * d]; }),
+};
+// Yüzeyde bir nokta: burun, ağız ve bıyık buraya oturur
+function onFace(x, y, lift = 0) { let z = 1; for (let k = 0; k < 40; k++) z -= headSdf(x, y, z) * .8; return new T.Vector3(x, y, z + lift); }
+
+/* ---------- Tüy ---------- */
+export const LIGHT = { uKey: { value: new T.Color(1.15, 1.05, .92) }, uSky: { value: new T.Color(.78, .82, .9) }, uGround: { value: new T.Color(.5, .42, .36) }, uDir: { value: new T.Vector3(.45, .75, .6).normalize() }, uTime: { value: 0 } };
+export const QUALITY = { shells: 22 };
+const furVert = `
+attribute vec3 rest, tint, comb; attribute vec2 fur; uniform float uShells, uTime; uniform vec4 uTouch;
+varying vec3 vRest, vTint, vN, vV, vT; varying float vH, vMess, vSkin;
+void main() {
+  float h = float(gl_InstanceID) / max(1., uShells - 1.); vec3 n = normalize(normal);
+  float press = 1. - .7 * smoothstep(uTouch.w, 0., distance(position, uTouch.xyz));
+  vec3 mess = sin(rest.yzx * 17. + sin(rest.zxy * 11.) * 2.2) * fur.y;
+  vec3 wind = vec3(sin(uTime * 1.3 + rest.y * 4.), 0., cos(uTime * 1.1 + rest.x * 4.)) * .05;
+  vec3 bend = comb * 1.15 + mess * 2.1 + wind + vec3(0., -.22, 0.);
+  vec3 p = position + fur.x * press * h * normalize(n + bend * h) * (1. + fur.y * .35);
+  vRest = rest; vTint = tint; vH = h; vMess = fur.y; vSkin = mix(.96, .7, smoothstep(.01, .06, fur.x)); vT = normalize(mat3(modelMatrix) * normalize(n * .5 + bend + 1e-4)); vN = normalize(mat3(modelMatrix) * n);
+  vec4 w = modelMatrix * vec4(p, 1.); vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const furFrag = `
+uniform vec3 uKey, uSky, uGround, uDir; uniform float uDense;
+varying vec3 vRest, vTint, vN, vV, vT; varying float vH, vMess, vSkin;
+vec3 hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+void main() {
+  vec3 q = mat3(.72, .52, -.46, -.36, .85, .39, .59, -.11, .8) * vRest * uDense + .13 * sin(vRest.zxy * uDense * .7), c = floor(q), rnd = hash(c + 40.); float a = 1.;
+  if (vH > .001) {
+    float d = 9., tip = 1.;
+    for (int i = 0; i < 2; i++) { vec3 o = float(i) * vec3(.5), k = floor(q + o), s = hash(k + 40. + float(i) * 17.); float e = length(fract(q + o) - .5 - (s - .5) * .3) / max(.05, .46 * sqrt(max(0., 1. - vH / (.45 + .55 * s.x)))); if (e < d) { d = e; rnd = s; } }
+    float r = 1.;
+    float w = fwidth(d) + .02; a = 1. - smoothstep(r - w, r + w, d); if (a < .35) discard;
+  }
+  vec3 N = normalize(vN), V = normalize(vV), H = normalize(uDir + V);
+  float wrap = dot(N, uDir) * .5 + .5, th = dot(normalize(vT), H);
+  vec3 light = mix(uGround, uSky, N.y * .5 + .5) * .64 + uKey * wrap * wrap * .66;
+  vec3 col = vTint * light * mix(vSkin, 1.06, vH) * (.86 + .28 * rnd.y);
+  col *= 1. - vMess * .24; // dolaşık tüy mat, taranmış tüy parlaktır
+  col += vTint * uKey * pow(sqrt(max(0., 1. - th * th)), 22.) * .3 * vH * (1. - vMess * .8);
+  col += (vTint * .5 + .07) * uSky * pow(1. - max(0., dot(N, V)), 3.) * .45 * vH;
+  gl_FragColor = vec4(col, a);
+  #include <colorspace_fragment>
+}`;
+// Tüyün yarı saydamlığı tuvalin kendisini saydam yapmasın: renk olduğu gibi, alfa toplanarak yazılır.
+const OPAQUE = { blending: 5, blendEquation: 100, blendSrc: 201, blendDst: 200, blendSrcAlpha: 201, blendDstAlpha: 201 };
+const FAR = new T.Vector3(0, -99, 0);
+
+export class Fur {
+  // paint(x,y,z,nx,ny,nz) → { c: Color, len, comb: [x,y,z] }
+  constructor(base, paint, { dense = 40, shells = 1, moving = false } = {}) {
+    const n = base.attributes.position.count, g = this.geo = new T.InstancedBufferGeometry(), P = base.attributes.position, N = base.attributes.normal;
+    g.setIndex(base.index);
+    this.pos = moving ? P.clone() : P; this.nor = moving ? N.clone() : N;
+    const tint = new Float32Array(n * 3), comb = new Float32Array(n * 3), fur = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), o = paint(P.getX(i), P.getY(i), P.getZ(i), nx, ny, nz), [x, y, z] = o.comb ?? [0, -1, 0], k = x * nx + y * ny + z * nz;
+      o.c.toArray(tint, i * 3); comb.set([(x - nx * k) * .55, (y - ny * k) * .55, (z - nz * k) * .55], i * 3); fur[i * 2] = o.len;
+    }
+    g.setAttribute('position', this.pos); g.setAttribute('normal', this.nor); g.setAttribute('rest', P); g.setAttribute('tint', new T.BufferAttribute(tint, 3));
+    this.comb = new T.BufferAttribute(comb, 3); this.fur = new T.BufferAttribute(fur, 2); g.setAttribute('comb', this.comb); g.setAttribute('fur', this.fur);
+    this.share = shells; this.touch = new T.Vector3().copy(FAR);
+    this.mat = new T.ShaderMaterial({ vertexShader: furVert, fragmentShader: furFrag, alphaToCoverage: true, ...OPAQUE, uniforms: { ...LIGHT, uShells: { value: 1 }, uDense: { value: dense }, uTouch: { value: new T.Vector4(0, -99, 0, .001) } } });
+    this.group = new T.Group(); this.mesh = new T.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.group.add(this.mesh);
+    // Gölge ve dokunma için tüysüz kopya
+    const solid = new T.BufferGeometry(); solid.setIndex(base.index); solid.setAttribute('position', this.pos); solid.setAttribute('normal', this.nor);
+    this.skin = new T.Mesh(solid, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); this.skin.castShadow = true; this.skin.userData.fur = this; this.group.add(this.skin);
+    this.quality();
+  }
+  quality() { const n = max(4, Math.round(QUALITY.shells * this.share)); this.geo.instanceCount = n; this.mat.uniforms.uShells.value = n; }
+  setMess(v) { const a = this.fur.array, p = this.geo.attributes.rest; for (let i = 0; i < p.count; i++) a[i * 2 + 1] = v * clamp(.6 + noise(p.getX(i) * 2, p.getY(i) * 2, p.getZ(i) * 2)); this.fur.needsUpdate = true; }
+  // Yerel noktada yerel yöne doğru tara; açılan düğüm miktarını döndürür.
+  stroke(pt, dir, radius, power) {
+    const p = this.geo.attributes.position.array, n = this.geo.attributes.normal.array, c = this.comb.array, f = this.fur.array; let freed = 0;
+    for (let i = 0, k = 0; k < p.length; i++, k += 3) {
+      const d = hypot(p[k] - pt.x, p[k + 1] - pt.y, p[k + 2] - pt.z); if (d > radius) continue;
+      const w = power * (1 - d / radius) ** .7, nd = dir.x * n[k] + dir.y * n[k + 1] + dir.z * n[k + 2];
+      c[k] += (dir.x - n[k] * nd - c[k]) * w; c[k + 1] += (dir.y - n[k + 1] * nd - c[k + 1]) * w; c[k + 2] += (dir.z - n[k + 2] * nd - c[k + 2]) * w;
+      const m = f[i * 2 + 1] * w * .5; f[i * 2 + 1] -= m; freed += m;
+    }
+    this.comb.needsUpdate = this.fur.needsUpdate = true; return freed;
+  }
+  press(world, radius) { const u = this.mat.uniforms.uTouch.value; if (!world) { u.w = max(.001, u.w * .8); return; } this.group.worldToLocal(this.touch.copy(world)); u.x = this.touch.x; u.y = this.touch.y; u.z = this.touch.z; u.w = radius; }
+  dispose() { this.geo.dispose(); this.mat.dispose(); this.skin.geometry.dispose(); this.skin.material.dispose(); }
+}
+
+/* ---------- Göz ---------- */
+const eyeVert = `varying vec3 vP, vN, vV; void main() { vP = position; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const eyeFrag = `
+uniform vec3 uIris, uLidCol, uKey, uSky, uDir; uniform vec2 uGaze; uniform float uLid, uHappy, uPupil; varying vec3 vP, vN, vV;
+void main() {
+  vec2 p = vP.xy; float open = 1. - uLid, curve = mix(-.28 + .5 * p.x * p.x, .22 - .62 * p.x * p.x, uHappy);
+  float top = mix(curve, 1.15, open), low = mix(curve, -1.15, open), aa = fwidth(p.y) * 1.2;
+  vec2 q = (p - uGaze) / .8; float r = length(q), wrap = dot(normalize(vN), uDir) * .5 + .5;
+  vec3 iris = mix(uIris * 1.45, uIris * .5, smoothstep(.15, .95, r + p.y * .28)); iris *= .92 + .12 * sin(atan(q.y, q.x) * 26.) * smoothstep(.3, .8, r);
+  vec3 ink = vec3(.012, .02, .025), col = mix(iris, ink, smoothstep(.9, 1., r));
+  col = mix(ink, col, smoothstep(.96, 1.06, length((p - uGaze * 1.15) / vec2(mix(.34, .62, uPupil), .68))));
+  col = mix(col, vec3(1.), smoothstep(.24, .2, length(p - uGaze * .35 - vec2(-.28, .36))) * .97);
+  col = mix(col, vec3(1.), smoothstep(.12, .09, length(p - uGaze * .35 - vec2(.3, -.32))) * .75);
+  col = mix(col, ink, smoothstep(.86, .95, length(p)));
+  vec3 lid = uLidCol * (uSky * .55 + uKey * wrap * wrap * .8);
+  float eye = smoothstep(low - aa, low + aa, p.y) * smoothstep(top + aa, top - aa, p.y), edge = min(abs(p.y - top), abs(p.y - low));
+  if (uLid > .9 && (edge > .13 || length(p) > .88)) discard; // kapalı gözde yalnızca kirpik çizgisi kalır, altından tüy görünür
+  lid = mix(ink, lid, smoothstep(.1, .1 + aa * 2., edge));
+  gl_FragColor = vec4(mix(lid, col, eye), 1.);
+  #include <colorspace_fragment>
+}`;
+
+export const shiny = (c, rough = .35) => new T.MeshStandardMaterial({ color: c, roughness: rough });
+const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); return o; };
+const tube = (pts, r, m, seg = 16) => mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), seg, r, 6), m);
+
+/* ---------- Kedi ---------- */
+export class Cat {
+  constructor({ coat, stage }) {
+    const k = this.coat = COAT[coat], [size, hs] = SIZE[stage], S = getShapes(); this.key = coat + stage; this.size = size; this.headSize = hs;
+    const A = new T.Color(k.a), B = new T.Color(k.b), C = new T.Color(k.c), PINK = new T.Color('#ff9aa0'), mix = (c, to, v) => c.clone().lerp(to, clamp(v));
+    const stripe = (v, w) => step(w, w * .45, abs(((v % 1) + 1.5) % 1 - .5));
+    this.root = new T.Group(); this.pose = new T.Group(); this.root.add(this.pose); this.pose.scale.setScalar(size);
+
+    const head = (x, y, z) => {
+      const eye = min(hypot(abs(x) - .27, y - .03, (z - .47) * .8), 1), muzzle = step(.34, .2, hypot(x * .95, (y + .22) * 1.1, max(0, .3 - z)));
+      let c = A;
+      if (k.stripes) c = mix(c, B, (y > .2 ? stripe(x * 5.2 + .5, .26) * step(.2, .3, y) * step(.46, .3, abs(x)) : 0) + stripe(y * 5 + z * 1.5, .27) * step(.44, .52, abs(x)) * step(.4, .2, z) + stripe(y * 4.4, .27) * step(0, -.2, z));
+      if (k.patches) c = mix(c, B, step(.05, .16, noise(x * 1.15 + 1.2, y * 1.1, z * .9 + .4)) * step(-.06, .04, x + .3 * step(.1, .5, y)));
+      if (k.points) c = mix(c, B, step(.52, .2, hypot(x, (y + .08) * 1.15, (z - .55) * .8)) * .9);
+      if (k.tuxedo) c = mix(c, C, step(.05, .025, abs(x)) * step(-.1, 0, y) * step(.42, .3, y) * step(.2, .4, z));
+      if (!k.points) c = mix(c, C, muzzle); if (k.stripes) c = mix(c, C, step(.1, .05, abs(hypot(abs(x) - .27, y - .03) - .19)) * .35 * step(.2, .4, z));
+      return { c, len: (.075 + .055 * step(.3, .6, abs(x)) * step(.15, -.2, y)) * step(.17, .3, eye) * (1 - .78 * muzzle * step(.35, .5, z)) + .006, comb: [x * 1.4, y > 0 ? .5 : -.5, -.9] };
+    };
+    const body = (x, y, z) => {
+      const belly = step(.36, .2, abs(x) + max(0, .5 - y) * .25) * step(.05, .24, z); let c = A;
+      if (k.stripes) c = mix(c, B, stripe(y * 4.6 + abs(z) * .7, .25) * step(.18, .3, abs(x) + max(0, -z)) * (1 - belly));
+      if (k.patches) c = mix(c, B, step(.02, .14, noise(x * 1.2 + 2.6, y * 1.1 + .7, z * 1.2)));
+      if (k.points) c = mix(c, B, step(.35, .02, y) * .35);
+      return { c: k.points || k.patches ? c : mix(c, C, belly), len: .095 + .05 * step(.6, .95, y) * step(.1, .3, z), comb: [x * .3, -1, -.15] };
+    };
+    const limb = (x, y) => ({ c: k.points ? mix(A, B, step(-.2, -.6, y)) : k.stripes ? mix(mix(A, B, stripe(y * 5.5, .2) * .8), C, step(-.5, -.62, y)) : k.tuxedo ? mix(A, C, step(-.38, -.48, y)) : A, len: .05, comb: [0, -1, .1] });
+    const foot = () => ({ c: k.points ? B : k.patches ? A : C, len: .045, comb: [0, -.3, 1] });
+    const tail = (x, y) => ({ c: k.points ? B : k.stripes ? mix(A, B, stripe(y * 4.5, .28) + step(1.05, 1.15, y)) : k.patches ? mix(A, B, step(.5, .62, y)) : k.tuxedo ? mix(A, C, step(1.05, 1.15, y)) : A, len: .1, comb: [0, 1, 0] });
+    const ear = (x, y, z, nx, ny, nz) => { const inner = nz > .15 ? step(.17, .1, abs(x) + y * .28) : 0; return { c: mix(k.points ? B : k.patches && x > 99 ? B : A, PINK, inner), len: .045 * (1 - inner * .75), comb: [0, 1, 0] }; };
+
+    const add = (name, shape, paint, parent, opt) => { const f = this[name] = new Fur(shape, paint, opt); parent.add(f.group); (this.furs ??= []).push(f); return f.group; };
+    const bodyG = this.bodyG = new T.Group(); bodyG.position.set(0, .3, -.1); this.pose.add(bodyG); add('body', S.body, body, bodyG).position.set(0, -.3, .1);
+    this.neck = new T.Group(); this.pose.add(this.neck); this.headG = new T.Group(); this.neck.add(this.headG); this.headG.scale.setScalar(hs); add('head', S.head, head, this.headG);
+    this.legs = [-1, 1].map(d => { const g = add(d < 0 ? 'legL' : 'legR', S.leg, limb, this.pose, { shells: .6 }); g.position.set(d * .19, .77, .4); return g; });
+    [-1, 1].forEach(d => { const g = add(d < 0 ? 'pawL' : 'pawR', S.paw, foot, this.pose, { shells: .55 }); g.position.set(d * .47, .1, .36); g.rotation.y = d * .4; });
+    add('tail', S.tail, tail, this.pose, { shells: .8, moving: true }).position.set(0, .16, -.5);
+    this.ears = [-1, 1].map(d => { const g = add(d < 0 ? 'earL' : 'earR', S.ear, ear, this.headG, { shells: .5 }); g.position.set(d * .36, .36, -.02); g.rotation.set(-.08, d * .35, -d * .38); g.scale.x = d; g.userData.z = -d * .38; return g; });
+
+    const lid = k.points ? mix(A, B, .2) : k.stripes ? mix(A, C, .55) : A; this.eyeU = { ...LIGHT, uIris: { value: new T.Color(k.eye) }, uLidCol: { value: lid }, uGaze: { value: new T.Vector2() }, uLid: { value: 0 }, uHappy: { value: 0 }, uPupil: { value: .7 } };
+    const eg = new T.SphereGeometry(1, 40, 28), em = new T.ShaderMaterial({ vertexShader: eyeVert, fragmentShader: eyeFrag, uniforms: this.eyeU });
+    for (const d of [-1, 1]) { const e = mesh(eg, em, d * .272, .03, .452); e.scale.set(.168, .182, .1); e.rotation.set(-.06, d * .42, -d * .15); this.headG.add(e); }
+
+    const ink = this.ink = shiny(k.tuxedo ? '#1a1f24' : '#3a2320', .6);
+    this.nose = mesh(new T.SphereGeometry(1, 20, 14), shiny('#ff7f88', .22)); this.nose.position.copy(onFace(0, -.105, -.004)); this.nose.scale.set(.058, .04, .032); this.headG.add(this.nose);
+    const lip = d => tube([[0, -.15], [0, -.19], [d * .04, -.232], [d * .1, -.236], [d * .15, -.2]].map(([x, y]) => onFace(x, y, .012)), .0085, ink);
+    this.mouth = new T.Group(); this.mouth.add(lip(-1), lip(1)); this.headG.add(this.mouth);
+    this.open = new T.Group(); this.open.position.copy(onFace(0, -.265, -.035)); this.open.add(mesh(new T.SphereGeometry(1, 20, 14), shiny('#7a1f2b', .7)), mesh(new T.SphereGeometry(.7, 16, 12), shiny('#ff8b95', .4), 0, -.35, .42)); this.headG.add(this.open);
+    this.tongue = mesh(new T.SphereGeometry(1, 16, 12), shiny('#ff8b95', .35)); this.tongue.position.copy(onFace(0, -.25, .01)); this.tongue.scale.set(.045, .012, .06); this.headG.add(this.tongue);
+    const wm = new T.MeshBasicMaterial({ color: k.tuxedo ? '#ffffff' : '#fffdf6', transparent: true, opacity: .85 });
+    for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const a = onFace(d * .17, -.17 - i * .04); this.headG.add(tube([a, new T.Vector3(d * .42, a.y + .05 - i * .035, a.z - .02), new T.Vector3(d * .72, a.y + .05 - i * .09, a.z - .2)], .004, wm, 10)); }
+
+    this.look = null; this.mode = 'idle'; this.mood = 'normal'; this.p = { yaw: 0, pitch: 0, roll: 0, lid: 0, happy: 0, bend: 0, sleep: 0, jaw: 0, lick: 0, squash: 0, vs: 0, paw: [0, 0], ear: [0, 0], curl: 0, round: 0, turn: 0, lean: 0 };
+    this.t = random() * 9; this.next = { blink: 2, ear: 3, glance: 2 }; this.glance = [0, 0]; this.hops = []; this.heading = 0; this.mess = 0;
+    this.sync(0);
+  }
+  // Durum: hastalık ve aksesuar
+  dress({ ill = null, look = '', mess = 0 }) {
+    if (look !== this.lookId) {
+      this.lookId = look; if (this.wear) this.wear.parent.remove(this.wear); this.wear = null;
+      const g = new T.Group(), gold = shiny('#ffc53d', .25);
+      if (look === 'tasma') { const t = mesh(new T.TorusGeometry(.33, .042, 12, 40), shiny('#e23b2e', .45)); t.rotation.x = PI / 2 - .22; g.add(t, mesh(new T.SphereGeometry(.075, 18, 14), gold, 0, -.1, .37)); g.position.set(0, .73, .2); }
+      if (look === 'papyon') { const m = shiny('#7b4fc9', .5); for (const d of [-1, 1]) { const w = mesh(new T.ConeGeometry(.15, .26, 20), m, d * .14); w.rotation.z = d * PI / 2; w.scale.z = .5; g.add(w); } g.add(mesh(new T.SphereGeometry(.06, 16, 12), gold)); g.position.set(0, .66, .56); }
+      if (look === 'cicek') { const c = ['#ff7f86', '#ffffff', '#8b62d6', '#ffffff', '#ff7f86']; c.forEach((f, i) => { const a = (i - 2) * .42, o = new T.Group(); o.position.set(sin(a) * .5, .46 + cos(a) * .12, .2); o.rotation.set(-.5, a * .6, -a); for (let n = 0; n < 5; n++) { const b = n / 5 * 2 * PI, l = mesh(new T.SphereGeometry(.045, 12, 8), shiny(f, .6), cos(b) * .055, sin(b) * .055, 0); l.scale.z = .5; o.add(l); } o.add(mesh(new T.SphereGeometry(.035, 12, 8), gold, 0, 0, .02)); g.add(o); }); }
+      if (look) { (look === 'cicek' ? this.headG : this.bodyG).add(g); this.wear = g; g.traverse(o => { o.castShadow = true; }); }
+    }
+    if (ill !== this.ill) {
+      this.ill = ill; this.nose.material.color.set(ill === 'nezle' ? '#e8323a' : '#ff7f88'); this.drip?.removeFromParent(); this.fleas?.removeFromParent(); this.drip = this.fleas = null;
+      if (ill === 'nezle') { this.drip = mesh(new T.SphereGeometry(.03, 14, 10), new T.MeshStandardMaterial({ color: '#9fe0f5', roughness: .1, transparent: true, opacity: .85 })); this.headG.add(this.drip); }
+      if (ill === 'pire') { this.fleas = new T.Group(); const m = shiny('#1b1412', .4), g = new T.SphereGeometry(.022, 8, 6); for (let i = 0; i < 9; i++) { const f = mesh(g, m); f.userData.p = [random() * 9, (random() - .5) * 1.1, .25 + random() * .75]; this.fleas.add(f); } this.pose.add(this.fleas); }
+    }
+    if (ill === 'tuy') mess = max(mess, .85);
+    if (mess > this.mess + .12 || mess < this.mess - .4) { this.mess = mess; for (const f of this.furs) f.setMess(mess); }
+  }
+  hop(to, high = .35, time = .42) { this.hops.push({ to, high, time, t: 0 }); }
+  goTo(x, z) { const p = this.root.position, last = this.hops.at(-1)?.to ?? p, d = hypot(x - last.x, z - last.z); if (d < .08) return; const n = Math.ceil(d / .8); for (let i = 1; i <= n; i++) this.hop({ x: last.x + (x - last.x) * i / n, z: last.z + (z - last.z) * i / n }, .28, .34); }
+  get busy() { return this.hops.length > 0; }
+  boing(v = 1) { this.p.vs += v * 3.2; }
+  swat(i, amount = 1) { this.p.paw[i] = amount; this.pawT = .22; }
+  skins() { return this.furs.map(f => f.skin); }
+
+  update(dt, night) {
+    const p = this.p, t = this.t += dt, eat = this.mode === 'eat', sleep = this.mode === 'sleep', sad = this.mood === 'sad' || this.mood === 'sick';
+    // Zıplayarak yürür
+    const h = this.hops[0]; let air = 0;
+    if (h) {
+      if (!h.from) { h.from = this.root.position.clone(); const dx = h.to.x - h.from.x, dz = h.to.z - h.from.z; if (hypot(dx, dz) > .05) this.heading = clamp(Math.atan2(dx, dz + .5), -1.1, 1.1); }
+      h.t = min(1, h.t + dt / h.time); air = sin(h.t * PI); this.root.position.set(h.from.x + (h.to.x - h.from.x) * h.t, air * h.high, h.from.z + (h.to.z - h.from.z) * h.t);
+      if (h.t === 1) { this.hops.shift(); this.p.vs -= 2.6; this.onLand?.(); if (!this.hops.length) this.root.position.y = 0; }
+    } else if (!this.stay) this.heading = ease(this.heading, 0, 3, dt);
+    p.turn = ease(p.turn, this.heading, 9, dt);
+    // Yaylanma
+    p.vs += (-p.squash * 170 - p.vs * 11) * dt; p.squash = clamp(p.squash + p.vs * dt, -.25, .25);
+
+    // Kendi kendine küçük hareketler
+    const n = this.next; for (const k in n) n[k] -= dt;
+    if (n.blink < 0) { n.blink = 1.8 + random() * 3.5; this.blink = .16; } this.blink = max(0, (this.blink ?? 0) - dt);
+    if (n.ear < 0) { n.ear = 1.5 + random() * 4; p.ear[random() < .5 ? 0 : 1] = 1; }
+    if (n.glance < 0) { n.glance = 1.5 + random() * 3; this.glance = random() < .45 ? [0, 0] : [(random() - .5) * 1.1, (random() - .5) * .5]; }
+    let yaw = this.glance[0], pitch = -this.glance[1], gx = 0, gy = 0;
+    if (this.look) { const o = this.neck.getWorldPosition(V1), dx = this.look.x - o.x, dy = this.look.y - o.y, dz = max(.35, this.look.z - o.z); yaw = clamp(Math.atan2(dx, dz) - p.turn, -.62, .62); pitch = clamp(-Math.atan2(dy, hypot(dx, dz)), -.45, .22); gx = clamp(dx * .3, -.2, .2); gy = clamp(dy * .25, -.16, .16); }
+    if (sad) pitch += .22;
+    p.bend = ease(p.bend, eat ? this.dip ?? 1 : 0, 6, dt); p.sleep = ease(p.sleep, sleep ? 1 : 0, 2.6, dt);
+    const awake = 1 - p.sleep, calm = 1 - p.bend;
+    p.yaw = ease(p.yaw, yaw * awake * calm, this.look ? 9 : 4, dt); p.pitch = ease(p.pitch, pitch * awake * calm, this.look ? 9 : 4, dt); p.roll = ease(p.roll, (this.tilt ?? 0) * awake, 5, dt);
+    p.happy = ease(p.happy, this.mood === 'happy' || eat ? 1 : 0, 12, dt); const shut = sleep ? 1 : this.mood === 'happy' || (eat && this.chewing) ? 1 : this.blink > 0 ? 1 : sad ? .28 : 0;
+    p.lid = ease(p.lid, shut, this.blink > 0 ? 40 : 16, dt); this.eyeU.uLid.value = p.lid; this.eyeU.uHappy.value = sleep ? 0 : p.happy * (shut === 1 && this.blink <= 0 ? 1 : 0); this.eyeU.uPupil.value = ease(this.eyeU.uPupil.value, night || this.look ? 1 : .55, 4, dt);
+    this.eyeU.uGaze.value.set(ease(this.eyeU.uGaze.value.x, gx || yaw * .12, 10, dt), ease(this.eyeU.uGaze.value.y, gy || -pitch * .1, 10, dt));
+    p.jaw = ease(p.jaw, this.jaw ?? 0, 22, dt); p.lick = ease(p.lick, this.licking ? .5 + .5 * sin(t * 13) : 0, 18, dt);
+    this.pawT = max(0, (this.pawT ?? 0) - dt); for (const i of [0, 1]) { if (!this.pawT) p.paw[i] = ease(p.paw[i], 0, 7, dt); p.ear[i] = ease(p.ear[i], 0, 7, dt); }
+    p.round = ease(p.round, this.ill === 'mide' || this.ill === 'parazit' ? 1 : 0, 3, dt); p.lean = ease(p.lean, this.leanTo ?? 0, 5, dt);
+    this.sync(air);
+  }
+  sync(air) {
+    const p = this.p, t = this.t, b = p.bend, z = p.sleep, breath = sin(t * (z > .5 ? 1.5 : 2.6)) * (z > .5 ? .026 : .013), sq = p.squash - air * .06;
+    this.root.rotation.y = p.turn; this.pose.rotation.z = -p.lean * .12;
+    this.pose.scale.set(this.size * (1 - sq * .5), this.size * (1 + sq), this.size * (1 - sq * .5));
+    this.bodyG.rotation.x = b * .4 + z * .2; const fat = 1 + p.round * .12; this.bodyG.scale.set((1 + breath * .8 + z * .1) * fat, 1 + breath - z * .28, (1 + breath + z * .1) * fat); this.bodyG.position.y = .3 - z * .08;
+    const chew = b * p.jaw * .05;
+    this.neck.position.set(p.lean * .05, 1.52 + breath * .8 - b * .8 - z * .96 - chew + this.headSize * .06 - .06, 0.17 + b * .5 + z * .52);
+    this.headG.rotation.set(p.pitch + b * .34 + z * .12, p.yaw + z * .25, p.roll - p.lean * .2 + z * .22);
+    this.legs.forEach((g, i) => { const lift = p.paw[i]; g.rotation.set(-lift * 1.75 - z * 1.25 - b * .1, 0, (i ? -1 : 1) * lift * .25); g.position.y = .77 - z * .5; g.position.z = .4 + z * .12 + lift * .08; });
+    this.ears.forEach((g, i) => { g.rotation.z = g.userData.z + (i ? -1 : 1) * (p.ear[i] * sin(t * 34) * .16 + (this.mood === 'sad' || this.mood === 'sick' ? .38 : 0) * (1 - z)); });
+    this.open.scale.set(.06 + p.jaw * .012, .004 + p.jaw * .055, .03); this.open.visible = p.jaw > .04; this.mouth.position.y = p.jaw * .008; this.tongue.visible = p.lick > .05; this.tongue.rotation.x = 1.1 - p.lick * 1.8;
+    if (this.drip) { const k = t * .45 % 1; this.drip.position.set(.02, -.15 - k * .14, this.nose.position.z + .03 - k * .02); this.drip.scale.setScalar(.6 + k * .8 - step(.85, 1, k)); }
+    this.fleas?.children.forEach(f => { const [o, x, y] = f.userData.p, k = (t * 1.7 + o) % 1, j = Math.floor(t * 1.7 + o); const fx = clamp(x + sin(j * 7.1 + o) * .3, -.5, .5); f.position.set(fx, y + sin(k * PI) * .28 + sin(j * 3.3) * .15, .62 - abs(fx) * .45 + (y < .7 ? .02 : -.12)); });
+    this.bendTail(z, b);
+  }
+  // Kuyruk her karede eğriye göre yeniden örülür.
+  bendTail(z, b) {
+    const f = this.tail, P = f.pos.array, N = f.nor.array, R = f.geo.attributes.rest.array, RN = shapes.tail.attributes.normal.array, m = 14, n = 26, t = this.t, happy = this.mood === 'happy' ? 1.6 : 1;
+    let x = 0, y = 0, zz = 0, az = 0, up = -.35; const ds = 1.25 / n;
+    for (let i = 0; i <= n; i++) {
+      const v = i / n, sway = sin(t * 1.5 * happy - v * 2.6) * .5 * v * (1 - z * .8);
+      up = -.15 + v * 2.1 * (1 - z) - z * .1; az = .9 + v * 1.5 + z * v * 1.9 + sway;
+      const cu = cos(up), dir = [sin(az) * cu, sin(up), -cos(az) * cu]; if (y < .02 && dir[1] < 0) dir[1] = 0;
+      const sx = [cos(az), 0, sin(az)], sy = [dir[2] * sx[1] - dir[1] * sx[2], dir[0] * sx[2] - dir[2] * sx[0], dir[1] * sx[0] - dir[0] * sx[1]];
+      for (let j = 0; j < m; j++) { const k = (i * m + j) * 3, a = R[k], c = R[k + 2], na = RN[k], nb = RN[k + 1], nc = RN[k + 2]; for (let q = 0; q < 3; q++) { P[k + q] = [x, y, zz][q] + sx[q] * a + sy[q] * c; N[k + q] = sx[q] * na + sy[q] * nc + dir[q] * nb; } }
+      x += dir[0] * ds; y += dir[1] * ds; zz += dir[2] * ds;
+    }
+    f.pos.needsUpdate = f.nor.needsUpdate = true;
+  }
+  dispose() { for (const f of this.furs) f.dispose(); this.root.removeFromParent(); }
+}
+const V1 = new T.Vector3();

@@ -3,10 +3,12 @@ import * as A from './art.js';
 import * as store from './store.js';
 import * as pwa from './pwa.js';
 import * as market from './market.js';
+import * as snd from './sound.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const panel = $('panel'), scene = $('scene');
+const panel = $('panel'), scene = $('scene'), ui = $('ui');
+let G = null, care = null, hold = false; // 3B sahne, elde tutulan iş, muayene panelini açık say
 let s, code = '', accTab = 'register', open = null, note = '', result = null, sure = false, ask = null, said = '', saidUntil = 0, mood = '', moodUntil = 0, drawn = '', stage = '';
 
 const DOCK = [['food', 'tok', 'Mama'], ['clean', 'scoop', 'Temizle'], ['toy', 'top', 'Oyna'], ['brush', 'comb', 'Tara'], ['sleep', 'moon', 'Uyku'], ['exam', 'stetoskop', 'Muayene']];
@@ -33,36 +35,40 @@ function face() {
   const t = s.stats;
   return Math.min(t.tok, t.mutlu, t.temiz, t.enerji) < 25 ? 'sad' : 'normal';
 }
-const catArt = m => A.cat({ coat: s.coat, stage: E.stageOf(s).id, mood: m, ill: s.ill, look: E.lookOf(s, store.isPro()) });
+const picture = o => G ? `<img src="${G.portrait(o)}" alt="">` : A.cat(o);
+const catArt = m => picture({ coat: s.coat, stage: E.stageOf(s).id, mood: m, ill: s.ill, look: E.lookOf(s, store.isPro()) });
+const showWorld = () => G?.set({ phase: s.phase, warmth: s.warmth, coat: s.coat, stage: E.stageOf(s).id, mood: s.phase === 'naming' ? 'happy' : face(), ill: s.ill, poops: s.poops, asleep: s.asleep, tangle: s.tangle, look: s.phase === 'home' ? E.lookOf(s, store.isPro()) : '', theme: E.themeOf(s, store.isPro()) });
 
 const loginBtn = () => store.cloud.ready && !store.cloud.nick ? '<button class="go" data-acc="login">Hesabım var, kedimi getir</button>' : '';
 
 function build() {
+  endCare(); document.body.classList.toggle('g3', !!G);
   document.body.dataset.theme = E.themeOf(s, store.isPro());
   drawn = ''; stage = s.phase === 'home' ? E.stageOf(s).id : '';
   $('top').hidden = $('dock').hidden = s.phase !== 'home';
   scene.className = '';
   if (s.phase === 'egg') {
-    scene.innerHTML = `${A.room()}<div class="intro"><div class="plate"><h1>VetEgg</h1><p>Sana bir yumurta hediye! Dokunarak ısıt, bakalım içinden kim çıkacak.</p></div>
-      <button id="egg" aria-label="Yumurtayı ısıt">${A.egg(s.warmth)}</button><div id="warm"><b style="width:${s.warmth}%"></b></div>${loginBtn()}${s.den.length ? '<button class="go" data-open="cats">Diğer kedilerim</button>' : ''}</div>`;
+    ui.innerHTML = `${G ? '' : A.room()}<div class="intro"><div class="plate"><h1>VetEgg</h1><p>Sana bir yumurta hediye! Dokunarak ısıt, bakalım içinden kim çıkacak.</p></div>
+      <button id="egg" aria-label="Yumurtayı ısıt">${G ? '' : A.egg(s.warmth)}</button><div id="warm"><b style="width:${s.warmth}%"></b></div>${loginBtn()}${s.den.length ? '<button class="go" data-open="cats">Diğer kedilerim</button>' : ''}</div>`;
   } else if (s.phase === 'naming') {
-    scene.innerHTML = `${A.room()}<div class="intro"><div class="plate"><p>Bir yavru kedi! Ona ne isim verelim?</p>
+    ui.innerHTML = `${G ? '' : A.room()}<div class="intro"><div class="plate"><p>Bir yavru kedi! Ona ne isim verelim?</p>
       <form id="naming"><input id="newname" maxlength="14" autocomplete="off" aria-label="Kedinin ismi" placeholder="Pamuk"><button class="go">İsim ver</button></form><p id="nameerr" role="alert"></p></div>
-      <div class="newborn">${A.cat({ coat: s.coat, stage: 'yavru', mood: 'happy' })}${A.shell()}</div></div>`;
+      <div class="newborn">${G ? '' : A.cat({ coat: s.coat, stage: 'yavru', mood: 'happy' }) + A.shell()}</div></div>`;
   } else {
-    scene.innerHTML = `${A.room()}<p id="say" role="status"></p><button id="pet" aria-label="Kediyi sev"></button><button id="tray" aria-label="Kum kabını temizle" data-do="clean"></button>`;
-    $('dock').innerHTML = DOCK.map(([id, i, t]) => `<button data-do="${id}" id="do-${id}">${A.icon(i)}<span>${t}</span></button>`).join('');
+    ui.innerHTML = `${G ? '' : A.room()}<p id="say" role="status"></p><button id="pet" aria-label="Kediyi sev"></button><button id="tray" aria-label="Kum kabını temizle" data-do="clean"></button>`;
+    $('dock').innerHTML = DOCK.map(([id, i, t]) => `<button data-do="${id}" id="do-${id}">${A.icon(i)}<span>${t}</span></button>`).join('') + '<div id="care" hidden></div>';
     $('stats').innerHTML = Object.entries(E.STATS).map(([k, t]) => `<div class="stat" id="st-${k}">${A.icon(k)}${t}<i role="meter" aria-label="${t}" aria-valuemin="0" aria-valuemax="100"><b></b></i></div>`).join('');
     $('card').innerHTML = `${A.icon('card')}<span>Sağlık kartı</span>`; $('card').setAttribute('aria-label', 'Sağlık kartı');
     $('menu').innerHTML = A.icon('menu');
     update();
   }
+  showWorld();
 }
 
 function update() {
   if (s.phase !== 'home') return;
   const st = E.stageOf(s);
-  if (st.id !== stage) { stage = st.id; say(`${s.name} büyüdü! Artık ${st.name.toLocaleLowerCase('tr')} bir kedi.`, 6000); cheer('happy', 4000); }
+  if (st.id !== stage) { stage = st.id; say(`${s.name} büyüdü! Artık ${st.name.toLocaleLowerCase('tr')} bir kedi.`, 6000); cheer('happy', 4000); snd.win(); }
   $('name').textContent = s.name;
   $('stage').textContent = `${st.name}, ${E.dayOf(s)}. gün`;
   if ($('shop').dataset.n !== String(s.coins)) {
@@ -80,19 +86,73 @@ function update() {
   if ($('say').textContent !== text) $('say').textContent = text;
   scene.classList.remove('yavru', 'genc', 'yetiskin'); scene.classList.add(st.id);
   scene.classList.toggle('night', s.asleep);
-  const f = face(), key = [f, st.id, s.ill, s.poops, s.asleep, E.lookOf(s, store.isPro())].join();
+  const f = face(), key = [f, st.id, s.ill, s.poops, s.asleep, E.lookOf(s, store.isPro()), E.themeOf(s, store.isPro()), Math.floor(s.tangle)].join();
   if (key !== drawn) {
-    drawn = key; $('pet').innerHTML = catArt(f); $('tray').innerHTML = A.tray(s.poops);
+    drawn = key; if (G) showWorld(); else { $('pet').innerHTML = catArt(f); $('tray').innerHTML = A.tray(s.poops); }
     $('do-sleep').innerHTML = A.icon(s.asleep ? 'sun' : 'moon') + `<span>${s.asleep ? 'Uyandır' : 'Uyku'}</span>`;
   }
 }
 
-function cheer(m, ms) { mood = m; moodUntil = Date.now() + ms; }
+function cheer(m, ms) { mood = m; moodUntil = Date.now() + ms; if (m === 'happy') G?.cheer(m, ms / 1000); }
 function fx(kind, html, ms = 1500) {
-  const d = document.createElement('div'); d.className = 'fx ' + kind; d.innerHTML = html; scene.append(d); setTimeout(() => d.remove(), ms);
+  const d = document.createElement('div'); d.className = 'fx ' + kind; d.innerHTML = html; ui.append(d); setTimeout(() => d.remove(), ms); return d;
 }
-function petAnim(c) { const p = $('pet'); p.classList.remove('eat', 'jump'); void p.offsetWidth; p.classList.add(c); setTimeout(() => p.classList.remove(c), 1500); }
-function done(r) { say(r.msg); if (r.coins) fx('coin', `+${r.coins}${A.icon('coin')}`); store.write(s); update(); return r.ok; }
+function petAnim(c) { if (G) return; const p = $('pet'); p.classList.remove('eat', 'jump'); void p.offsetWidth; p.classList.add(c); setTimeout(() => p.classList.remove(c), 1500); }
+function done(r) { say(r.msg); if (r.coins) { fx('coin', `+${r.coins}${A.icon('coin')}`); snd.coin(); } else if (!r.ok && r.msg) snd.oops(); store.write(s); update(); return r.ok; }
+
+// Elle yapılan bakım: alet oyuncunun parmağında, iş bitince kural çalışır. 3B yoksa iş hemen biter.
+const dry = f => f(structuredClone(s)); // önce dene, olmuyorsa aleti hiç verme
+function handle(kind, opt, hint, finish, quit) {
+  if (!G) return finish();
+  endCare(); care = { quit }; const c = care, box = $('care');
+  box.innerHTML = `<p role="status">${hint}</p><i><b></b></i><button data-auto>Kendiliğinden</button><button data-quit>Vazgeç</button>`; box.hidden = false; document.body.classList.add('busy');
+  for (const b of $('dock').querySelectorAll(':scope > button')) b.disabled = true;
+  G.start(kind, { ...opt, onDone: () => { if (care !== c) return; endCare(); finish(c.auto); } });
+}
+function endCare() {
+  if (!care) return; care = null; G?.cancel(); document.body.classList.remove('busy'); const box = $('care'); if (box) box.hidden = true;
+  for (const b of $('dock').querySelectorAll(':scope > button')) b.disabled = false;
+}
+const POUR = { kuru: 'Mama kutusunu', yas: 'Konserveyi', tavuk: 'Tabağı', sut: 'Süt şişesini' };
+function giveFood(id) {
+  const t = dry(k => E.feed(k, id)); if (!t.ok) return done(t);
+  handle('pour', { food: id }, `${POUR[id]} kabın üstünde tut`, () => {
+    const r = E.feed(s, id); if (!r.ok || !G) { if (r.ok) { fx('feed', A.icon(id)); petAnim('eat'); snd.yum(); } return done(r); }
+    store.write(s); say(id === 'sut' ? 'Lap lap lap…' : 'Nyam nyam nyam…', 8000); update(); G.eat(id, () => done(r));
+  });
+}
+const PLAY = { top: 'Topu tut ve fırlat', fare: 'Fareyi yerde gezdir, kedi yakalasın', olta: 'Oltayı salla, tüyleri kovalasın' };
+function playWith(id) {
+  const t = dry(k => E.play(k, id)); if (!t.ok) return done(t);
+  handle(id, {}, PLAY[id], () => { const r = E.play(s, id); if (r.ok) { if (!G) fx('play', A.icon(id)); cheer('happy', 2500); petAnim('jump'); snd.trill(); } done(r); });
+}
+function cleanUp() {
+  if (!s.poops) return done(E.cleanPoop(s));
+  handle('scoop', {}, s.poops > 1 ? `Küreği kakaya götür. ${s.poops} tane var.` : 'Küreği kakaya götür', auto => { const r = E.cleanPoop(s); done(r); if (r.ok && s.poops && G) { cleanUp(); if (auto) $('care').querySelector('[data-auto]').click(); } });
+}
+function brushCat() {
+  const t = dry(E.brush); if (!t.ok) return done(t);
+  handle('brush', {}, 'Tarağı tüylerin üstünde gezdir', () => { const r = E.brush(s); if (r.ok) { if (!G) fx('brush', A.icon('comb')); cheer('happy', 2000); G?.sparkle(); snd.trill(); } done(r); });
+}
+const EXAM = { termometre: ['cheek', 'Termometreyi yanağına tut'], stetoskop: ['chest', 'Stetoskopu göğsüne koy ve kalbini dinle'], buyutec: ['back', 'Büyüteci tüylerine tut'], el: ['belly', 'Karnına yumuşakça dokun'] };
+// Panel kapanır ama muayene sürer; alet işini bitirince bulguyla geri açılır.
+function stepOut(back, ...job) { if (!G) return job[3](); hold = true; panel.close(); handle(...job, back); }
+function useTool(id) {
+  const back = () => { note = ''; show('exam', true); };
+  if (s.exam?.tools.includes(id)) return back();
+  stepOut(back, 'exam', { tool: id, spot: EXAM[id][0] }, EXAM[id][1], () => { E.examine(s, id); back(); });
+}
+function giveShot(id) {
+  const back = () => show('card', true), end = () => { const r = E.vaccinate(s, id); note = r.msg; done(r); if (r.ok) { G?.sparkle(); cheer('happy', 2500); } back(); };
+  dry(k => E.vaccinate(k, id)).ok ? stepOut(back, 'exam', { tool: 'asi', spot: 'back' }, 'Aşıyı omzuna yavaşça yap', end) : end();
+}
+function love() { if (E.pet(s).ok) { if (G) G.hearts(1); else fx('love', A.icon('mutlu'), 1000); snd.trill(); if (!s.ill) cheer('happy', 1200); update(); } }
+function warmUp() {
+  E.warmEgg(s); store.write(s);
+  if (s.phase !== 'egg') { if (!G) snd.crack(); return build(); }
+  const b = $('egg'); if (G) G.tapEgg(s.warmth); else { snd.eggTap(s.warmth); b.innerHTML = A.egg(s.warmth); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); }
+  $('warm').firstChild.style.width = s.warmth + '%';
+}
 
 // Paneller
 const head = t => `<div class="head-row"><h2>${t}</h2><button class="close" data-close aria-label="Kapat">×</button></div>`;
@@ -123,13 +183,14 @@ const VIEWS = {
     const c = store.cloud, pro = store.isPro(), item = (i, t, d, a) => `<li>${A.icon(i)}<div><strong>${t}</strong><small>${d}</small></div><button class="go" ${a}>Aç</button></li>`;
     return head('Menü') + `<ul class="items">${item('egg', 'Kedilerim', `${s.den.length + 1} kedi`, 'data-open="cats"')}${item('papyon', 'Görünüm', 'Oda ve aksesuar', 'data-open="look"')}
       ${c.nick ? item('card', 'Hesabım', esc(c.nick), 'data-acc="home"') : c.ready ? item('card', 'Hesap aç', 'Kedin her cihazda seninle gelsin', 'data-acc="register"') : ''}
-      ${c.ready || pro ? item('mutlu', 'VetEgg Pro', pro ? 'Etkin' : 'Daha çok kedi, yeni odalar', 'data-open="pro"') : ''}${pwa.canInstall() ? item('phone', 'Uygulamayı kur', 'Ana ekrandan tek dokunuşla aç', 'data-open="install"') : ''}</ul>
-      ${c.ready ? '<p class="small">${legal()}</p>' : ''}
+      ${c.ready || pro ? item('mutlu', 'VetEgg Pro', pro ? 'Etkin' : 'Daha çok kedi, yeni odalar', 'data-open="pro"') : ''}${pwa.canInstall() ? item('phone', 'Uygulamayı kur', 'Ana ekrandan tek dokunuşla aç', 'data-open="install"') : ''}
+      <li>${A.icon('ses')}<div><strong>Sesler</strong><small>${snd.enabled() ? 'Açık' : 'Kapalı'}</small></div><button class="go" id="sound" data-sound aria-pressed="${snd.enabled()}">${snd.enabled() ? 'Kapat' : 'Aç'}</button></li></ul>
+      ${c.ready ? `<p class="small">${legal()}</p>` : ''}
       ${sure ? `<p class="note">${esc([s, ...s.den].map(k => k.name || 'Yumurta').join(', '))} ve tüm ilerlemen silinir. Emin misin?</p><button class="go" data-reset>Evet, sil</button> <button class="go" data-keep>Vazgeç</button>` : '<button class="link small" data-sure>Her şeyi silip baştan başla</button>'}`;
   },
   cats: () => {
     const pro = store.isPro(), full = s.den.length + 1 >= E.CATS.pro;
-    const one = (k, btn) => `<li class="cat">${k.phase === 'egg' ? A.icon('egg') : A.cat({ coat: k.coat, stage: E.stageOf(k).id, mood: k.ill ? 'sick' : 'happy', ill: k.ill, look: E.lookOf(k, pro) })}<div><strong>${esc(k.name || 'Yumurta')}</strong><small>${k.phase === 'home' ? `${E.stageOf(k).name}, ${E.dayOf(k)}. gün` : 'Çıkmayı bekliyor'}</small></div>${btn}</li>`;
+    const one = (k, btn) => `<li class="cat">${k.phase === 'egg' ? A.icon('egg') : picture({ coat: k.coat, stage: E.stageOf(k).id, mood: k.ill ? 'sick' : 'happy', ill: k.ill, look: E.lookOf(k, pro) })}<div><strong>${esc(k.name || 'Yumurta')}</strong><small>${k.phase === 'home' ? `${E.stageOf(k).name}, ${E.dayOf(k)}. gün` : 'Çıkmayı bekliyor'}</small></div>${btn}</li>`;
     return head('Kedilerim') + noteHtml() + `<ul class="items">${one(s, '<strong>Yanında</strong>')}${s.den.map((k, i) => one(k, `<button class="go" data-cat="${i}">Yanına git</button>`)).join('')}</ul>
       <p>${full ? 'Evin doldu, en fazla 4 kedin olabilir.' : pro ? 'Altınların ve eşyaların tüm kedilerin için ortak.' : 'Pro ile 4 kediye kadar yumurta açabilirsin.'}</p>${full || s.phase !== 'home' ? '' : pro ? '<button class="go" data-newegg>Yeni yumurta al</button>' : store.cloud.ready ? '<button class="go" data-open="pro">Pro nedir?</button>' : ''}`;
   },
@@ -180,6 +241,7 @@ function show(id, keep) {
   const f = document.activeElement?.id, top = panel.scrollTop;
   panel.innerHTML = VIEWS[id]();
   if (!panel.open) panel.showModal();
+  G?.pause(true);
   if (f && panel.contains($(f))) $(f).focus({ preventScroll: true });
   panel.scrollTop = keep ? top : 0;
   if (id === 'pro' && market.onSale() && market.plans === null) market.loadPlans().then(() => { if (open === 'pro') show('pro', true); });
@@ -195,38 +257,37 @@ async function trade(work, wait) {
 // Pro mağazadan sonradan açılır veya biterse ekranı yeniler.
 function proChanged() { if (s.phase === 'home') { document.body.dataset.theme = E.themeOf(s, store.isPro()); update(); } if (open === 'pro') show('pro', true); }
 const close = () => panel.open && panel.close();
-panel.addEventListener('close', () => { open = null; result = null; code = ''; E.endExam(s); store.write(s, false); update(); });
+panel.addEventListener('close', () => { if (panel.open) return; G?.pause(false); open = null; result = null; code = ''; if (hold) { hold = false; return; } E.endExam(s); store.write(s, false); update(); });
 panel.addEventListener('click', e => { if (e.target === panel) { const r = panel.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) close(); } });
 
 const DO = {
   food: () => s.asleep ? done(E.feed(s, 'kuru')) : show('food'),
   toy: () => s.asleep ? done(E.play(s, 'top')) : show('toy'),
-  clean: () => done(E.cleanPoop(s)),
-  brush: () => { const r = E.brush(s); if (r.ok) { fx('brush', A.icon('comb')); cheer('happy', 2000); } done(r); },
-  sleep: () => done(E.toggleSleep(s)),
+  clean: cleanUp,
+  brush: brushCat,
+  sleep: () => { const r = E.toggleSleep(s); if (r.ok) s.asleep ? snd.lullaby() : snd.mew(); done(r); },
   exam: () => { result = null; const r = E.startExam(s); r.ok ? show('exam') : done(r); },
 };
 function step(r) {
-  if (r.done) { result = r; note = ''; say(r.msg); store.write(s); update(); show('exam'); }
-  else { note = r.msg; show('exam', true); panel.scrollTop = 0; }
+  if (r.done) { snd.win(); if (r.coins) snd.coin(); result = r; note = ''; say(r.msg); store.write(s); update(); show('exam'); }
+  else { r.ok ? snd.pop(600) : snd.oops(); note = r.msg; show('exam', true); panel.scrollTop = 0; }
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
-  if (b.id === 'egg') {
-    E.warmEgg(s); store.write(s);
-    if (s.phase !== 'egg') return build();
-    b.innerHTML = A.egg(s.warmth); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
-    $('warm').firstChild.style.width = s.warmth + '%';
-  } else if (b.id === 'pet') {
-    if (E.pet(s).ok) { fx('love', A.icon('mutlu'), 1000); if (!s.ill) cheer('happy', 1200); update(); }
-  } else if (d.do) DO[d.do]();
+  if (b.id !== 'egg' && b.id !== 'pet') snd.tick();
+  if (b.id === 'egg') warmUp();
+  else if (b.id === 'pet') love();
+  else if ('auto' in d) { b.disabled = true; care.auto = true; G.auto(); }
+  else if ('quit' in d) { const { quit } = care ?? {}; endCare(); quit?.(); }
+  else if ('sound' in d) { snd.toggle(); snd.pop(); show('menu', true); }
+  else if (d.do) { if (!G?.job) DO[d.do](); }
   else if (d.open) show(d.open);
   else if ('close' in d) close();
-  else if (d.feed) { close(); const r = E.feed(s, d.feed); if (r.ok) { fx('feed', A.icon(d.feed)); petAnim('eat'); } done(r); }
-  else if (d.play) { close(); const r = E.play(s, d.play); if (r.ok) { fx('play', A.icon(d.play)); cheer('happy', 2500); petAnim('jump'); } done(r); }
-  else if (d.buy) { note = E.buy(s, d.buy).msg; store.write(s); update(); show('shop', true); }
-  else if (d.vax) { const r = E.vaccinate(s, d.vax); note = r.msg; done(r); show('card', true); }
+  else if (d.feed) { close(); giveFood(d.feed); }
+  else if (d.play) { close(); playWith(d.play); }
+  else if (d.buy) { const r = E.buy(s, d.buy); r.ok ? snd.coin() : snd.oops(); note = r.msg; store.write(s); update(); show('shop', true); }
+  else if (d.vax) giveShot(d.vax);
   else if (d.acc) { accTab = d.acc; show('acc'); }
   else if (d.cat) { const r = E.switchCat(s, +d.cat, Date.now()); if (r.ok) swap(r); }
   else if ('newegg' in d) { const r = E.newEgg(s, Date.now(), store.isPro()); if (r.ok) swap(r); else { note = r.msg; show('cats', true); } }
@@ -238,7 +299,7 @@ document.addEventListener('click', e => {
   else if ('manage' in d) gate(() => { close(); market.manage(); });
   else if ('install' in d) pwa.install().then(close);
   else if ('logout' in d) logout(b);
-  else if (d.tool) { E.examine(s, d.tool); note = ''; show('exam', true); }
+  else if (d.tool) useTool(d.tool);
   else if (d.dx) step(E.diagnose(s, d.dx));
   else if (d.treat) step(E.treat(s, d.treat));
   else if ('sure' in d) { sure = true; show('menu', true); panel.scrollTop = panel.scrollHeight; }
@@ -254,7 +315,7 @@ document.addEventListener('submit', e => {
   if (e.target.id.startsWith('acc-')) return account(e.target);
   const r = E.nameCat(s, $('newname').value);
   if (!r.ok) { $('nameerr').textContent = r.msg; return; }
-  s.seen = Date.now(); say(r.msg, 5000); cheer('happy', 5000); store.write(s); build();
+  s.seen = Date.now(); say(r.msg, 5000); store.write(s); build(); cheer('happy', 5000); snd.win(); G?.sparkle();
 });
 
 // Etkin kedi değişir: panel eski kediyle kapanır, sonra yenisi çizilir.
@@ -292,20 +353,37 @@ async function logout(btn) {
 }
 // Muayene ya da panel açıkken kedi değiştirilmez.
 async function sync() {
-  if (document.hidden || open) return;
+  if (document.hidden || open || G?.job) return;
   const r = await store.sync(s);
   if (r.expired) { say(r.msg, 6000); update(); }
-  if (r.state && !open) { adopt(r.state); build(); say('Kedin diğer cihazdan geldi.'); update(); }
+  if (r.state && !open && !G?.job) { adopt(r.state); build(); say('Kedin diğer cihazdan geldi.'); update(); }
   else if (r.state) store.forget();
 }
 
 // Sayfadan ayrılırken gönder. Çakışma çıkarsa sunucudaki kayıt dönüşte alınır.
 const leave = () => { store.hit(s, { leaving: true }); return store.push(s, true).then(r => { if (r.state) store.forget(); }); };
 
-function start(saved) {
+// 3B sahne ayrı yüklenir; açılamazsa ya da ekran kartı yoksa çizimli oda çalışır.
+async function openWorld() {
+  if (new URLSearchParams(location.search).has('2b') || !document.createElement('canvas').getContext('webgl2')) return null;
+  try {
+    const { createStage } = await import('./stage3d.js');
+    return createStage($('world'), {
+      onEgg: warmUp, onTray: () => { if (!G.job) cleanUp(); }, onPet: () => { if (E.pet(s).ok) update(); },
+      onProgress: v => { const b = $('care')?.querySelector('b'); if (b) b.style.width = `${Math.round(v * 100)}%`; },
+      onZ: ([x, y]) => { const z = fx('zz', 'z', 2400); z.style.left = `${x}px`; z.style.top = `${y}px`; },
+    });
+  } catch (e) { console.warn('3B sahne açılamadı', e); $('world').textContent = ''; return null; }
+}
+for (const e of ['pointerdown', 'keydown', 'touchend', 'click']) addEventListener(e, snd.unlock, { capture: true, passive: true });
+
+async function start(saved) {
   s = store.read() ?? E.load(JSON.stringify(saved ?? null)) ?? E.newGame(Date.now());
   E.tick(s, Date.now());
+  const world = openWorld();
+  G = await Promise.race([world, new Promise(ok => setTimeout(ok, 4000, null))]);
   build();
+  if (!G) world.then(w => { if (w) { G = w; build(); if (open) G.pause(true); } }); // yavaş bağlantıda oda sonradan 3B olur
   market.init(proChanged);
   pwa.init(() => store.hit(s, { installed: true }));
   let n = 0;
