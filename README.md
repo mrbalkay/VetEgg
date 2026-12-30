@@ -9,7 +9,17 @@ Yumurtadan çıkan yavru kediyi besleyip temizlediğin, muayene edip iyileştird
 | `docs/` | Tasarım belgeleri |
 | `test/` | Otomatik testler |
 
-## VPS'e kurulum (Ubuntu/Debian, nginx)
+## VPS'e kurulum (Hestia)
+
+DNS kaydı sunucuya bakmalı. Sunucuda root ile:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mrbalkay/VetEgg/claude/beautiful-archimedes-17f0qs/web/kurulum/hestia.sh -o hestia.sh && bash hestia.sh
+```
+
+Alan adını, dosyaları, nginx ayarını, HTTPS'i, veritabanını ve saatlik kontrolü kurar; sonunda `setup.php` için gereken bilgileri yazar. Hestia kullanıcısını bulamazsa komutun sonuna kullanıcı adını ekle. Aynı komut sonraki sürümlerde siteyi günceller; ayarlar, anahtarlar ve veritabanı korunur.
+
+## VPS'e kurulum (panelsiz Ubuntu/Debian, nginx)
 
 Gerekenler: PHP 8.1+, `pdo_mysql`, MySQL 8 veya MariaDB 10.6+.
 

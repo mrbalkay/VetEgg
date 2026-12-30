@@ -11,8 +11,8 @@ Oyunun kendisi (`../web/index.html`, `web/js`, `web/css`) uygulamaya gömülür,
 
 ## 2. App Store Connect
 
-1. Certificates, Identifiers & Profiles bölümünde `net.balkay.vetegg` kimliğini aç (In-App Purchase açık gelir).
-2. App Store Connect'te aynı kimlikle yeni uygulama oluştur. Ücretli uygulama sözleşmesi, banka ve vergi bilgileri tamam olmalı.
+1. 4. bölümdeki Apple secret'larını girip iOS derlemesini bir kez çalıştır: `net.balkay.vetegg` kimliğini Apple'a kaydeder, uygulama kaydı yoksa durup söyler.
+2. App Store Connect'te Uygulamalar, +, Yeni uygulama: platform iOS, ad VetEgg, dil Türkçe, paket kimliği `net.balkay.vetegg`, SKU `vetegg-ios`. Derlemeyi yeniden çalıştır. Ücretli uygulama sözleşmesi, banka ve vergi bilgileri tamam olmalı.
 3. Subscriptions bölümünde bir grup aç, iki ürünü aynı seviyede ekle: `vetegg_pro_aylik` (1 month), `vetegg_pro_yillik` (1 year). Fiyat, Türkçe ad ve inceleme ekran görüntüsü gir. İlk abonelikler uygulamanın ilk sürümüyle birlikte incelemeye gönderilir.
 4. Users and Access, Integrations, In-App Purchase bölümünde anahtar üret. Issuer ID, Key ID ve `.p8` içeriğini `vetx` panelinde Mağaza sayfasına yapıştır.
 5. App Information, App Store Server Notifications: paneldeki bildirim adresini Production ve Sandbox alanlarına Version 2 olarak yaz.
@@ -33,7 +33,7 @@ GitHub'da Actions, **Uygulama (iOS, Android)**, Run workflow. iOS doğrudan Test
 | Secret | Ne |
 |---|---|
 | `APP_STORE_CONNECT_API_KEY`, `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID` | App Store Connect API anahtarı (Admin). 2. bölümdeki In-App Purchase anahtarından ayrıdır |
-| `IOS_TEAM_ID` | Apple takım kimliği |
+| `IOS_TEAM_ID` | İsteğe bağlı: takım kimliği, verilmezse Apple'dan okunur |
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Google Play yükleme anahtarı |
 
 Anahtarları hiçbir zaman depoya koyma; depo herkese açıktır.
