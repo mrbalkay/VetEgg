@@ -46,7 +46,7 @@ async function panel() {
 before(async () => {
   if (skip) return;
   sql(`$p->exec('SET FOREIGN_KEY_CHECKS=0');foreach(['users','sessions','devices','visits','codes','subs','hits','settings','admins','admin_sessions'] as $t)$p->exec("DROP TABLE IF EXISTS $t");`);
-  for (const f of ['api', 'lib', 'vetx', 'setup.php', 'gizlilik.php', 'index.html']) cpSync(new URL('../' + f, import.meta.url), join(root, f), { recursive: true });
+  for (const f of ['api', 'lib', 'vetx', 'setup.php', 'gizlilik.php', 'index.html']) cpSync(new URL('../web/' + f, import.meta.url), join(root, f), { recursive: true });
   rmSync(join(root, 'lib/config.php'), { force: true });
   php = spawn('php', ['-S', `localhost:${PORT}`, '-t', root], { env: { ...process.env, PHP_CLI_SERVER_WORKERS: '6' }, stdio: 'ignore', detached: true });
   for (let i = 0; i < 50; i++) { try { await fetch(URL_ + '/index.html'); return; } catch { await new Promise(r => setTimeout(r, 100)); } }
@@ -63,7 +63,7 @@ test('kurulum: kod ve bilgiler doğrulanır, bitince kapanır', { skip }, async 
   assert.equal(existsSync(join(root, 'lib/config.php')), false);
   assert.match(await (await b.form('/setup.php', setup())).text(), /Kurulum tamamlandı/);
   assert.equal(existsSync(join(root, 'setup.php')), false); assert.equal(existsSync(join(root, 'lib/setup-key.php')), false);
-  cpSync(new URL('../setup.php', import.meta.url), join(root, 'setup.php'));
+  cpSync(new URL('../web/setup.php', import.meta.url), join(root, 'setup.php'));
   assert.equal((await b('/setup.php')).status, 403);
   assert.match(await (await b('/gizlilik.php')).text(), /Test &amp; Sahibi/);
 });

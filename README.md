@@ -2,12 +2,12 @@
 
 Yumurtadan çıkan yavru kediyi besleyip temizlediğin, muayene edip iyileştirdiğin ve büyüttüğün Türkçe veterinerlik oyunu. Tarayıcıda, iPhone'da ve Android'de çalışır. Pro aboneliği App Store ve Google Play'den uygulama içi satın almayla alınır. Sunucu tarafı saf PHP ve MySQL'dir.
 
-- `index.html`, `js/`, `css/`, `sw.js`: oyun
-- `api/`: üyelik, kayıt, ziyaret bildirimi
-- `vetx/`: yönetim paneli
-- `mobil/`: iPhone ve Android uygulaması, mağaza adımları ([mobil/README.md](mobil/README.md))
-- `lib/`: ortak sunucu kodu ve ayar dosyası (dışarı kapalı olmalı)
-- `setup.php`: tarayıcıdan kurulum
+| Klasör | İçinde ne var |
+|---|---|
+| `web/` | Sunucuya giden her şey: oyun, `api/` (üyelik, kayıt, mağaza), `vetx/` (yönetim paneli), `lib/` (ortak kod ve ayarlar), `setup.php`, `kurulum/` (nginx ve Apache örnekleri) |
+| `mobil/` | iPhone ve Android uygulaması ile mağaza adımları ([mobil/README.md](mobil/README.md)). Oyunu derlerken `web/` klasöründen alır |
+| `docs/` | Tasarım belgeleri |
+| `test/` | Otomatik testler |
 
 ## VPS'e kurulum (Ubuntu/Debian, nginx)
 
@@ -17,7 +17,7 @@ Gerekenler: PHP 8.1+, `pdo_mysql`, MySQL 8 veya MariaDB 10.6+.
 sudo apt install nginx php-fpm php-mysql mysql-server unzip certbot python3-certbot-nginx
 ```
 
-Paketi aç (`vetegg.zip` bulunduğun klasörde olmalı) ve kurulumun yazabilmesi için izin ver:
+`vetegg.zip`, `web/` klasörünün sunucuya hazır halidir. Paketi aç (bulunduğun klasörde olmalı) ve kurulumun yazabilmesi için izin ver:
 
 ```bash
 sudo mkdir -p /var/www/vetegg && sudo unzip vetegg.zip -d /var/www/vetegg && sudo chown -R www-data:www-data /var/www/vetegg
@@ -49,7 +49,7 @@ sudo certbot --nginx -d vetegg.balkay.net
 
 Son olarak `https://vetegg.balkay.net/setup.php` adresini aç. Kurulum kodu için sayfadaki komutu sunucuda çalıştır. MySQL sunucusu olarak `127.0.0.1` bağlanamazsa `localhost` yaz. Bitince `setup.php` kendini siler. Panel: `https://vetegg.balkay.net/vetx`
 
-Apache için `kurulum/apache.conf` örneğini kullan.
+Apache için `web/kurulum/apache.conf` örneğini kullan.
 
 ## Mağaza satışı
 

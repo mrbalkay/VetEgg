@@ -1,6 +1,6 @@
 # VetEgg iPhone ve Android uygulaması
 
-Oyunun kendisi (`../index.html`, `js`, `css`) uygulamaya gömülür, internetsiz de açılır. Hesap ve Pro, `https://vetegg.balkay.net` sunucusuyla çalışır. Satın alma App Store ve Google Play'in kendi penceresinden yapılır.
+Oyunun kendisi (`../web/index.html`, `web/js`, `web/css`) uygulamaya gömülür, internetsiz de açılır. Hesap ve Pro, `https://vetegg.balkay.net` sunucusuyla çalışır. Satın alma App Store ve Google Play'in kendi penceresinden yapılır.
 
 - Paket kimliği (iki mağazada): `net.balkay.vetegg`
 - Abonelik ürünleri: `vetegg_pro_aylik` ve `vetegg_pro_yillik`. Adlar birebir aynı olmalı. Fiyatı mağazada sen belirlersin, uygulama oradan okur.

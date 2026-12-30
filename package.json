@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "php -S localhost:8000",
+    "start": "php -S localhost:8000 -t web",
     "test": "node --test --test-concurrency=1 test/*.test.js",
-    "paket": "mkdir -p dist && rm -f dist/vetegg.zip && zip -qr dist/vetegg.zip index.html gizlilik.php kosullar.php setup.php sw.js manifest.webmanifest .htaccess css js fonts icons api lib vetx kurulum -x lib/config.php lib/config.php.tmp lib/setup-key.php 'lib/market-keys*'"
+    "paket": "mkdir -p dist && rm -f dist/vetegg.zip && cd web && zip -qr ../dist/vetegg.zip index.html gizlilik.php kosullar.php setup.php sw.js manifest.webmanifest .htaccess css js fonts icons api lib vetx kurulum -x lib/config.php lib/config.php.tmp lib/setup-key.php 'lib/market-keys*'"
   }
 }

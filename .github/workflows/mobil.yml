@@ -4,7 +4,7 @@ name: Uygulama (iOS, Android)
 # Mağaza derlemesi elle alınır: Actions > Uygulama (iOS, Android) > Run workflow.
 on:
   push:
-    paths: ['mobil/**', 'js/**', 'css/**', 'index.html', 'api/**', 'lib/**', 'vetx/**', 'test/**', '.github/workflows/mobil.yml']
+    paths: ['web/**', 'mobil/**', 'test/**', 'package.json', '.github/workflows/mobil.yml']
   workflow_dispatch:
     inputs:
       platform:

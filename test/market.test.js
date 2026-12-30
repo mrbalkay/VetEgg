@@ -73,7 +73,7 @@ before(async () => {
   if (skip) return;
   await new Promise(r => store.listen(0, r));
   sql(`$p->exec('SET FOREIGN_KEY_CHECKS=0');foreach(${JSON.stringify(TABLES).replace(/"/g, "'")} as $t)$p->exec("DROP TABLE IF EXISTS $t");`);
-  for (const f of ['api', 'lib', 'vetx', 'setup.php', 'gizlilik.php', 'kosullar.php', 'index.html']) cpSync(new URL('../' + f, import.meta.url), join(root, f), { recursive: true });
+  for (const f of ['api', 'lib', 'vetx', 'setup.php', 'gizlilik.php', 'kosullar.php', 'index.html']) cpSync(new URL('../web/' + f, import.meta.url), join(root, f), { recursive: true });
   for (const f of ['config.php', 'market-keys.php']) rmSync(join(root, 'lib', f), { force: true });
   php = spawn('php', ['-S', `localhost:${PORT}`, '-t', root], { env: { ...process.env, PHP_CLI_SERVER_WORKERS: '4' }, stdio: 'ignore', detached: true });
   for (let i = 0; i < 50; i++) { try { await fetch(URL_ + '/index.html'); break; } catch { await new Promise(r => setTimeout(r, 100)); } }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as E from '../js/engine.js';
+import * as E from '../web/js/engine.js';
 
 const T0 = 1_000_000_000_000, r = () => 0.5;
 const cat = () => { const s = E.newGame(T0, r); while (s.phase === 'egg') E.warmEgg(s); E.nameCat(s, 'Pamuk'); return s; };
