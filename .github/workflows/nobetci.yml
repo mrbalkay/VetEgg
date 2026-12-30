@@ -34,6 +34,12 @@ jobs:
           DAL: ${{ github.ref_name }}
         run: |
           if [ "$DERLEME" = var ]; then gh workflow disable nobetci.yml; echo "İlk derleme Apple'da, nöbet bitti."; exit 0; fi
+          # GitHub boş Mac bulamazsa iş hiç adım çalıştırmadan "cancelled" olur; o çalıştırma yeniden denenir.
+          SONUNCU=$(gh api "repos/$GH_REPO/actions/workflows/mobil.yml/runs?event=workflow_dispatch&per_page=1" --jq '.workflow_runs[0] | select(.status == "completed" and .run_attempt < 20) | .id')
+          if [ -n "$SONUNCU" ]; then
+            MACSIZ=$(gh api "repos/$GH_REPO/actions/runs/$SONUNCU/jobs" --jq '[.jobs[] | select(.name == "iOS" and .conclusion == "cancelled" and (.steps | length) == 0)] | length')
+            if [ "$MACSIZ" != 0 ]; then gh api -X POST "repos/$GH_REPO/actions/runs/$SONUNCU/rerun-failed-jobs"; echo "Mac makinesi bulunamamıştı, yeniden denendi."; exit 0; fi
+          fi
           # Süren ya da son 3 saatte nöbetçinin başlattığı derleme varsa beklenir.
           SON=$(date -u -d '3 hours ago' +%FT%TZ)
           VAR=$(gh api "repos/$GH_REPO/actions/workflows/mobil.yml/runs?event=workflow_dispatch&per_page=20" --jq "[.workflow_runs[] | select(.status != \"completed\" or (.actor.type == \"Bot\" and .created_at > \"$SON\"))] | length")
