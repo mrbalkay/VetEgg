@@ -9,7 +9,7 @@ const COAT = {
 };
 const SIZE = { yavru: [92, 62, 1], genc: [128, 66, .94], yetiskin: [158, 78, .92] };
 
-export function cat({ coat, stage, mood, ill, collar }) {
+export function cat({ coat, stage, mood, ill, look }) {
   const k = COAT[coat], [h, w, hs] = SIZE[stage], hy = 296 - h - 34 * hs, round = ill === 'parazit' || ill === 'mide' ? 14 : 0;
   const L = `stroke="${k.line ?? INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"`;
   const line = `fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"`;
@@ -45,7 +45,9 @@ ${eyes}
 ${ill === 'nezle' ? '<path class="drip" fill="#7fd3ee" stroke="#173640" stroke-width="2.5" d="M8 32q10 14 0 18q-10-4 0-18z"/>' : ''}
 ${mood === 'happy' ? '<circle cx="-58" cy="24" r="10" fill="#ff8d8d" opacity=".6"/><circle cx="58" cy="24" r="10" fill="#ff8d8d" opacity=".6"/>' : ''}
 </g></g>
-${collar ? `<path fill="none" stroke="#e23b2e" stroke-width="12" stroke-linecap="round" d="M-38 ${hy + 60 * hs}q38 20 76 0"/><circle cx="0" cy="${hy + 60 * hs + 18}" r="10" fill="#ffc53d" stroke="${INK}" stroke-width="4"/>` : ''}
+${look === 'tasma' ? `<path fill="none" stroke="#e23b2e" stroke-width="12" stroke-linecap="round" d="M-38 ${hy + 60 * hs}q38 20 76 0"/><circle cx="0" cy="${hy + 60 * hs + 18}" r="10" fill="#ffc53d" stroke="${INK}" stroke-width="4"/>` : ''}
+${look === 'papyon' ? `<g transform="translate(0 ${hy + 60 * hs + 12})" fill="#7b4fc9" stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M0 0L-32-16V16zM0 0L32-16V16z"/><circle r="8" fill="#ffc53d"/></g>` : ''}
+${look === 'cicek' ? `<g transform="translate(0 ${hy - 52 * hs})" stroke="${INK}" stroke-width="3">${[[-34, 10, '#ff7f86'], [-12, 0, '#fff'], [12, 0, '#7b4fc9'], [34, 10, '#ff7f86']].map(([x, y, f]) => `<g transform="translate(${x} ${y})" fill="${f}">${[0, 72, 144, 216, 288].map(r => `<circle cx="0" cy="-8" r="6.5" transform="rotate(${r})"/>`).join('')}<circle r="5" fill="#ffc53d"/></g>`).join('')}</g>` : ''}
 </g></svg>`;
 }
 
@@ -86,6 +88,11 @@ const ICON = {
   sut: P('M12 13l4-8h8l4 8v22H12z', '#fff') + P('M12 21h16v8H12z', '#6fd0ea'),
   fare: P('M6 26c0-14 22-16 26 0z', '#9fb0ba') + '<circle cx="14" cy="14" r="5" fill="#ff9d9d"/>' + P('M32 26q6 0 4-10M11 21v.1'),
   olta: P('M5 35L24 6q8 0 8 12') + P('M32 18c7 6 5 14 0 17-5-3-7-11 0-17z', '#ef5a45'),
+  papyon: P('M20 20L5 11v18zM20 20l15-9v18z', '#7b4fc9') + '<circle cx="20" cy="20" r="4" fill="#ffc53d"/>',
+  cicek: '<g fill="#ff7f86"><circle cx="20" cy="11" r="6"/><circle cx="29" cy="18" r="6"/><circle cx="25" cy="28" r="6"/><circle cx="15" cy="28" r="6"/><circle cx="11" cy="18" r="6"/></g><circle cx="20" cy="20" r="5" fill="#ffc53d"/>',
+  egg: P('M20 4c8 0 13 12 13 20a13 12 0 0 1-26 0C7 16 12 4 20 4z', '#fff') + '<circle cx="15" cy="18" r="2.5" fill="#ef5a45"/><circle cx="25" cy="25" r="3" fill="#ef5a45"/>',
+  phone: P('M11 3h18v34H11z', '#6fd0ea') + P('M18 32h4M20 10v12M15 18l5 5 5-5'),
+  menu: P('M7 11h26M7 20h26M7 29h26'),
   tasma: '<ellipse cx="20" cy="16" rx="15" ry="10" fill="none" stroke="#ef5a45" stroke-width="5"/><circle cx="20" cy="29" r="6" fill="#ffc53d"/>',
   asi: P('M12 22L24 10l6 6-12 12z', '#6fd0ea') + P('M15 25L5 35M21 7l12 12M29 13l6-6M32 4l5 5'),
 };
@@ -97,8 +104,8 @@ ${[[74, 48], [138, 52], [106, 38]].slice(0, n).map(([x, y]) => `<g transform="tr
 <path fill="#ef5a45" stroke="${INK}" stroke-width="5" stroke-linejoin="round" d="M12 52q98 32 196 0l-10 50q-88 12-176 0z"/></svg>`;
 
 export const room = () => `<svg class="room" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-<path fill="#ffc53d" d="M0 0h1200v560H0z"/><path fill="#f7b21f" d="M0 400h1200v160H0z"/><path fill="#fff" d="M0 390h1200v14H0zM0 546h1200v20H0z"/>
-<path fill="#0f7c86" d="M0 566h1200v234H0z"/><path stroke="#0b6871" stroke-width="5" d="M0 640h1200M0 720h1200M200 566l-60 234M480 566l-24 234M740 566l24 234M1000 566l60 234"/>
+<path fill="var(--wall)" d="M0 0h1200v560H0z"/><path fill="var(--wall2)" d="M0 400h1200v160H0z"/><path fill="#fff" d="M0 390h1200v14H0zM0 546h1200v20H0z"/>
+<path fill="var(--floor)" d="M0 566h1200v234H0z"/><path stroke="var(--floor2)" stroke-width="5" d="M0 640h1200M0 720h1200M200 566l-60 234M480 566l-24 234M740 566l24 234M1000 566l60 234"/>
 <ellipse cx="600" cy="694" rx="300" ry="62" fill="#ef5a45"/><ellipse cx="600" cy="690" rx="256" ry="48" fill="#ff8a72"/>
 <g stroke="${INK}" stroke-width="6" stroke-linejoin="round">
 <g class="wall"><path class="sky" fill="#a9e4f3" d="M396 90h150v190H396z"/><path fill="#fff" d="M386 278h170v18H386z"/><path fill="none" d="M471 90v190M396 184h150"/>

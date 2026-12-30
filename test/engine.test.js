@@ -118,3 +118,31 @@ test('kayıt geri yüklenir; bozuk kayıt null döner veya onarılır', () => {
   assert.ok(Object.values(f.stats).every(v => Number.isFinite(v) && v >= 0 && v <= 100));
   assert.equal(f.ill, null); assert.equal(f.coins, 0); assert.equal(f.poops, 3); assert.deepEqual(f.vaccines, []);
 });
+
+test('yeni yumurta yalnızca Pro ile, en fazla 4 kedi; altın ortak', () => {
+  let s = cat(); s.coins = 33;
+  assert.equal(E.newEgg(s, T0, false, r).ok, false);
+  for (let i = 0; i < 3; i++) {
+    s = E.newEgg(s, T0, true, r).state; assert.equal(s.phase, 'egg'); assert.equal(s.coins, 33);
+    while (s.phase === 'egg') E.warmEgg(s); E.nameCat(s, 'Kedi' + i);
+  }
+  assert.equal(E.newEgg(s, T0, true, r).ok, false); assert.equal(s.den.length, 3);
+  s.coins = 50; const w = E.switchCat(s, 0, T0); s = w.state;
+  assert.equal(s.name, 'Pamuk'); assert.equal(s.coins, 50); assert.equal(s.den.length, 3);
+  assert.ok(s.den.every(c => c.den.length === 0));
+  assert.deepEqual(E.load(JSON.stringify(s)), s);
+  assert.ok(JSON.stringify(s).length < 12000);
+});
+
+test('Pro bitince kediler kalır, Pro görünümler gizlenir', () => {
+  const s = cat();
+  assert.equal(E.setTheme(s, 'deniz', false).ok, false); assert.ok(E.setTheme(s, 'deniz', true).ok);
+  assert.ok(E.setLook(s, 'papyon', true).ok); assert.equal(E.setLook(s, 'tasma', true).ok, false);
+  assert.equal(E.themeOf(s, false), 'sari'); assert.equal(E.lookOf(s, false), '');
+  assert.equal(E.themeOf(s, true), 'deniz'); assert.equal(E.lookOf(s, true), 'papyon');
+});
+
+test('ilk sürümün kaydı açılır ve tasması takılı kalır', () => {
+  const s = cat(); s.extras = ['tasma']; const { look, theme, den, ...old } = s;
+  const n = E.load(JSON.stringify(old)); assert.equal(n.look, 'tasma'); assert.deepEqual(n.den, []);
+});

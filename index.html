@@ -2,11 +2,18 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VetEgg</title>
 <meta name="claude:search" content="VetEgg, Türkçe bir sanal kedi ve veterinerlik oyunu. Hediye yumurtadan çıkan yavru kediyi besler, kum kabını temizler, muayene ve tedavi eder, büyütürsün. Tamagotchi tarzı, renkli çizimli evcil hayvan bakım oyunu.">
 <meta name="theme-color" content="#ffc53d">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<meta name="description" content="Yumurtadan çıkan yavru kediyi besle, temizle, muayene et ve büyüt.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<meta name="apple-mobile-web-app-title" content="VetEgg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/font.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -15,6 +22,7 @@
     <div id="who"><strong id="name"></strong><span id="stage"></span></div>
     <button id="shop" class="chip" data-open="shop"></button>
     <button id="card" class="chip" data-open="card"></button>
+    <button id="menu" class="chip" data-open="menu" aria-label="Menü"></button>
     <div id="stats"></div>
   </header>
   <section id="scene" aria-label="Oda"></section>

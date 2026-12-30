@@ -22,6 +22,9 @@ export const TOYS = {
   olta: { name: 'Tüylü olta', mutlu: 34, price: 75 },
 };
 export const EXTRAS = { tasma: { name: 'Çıngıraklı tasma', price: 60 } };
+export const LOOKS = { tasma: { name: 'Çıngıraklı tasma' }, papyon: { name: 'Papyon', pro: true }, cicek: { name: 'Çiçekli taç', pro: true } };
+export const THEMES = { sari: { name: 'Güneşli oda' }, deniz: { name: 'Deniz odası', pro: true }, orman: { name: 'Orman odası', pro: true } };
+export const CATS = { free: 1, pro: 4 };
 
 export const TOOLS = {
   termometre: { name: 'Termometre', normal: 'Ateşi 38,5 derece. Kediler için normal.' },
@@ -88,6 +91,7 @@ export function newGame(now, rnd = Math.random) {
     poops: 0, digest: [], filth: 0, overfed: 0, tired: 0, tangle: 0,
     ill: null, nextCase: 4 + rnd() * 2, exam: null, checkup: 0, cured: 0,
     pantry: { yas: 1, tavuk: 0, sut: 0 }, toys: ['top'], extras: [], vaccines: [],
+    look: '', theme: 'sari', den: [],
   };
 }
 
@@ -269,12 +273,54 @@ export function buy(s, id) {
   if (s.coins < it.price) return no(`${it.price - s.coins} altın daha gerekiyor.`);
   s.coins -= it.price;
   if (has(FOODS, id)) s.pantry[id]++; else (has(TOYS, id) ? s.toys : s.extras).push(id);
+  if (id === 'tasma') s.look = 'tasma';
   return yes(`${it.name} alındı.`);
+}
+
+export function setLook(s, id, pro) {
+  if (id && !has(LOOKS, id)) return no('');
+  if (id && LOOKS[id].pro && !pro) return no('Bu aksesuar Pro ile gelir.');
+  if (id === 'tasma' && !s.extras.includes('tasma')) return no('Tasmayı dükkândan alabilirsin.');
+  s.look = id;
+  return yes('');
+}
+export function setTheme(s, id, pro) {
+  if (!has(THEMES, id)) return no('');
+  if (THEMES[id].pro && !pro) return no('Bu oda Pro ile gelir.');
+  s.theme = id;
+  return yes('');
+}
+// Pro bittiyse Pro görünümler gizlenir, seçim kayıtta kalır.
+export const lookOf = (s, pro) => s.look && (pro || !LOOKS[s.look].pro) ? s.look : '';
+export const themeOf = (s, pro) => pro || !THEMES[s.theme].pro ? s.theme : 'sari';
+
+// Birden çok kedi: etkin kedi s, diğerleri s.den içinde. Altın ve eşyalar ortaktır.
+const SHARED = ['coins', 'pantry', 'toys', 'extras', 'theme'];
+function handOver(from, to, den) {
+  for (const k of SHARED) to[k] = from[k];
+  from.exam = null; from.asleep = false; from.den = [];
+  to.den = den;
+  return to;
+}
+export function newEgg(s, now, pro, rnd = Math.random) {
+  if (s.phase !== 'home') return no('Önce bu yumurtayla ilgilen.');
+  if (s.den.length + 1 >= (pro ? CATS.pro : CATS.free)) return no(pro ? `En fazla ${CATS.pro} kedin olabilir.` : 'Yeni yumurta Pro ile gelir.');
+  return yes('Yeni bir yumurta!', { state: handOver(s, newGame(now, rnd), [...s.den, s]) });
+}
+export function switchCat(s, i, now) {
+  const next = s.den[i];
+  if (!next) return no('');
+  const den = s.den.map((c, n) => n === i ? s : c), to = handOver(s, next, den);
+  tick(to, now);
+  return yes(to.name ? `${to.name} seni özlemiş!` : '', { state: to });
 }
 
 // Kaydı doğrular. Okunamıyorsa null, eksik alanlar varsa onarılmış durum döner.
 export function load(json) {
   let d; try { d = JSON.parse(json); } catch { return null; }
+  return restore(d, true);
+}
+function restore(d, top) {
   if (!d || d.v !== 1 || !['egg', 'naming', 'home'].includes(d.phase)) return null;
   const s = newGame(0, () => 0);
   const num = (v, def, lo = 0, hi = 1e9) => Number.isFinite(v) ? clamp(v, lo, hi) : def;
@@ -291,5 +337,8 @@ export function load(json) {
   s.toys = [...new Set(['top', ...list(d.toys, TOYS)])];
   s.extras = list(d.extras, EXTRAS); s.vaccines = list(d.vaccines, VACCINES);
   s.ill = has(ILLNESSES, d.ill) ? d.ill : null; s.asleep = d.asleep === true;
+  s.look = has(LOOKS, d.look) ? d.look : d.look === undefined && s.extras.includes('tasma') ? 'tasma' : '';
+  if (has(THEMES, d.theme)) s.theme = d.theme;
+  if (top && Array.isArray(d.den)) s.den = d.den.slice(0, CATS.pro - 1).map(c => restore(c, false)).filter(Boolean);
   return s;
 }

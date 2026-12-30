@@ -1,29 +1,72 @@
+// Kurulum, oyun servisi ve yönetim paneli. Boş bir MySQL/MariaDB veritabanı ister:
+// VETEGG_TEST_DB='{"host":"127.0.0.1","port":"3306","name":"vetegg_test","user":"test","pass":"test"}' npm test
+// DİKKAT: o veritabanındaki VetEgg tabloları silinir. Adı _test ile bitmelidir.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, readdirSync } from 'node:fs';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, cpSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const skip = spawnSync('php', ['-v']).error ? 'php kurulu değil' : false;
-const PORT = 8391, dir = mkdtempSync(join(tmpdir(), 'vetegg-'));
+const DB = process.env.VETEGG_TEST_DB ? JSON.parse(process.env.VETEGG_TEST_DB) : null;
+if (DB && !DB.name.endsWith('_test')) throw new Error('Test veritabanının adı _test ile bitmeli.');
+const skip = DB ? false : 'VETEGG_TEST_DB verilmedi';
+const PORT = +(process.env.VETEGG_TEST_PORT ?? 8391), URL_ = `http://localhost:${PORT}`, root = mkdtempSync(join(tmpdir(), 'vetegg-'));
+const ADMIN = { name: 'yonetici', pass: 'cok-uzun-parola-1' };
 let php;
 const save = n => ({ v: 1, phase: 'home', name: 'Pamuk', coins: n, stats: { tok: 50.5 }, digest: [] });
+const browser = () => {
+  const jar = {};
+  const f = async (path, opt = {}) => {
+    const r = await fetch(URL_ + path, { redirect: 'manual', ...opt, headers: { ...opt.headers, Cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ') } });
+    for (const c of r.headers.getSetCookie()) { const [k, v] = c.split(';')[0].split('='); jar[k] = v; f.cookie = c; }
+    return r;
+  };
+  f.form = (path, data) => f(path, { method: 'POST', body: new URLSearchParams(data) });
+  return f;
+};
 const client = () => {
-  let ck = '';
+  const b = browser();
   const f = async (a, body = {}, type = 'application/json') => {
-    const r = await fetch(`http://localhost:${PORT}/api/?a=${a}`, { method: 'POST', headers: { 'Content-Type': type, Cookie: ck }, body: JSON.stringify(body) });
-    const c = r.headers.get('set-cookie'); if (c) { ck = c.split(';')[0]; f.cookie = c; }
+    const r = await b(`/api/?a=${a}`, { method: 'POST', headers: { 'Content-Type': type }, body: JSON.stringify(body) });
+    f.cookie = b.cookie;
     return { status: r.status, ...(await r.json()) };
   };
   return f;
 };
+const sql = code => execFileSync('php', ['-r', `$d=json_decode(getenv("VETEGG_TEST_DB"),true);$p=new PDO("mysql:host={$d['host']};port={$d['port']};dbname={$d['name']};charset=utf8mb4",$d['user'],$d['pass'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);${code}`], { encoding: 'utf8' });
+const setup = (more = {}) => ({ key: readFileSync(join(root, 'lib/setup-key.php'), 'utf8').match(/kodu: (\S+)/)[1], db_host: DB.host, db_port: DB.port, db_name: DB.name, db_user: DB.user, db_pass: DB.pass,
+  admin: ADMIN.name, pass: ADMIN.pass, pass2: ADMIN.pass, owner: 'Test & Sahibi', contact: 'test@example.com', ...more });
+async function panel() {
+  const b = browser(), r = await b.form('/vetx/', { act: 'giris', ...ADMIN }); assert.equal(r.status, 303);
+  const csrf = (await (await b('/vetx/')).text()).match(/name="csrf" value="(\w+)"/)[1];
+  return { get: async p => (await b('/vetx/' + p)).text(), act: async d => { const r = await b.form('/vetx/', { csrf, ...d }); return r.status === 303 ? (await b(r.headers.get('location'))).text() : r.text(); }, raw: b };
+}
+
 before(async () => {
   if (skip) return;
-  php = spawn('php', ['-S', `localhost:${PORT}`], { env: { ...process.env, VETEGG_DATA: dir, PHP_CLI_SERVER_WORKERS: '6' }, stdio: 'ignore', detached: true });
-  for (let i = 0; i < 50; i++) { try { await client()('ping'); return; } catch { await new Promise(r => setTimeout(r, 100)); } }
+  sql(`$p->exec('SET FOREIGN_KEY_CHECKS=0');foreach(['users','sessions','devices','visits','codes','hits','settings','admins','admin_sessions'] as $t)$p->exec("DROP TABLE IF EXISTS $t");`);
+  for (const f of ['api', 'lib', 'vetx', 'setup.php', 'gizlilik.php', 'index.html']) cpSync(new URL('../' + f, import.meta.url), join(root, f), { recursive: true });
+  rmSync(join(root, 'lib/config.php'), { force: true });
+  php = spawn('php', ['-S', `localhost:${PORT}`, '-t', root], { env: { ...process.env, PHP_CLI_SERVER_WORKERS: '6' }, stdio: 'ignore', detached: true });
+  for (let i = 0; i < 50; i++) { try { await fetch(URL_ + '/index.html'); return; } catch { await new Promise(r => setTimeout(r, 100)); } }
 });
-after(() => { if (php) process.kill(-php.pid); rmSync(dir, { recursive: true, force: true }); });
+after(() => { if (php) process.kill(-php.pid); rmSync(root, { recursive: true, force: true }); });
+
+test('kurulum: kod ve bilgiler doğrulanır, bitince kapanır', { skip }, async () => {
+  const b = browser();
+  assert.equal((await client()('ping')).status, 503);
+  assert.match(await (await b('/setup.php')).text(), /Kurulum kodu/);
+  assert.match(await (await b.form('/setup.php', setup({ key: 'AAAA-BBBB-CCCC' }))).text(), /Kurulum kodu yanlış/);
+  assert.match(await (await b.form('/setup.php', setup({ pass: 'kisa', pass2: 'kisa' }))).text(), /en az 12/);
+  assert.match(await (await b.form('/setup.php', setup({ db_pass: 'yanlis' }))).text(), /MySQL kullanıcı adı veya parolası yanlış/);
+  assert.equal(existsSync(join(root, 'lib/config.php')), false);
+  assert.match(await (await b.form('/setup.php', setup())).text(), /Kurulum tamamlandı/);
+  assert.equal(existsSync(join(root, 'setup.php')), false); assert.equal(existsSync(join(root, 'lib/setup-key.php')), false);
+  cpSync(new URL('../setup.php', import.meta.url), join(root, 'setup.php'));
+  assert.equal((await b('/setup.php')).status, 403);
+  assert.match(await (await b('/gizlilik.php')).text(), /Test &amp; Sahibi/);
+});
 
 test('kayıt ol, başka cihazdan gir, aynı kedi gelsin', { skip }, async () => {
   const a = client(), b = client();
@@ -37,7 +80,7 @@ test('kayıt ol, başka cihazdan gir, aynı kedi gelsin', { skip }, async () => 
 
 test('geçersiz ad, PIN ve kayıt reddedilir', { skip }, async () => {
   const c = client();
-  for (const x of [{ nick: 'ab' }, { nick: 'a b c' }, { nick: '<b>x</b>' }, { pin: '1234' }, { pin: '123456' }, { pin: '777777' }, { pin: ['482915'] }, { save: null }, { save: { v: 2 } }, { save: { v: 1, x: 'a'.repeat(9000) } }])
+  for (const x of [{ nick: 'ab' }, { nick: 'a b c' }, { nick: '<b>x</b>' }, { pin: '1234' }, { pin: '123456' }, { pin: '777777' }, { pin: ['482915'] }, { save: null }, { save: { v: 2 } }, { save: { v: 1, x: 'a'.repeat(17000) } }])
     assert.equal((await c('register', { nick: 'Deneme', pin: '482915', save: save(1), ...x })).status, 400, JSON.stringify(x).slice(0, 40));
   assert.equal((await c('login', {}, 'text/plain')).status, 415);
   assert.equal((await c('me')).status, 401);
@@ -78,5 +121,56 @@ test('çıkış oturumu kapatır; hesap silme PIN ister ve kaydı siler', { skip
   assert.equal((await a('delete', { pin: '111112' })).status, 403);
   assert.equal((await a('delete', { pin: '482915' })).status, 200);
   assert.equal((await client()('login', { nick: 'silinecek', pin: '482915' })).status, 403);
-  assert.equal(readdirSync(dir).filter(f => f.endsWith('.sqlite')).length, 1);
+});
+
+test('ziyaret, kurulum ve ilerleme panelde görünür; üye iki kez sayılmaz', { skip }, async () => {
+  const g = client(), m = client(), dev = c => c.repeat(32);
+  const cat = { ...save(12), name: '<i>Boncuk</i>', growth: 300, clock: 30, cured: 4 };
+  for (let i = 0; i < 2; i++) assert.equal((await g('hit', { device: dev('a'), platform: 'ios', installed: true, open: true, source: 'google.com', save: cat })).status, 200);
+  await m('register', { nick: 'panelci', pin: '482915', save: save(1) });
+  await m('hit', { device: dev('b'), platform: 'android', installed: false, open: true, source: '<script>', save: save(1) });
+  assert.equal((await g('hit', { device: 'kotu' })).status, 400);
+  await g('hit', { device: dev('c'), save: { v: 1, phase: 'home', name: ['x'], growth: 'NaN', clock: 1e99, den: 'x' } });
+  const p = await panel(), home = await p.get('');
+  assert.match(home, /1 iOS, 0 Android/); assert.match(home, /Bugünkü ziyaretçi<\/dt><dd>3</);
+  const guest = await p.get('?s=oyuncular&tur=misafir');
+  assert.match(guest, /&lt;i&gt;Boncuk/); assert.doesNotMatch(guest, /<i>Boncuk/); assert.match(guest, /Yetişkin<\/td><td>11\. gün/);
+  assert.match(await p.get('?s=oyuncular&q=PANEL'), /panelci/);
+  const v = await p.get('?s=ziyaret&gun=7'); assert.match(v, /google\.com/); assert.doesNotMatch(v, /<script>/);
+  for (const s of ['pro', 'ayarlar']) assert.match(await p.get('?s=' + s), /<h1>/);
+});
+
+test('panel girişsiz açılmaz, CSRF ister, yanlış parolada kilitlenir', { skip }, async () => {
+  const b = browser();
+  assert.match(await (await b('/vetx/?s=oyuncular')).text(), /Yönetici girişi/);
+  assert.match(await (await b.form('/vetx/', { act: 'kod-uret', count: 1, days: 0 })).text(), /Yönetici girişi/);
+  const p = await panel();
+  assert.match(p.raw.cookie, /HttpOnly/i); assert.match(p.raw.cookie, /path=\/vetx/i);
+  assert.equal((await p.raw.form('/vetx/', { act: 'kod-uret', count: 1, days: 5, csrf: 'x' })).status, 403);
+  assert.equal(sql('echo $p->query("SELECT COUNT(*) FROM codes")->fetchColumn();'), '0');
+  for (let i = 0; i < 5; i++) assert.match(await (await b.form('/vetx/', { act: 'giris', name: ADMIN.name, pass: 'x' })).text(), /yanlış\./);
+  assert.match(await (await b.form('/vetx/', { act: 'giris', ...ADMIN })).text(), /Çok fazla yanlış/);
+  sql('$p->exec("UPDATE admins SET locked=0,fails=0");');
+});
+
+test('Pro kodu bir kez çalışır, süre üst üste eklenir, panelden kapanır', { skip }, async () => {
+  const p = await panel(), a = client(), now = Date.now() / 1000;
+  await a('register', { nick: 'procu', pin: '482915', save: save(1) });
+  const html = await p.act({ act: 'kod-uret', count: 2, days: 30, note: '<b>veli</b>' });
+  assert.doesNotMatch(html, /<b>veli/);
+  const [c1, c2] = [...html.matchAll(/<code>([\w-]+)</g)].map(m => m[1]);
+  assert.equal((await client()('redeem', { code: c1 })).status, 401);
+  const rs = await Promise.all([1, 2, 3].map(() => a('redeem', { code: c1.toLowerCase() })));
+  assert.equal(rs.filter(r => r.status === 200).length, 1);
+  assert.ok(Math.abs((await a('me')).pro - now - 30 * 86400) < 60);
+  assert.ok(Math.abs((await a('redeem', { code: c2 })).pro - now - 60 * 86400) < 60);
+  const id = sql(`echo $p->query("SELECT id FROM users WHERE nick='procu'")->fetchColumn();`);
+  assert.match(await p.act({ act: 'pro-al', id }), /Pro kapatıldı/); assert.equal((await a('me')).pro, 0);
+  assert.match(await p.act({ act: 'pro-ver', id, days: 0 }), /Süresiz/);
+  const code = (await p.act({ act: 'kurtarma', id })).match(/class="code">([\w-]+)/)[1];
+  assert.equal((await client()('recover', { nick: 'procu', code, pin: '739164' })).status, 200);
+  assert.match(await p.act({ act: 'pro-ayar', price: 'Yıllık', link: 'javascript:alert(1)' }), /Kaydedilmedi/);
+  await p.act({ act: 'pro-ayar', price: 'Yıllık 1 TL', link: 'https://example.com/al' }); assert.equal((await a('ping')).link, 'https://example.com/al');
+  assert.match(await p.act({ act: 'oyuncu-sil', id, nick: 'baska' }), /Silinmedi/);
+  assert.match(await p.act({ act: 'oyuncu-sil', id, nick: 'procu' }), /Oyuncu silindi/);
 });

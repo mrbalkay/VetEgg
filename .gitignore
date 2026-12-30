@@ -1,3 +1,4 @@
 dist/
-api/data/*.sqlite*
-api/data/.lock
+lib/config.php
+lib/config.php.tmp
+lib/setup-key.php

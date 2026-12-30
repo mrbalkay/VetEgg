@@ -5,6 +5,6 @@
   "scripts": {
     "start": "php -S localhost:8000",
     "test": "node --test",
-    "paket": "mkdir -p dist && rm -f dist/vetegg.zip && zip -qr dist/vetegg.zip index.html .htaccess css js api -x 'api/data/*.sqlite*' api/data/.lock"
+    "paket": "mkdir -p dist && rm -f dist/vetegg.zip && zip -qr dist/vetegg.zip index.html gizlilik.php setup.php sw.js manifest.webmanifest .htaccess css js fonts icons api lib vetx kurulum -x lib/config.php lib/config.php.tmp lib/setup-key.php"
   }
 }

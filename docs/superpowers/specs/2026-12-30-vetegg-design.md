@@ -34,3 +34,10 @@ Bağımlılıksız HTML/CSS/JS, SVG çizimler; oyun kuralları arayüzden ayrı 
 - 5 yanlış denemede hesap 15 dakika kilitlenir. Hesap oyundan silinebilir.
 - İki cihaz çakışırsa sunucudaki kayıt geçerlidir. Yalnızca oyuncunun işlem yaptığı cihaz kayıt gönderir.
 - Sunucu: PHP + SQLite (geliştiricinin kararı: hem paylaşımlı hostingde hem VPS'te kurulumsuz çalışır).
+
+## Sürüm 2: MySQL, yönetim paneli, uygulama, Pro
+- **Sunucu:** VPS, saf PHP 8 ve MySQL/MariaDB (SQLite'ın yerine). `setup.php` tarayıcıdan kurar; sunucudaki dosyadan okunan kurulum kodunu ister, bitince kendini kapatır.
+- **Yönetim paneli `/vetx`:** ziyaretçiler, kurulumlar, üyeler ve misafirler, oyun ilerlemesi, Pro ve kod yönetimi, ayarlar.
+- **iOS ve Android:** ana ekrana kurulan web uygulaması (PWA). Mağaza paketi kapsam dışı.
+- **Pro:** 4 kediye kadar yumurta, oda temaları, özel aksesuarlar. Tedavi, mama ve bakım hiçbir zaman ücretli olmaz. Süre bitince kediler silinmez, kilitlenmez. Kodla veya panelden etkinleşir; ödeme bağlantısı panelden girilir.
+- **Gizlilik:** ham IP, tam adres, e-posta tutulmaz. Cihaz rastgele numarayla sayılır, 365 gün görünmeyen cihaz silinir.

@@ -1,13 +1,10 @@
 <?php
-// VetEgg üyelik ve kayıt servisi. Tek dosya, SQLite. Gerekenler: PHP 8+, pdo_sqlite.
-// Çağrı: POST api/?a=<işlem>, gövde JSON. Oturum HttpOnly çerezde tutulur.
+// VetEgg oyun servisi. Çağrı: POST api/?a=<işlem>, gövde JSON. Oturum HttpOnly çerezde tutulur.
 declare(strict_types=1);
-ini_set('display_errors', '0');
+require __DIR__ . '/../lib/core.php';
 
 const SESSION_DAYS = 180;
-const LOCK_AFTER = 5;          // yanlış PIN hakkı
-const LOCK_SECONDS = 900;
-const MAX_SAVE = 8192;
+const MAX_SAVE = 16384;
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -18,55 +15,20 @@ function out(int $code, array $body): never {
   echo json_encode($body, JSON_UNESCAPED_UNICODE);
   exit;
 }
-function fail(int $code, string $msg, array $more = []): never { out($code, ['ok' => false, 'msg' => $msg] + $more); }
+function fail(int $code, string $msg): never { out($code, ['ok' => false, 'msg' => $msg]); }
 set_exception_handler(function (Throwable $e) {
   error_log('VetEgg: ' . $e->getMessage());
   fail(500, 'Sunucuda bir sorun oldu. Biraz sonra yine dene.');
 });
-
-// Dosya adı rastgeledir: .htaccess'i tanımayan sunucularda da tahmin edilip indirilemez.
-function dbFile(): string {
-  $dir = getenv('VETEGG_DATA') ?: __DIR__ . '/data';
-  $lock = fopen("$dir/.lock", 'c');
-  if (!$lock) throw new RuntimeException("$dir yazılabilir değil");
-  flock($lock, LOCK_EX);
-  $file = glob("$dir/vetegg-*.sqlite")[0] ?? null;
-  if (!$file) { $file = "$dir/vetegg-" . bin2hex(random_bytes(16)) . '.sqlite'; touch($file); chmod($file, 0600); }
-  flock($lock, LOCK_UN);
-  return $file;
-}
-function db(): PDO {
-  static $db;
-  if ($db) return $db;
-  $db = new PDO('sqlite:' . dbFile(), null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-  $db->exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON');
-  $db->exec('CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, nick_key TEXT UNIQUE NOT NULL, nick TEXT NOT NULL, pin TEXT NOT NULL, rec TEXT NOT NULL,
-      fails INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL DEFAULT 1, save TEXT NOT NULL, saved_at INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS hits(k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset INTEGER NOT NULL)');
-  return $db;
-}
-function q(string $sql, array $p = []): PDOStatement {
-  $s = db()->prepare($sql);
-  // Sayılar sayı olarak bağlanmalı; metin bağlanırsa SQLite karşılaştırmaları yanlış çıkar.
-  foreach ($p as $i => $v) $s->bindValue($i + 1, $v, is_int($v) ? PDO::PARAM_INT : PDO::PARAM_STR);
-  $s->execute();
-  return $s;
-}
-
-// Aynı adresten gelen istek sayısını sınırlar. IP açık yazılmaz.
 function limit(string $what, int $max, int $seconds): void {
-  $k = hash_hmac('sha256', $what . '|' . ($_SERVER['REMOTE_ADDR'] ?? ''), basename(dbFile()));
-  q('DELETE FROM hits WHERE reset<=?', [time()]);
-  q('INSERT INTO hits VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1', [$k, time() + $seconds]);
-  if (q('SELECT n FROM hits WHERE k=?', [$k])->fetchColumn() > $max) fail(429, 'Çok fazla deneme yapıldı. Biraz bekleyip yine dene.');
+  if (overLimit($what, $max, $seconds)) fail(429, 'Çok fazla deneme yapıldı. Biraz bekleyip yine dene.');
 }
 
 $in = [];
 function str(string $k): string { global $in; return is_string($in[$k] ?? null) ? trim($in[$k]) : ''; }
 function nick(): string {
   $n = str('nick');
-  if (!preg_match('/^[A-Za-z0-9ÇĞİÖŞÜçğıöşü_-]{3,16}$/u', $n)) fail(400, 'Takma ad 3-16 karakter olmalı; harf ve rakam kullan, boşluk bırakma.');
+  if (!preg_match('/^[A-Za-z0-9ÇĞİÖŞÜçğıöşü_-]{3,16}$/Du', $n)) fail(400, 'Takma ad 3-16 karakter olmalı; harf ve rakam kullan, boşluk bırakma.');
   return $n;
 }
 // "Işık", "ışık" ve "IŞIK" aynı ad sayılır.
@@ -86,43 +48,31 @@ function save(): string {
   if ($t === false || strlen($t) > MAX_SAVE) fail(400, 'Oyun kaydı okunamadı.');
   return $t;
 }
-function newCode(): string {
-  $abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; $c = '';
-  for ($i = 0; $i < 12; $i++) $c .= $abc[random_int(0, strlen($abc) - 1)];
-  return $c;
+function check(?array $u, string $field, string $given, string $wrong): void {
+  match (guarded('users', $u, $field, $given)) {
+    'ok' => null,
+    'locked' => fail(429, 'Çok fazla yanlış deneme oldu. 15 dakika sonra yine dene.'),
+    'no' => fail(403, $wrong),
+  };
 }
-
-// Hakkı doğrulamadan önce düşer; aynı anda gönderilen denemeler sınırı aşamaz.
-function verify(?array $u, string $field, string $given): bool {
-  if (!$u) { password_hash('x', PASSWORD_DEFAULT); return false; } // süre farkı adın varlığını ele vermesin
-  $now = time();
-  $n = q('UPDATE users SET locked=CASE WHEN locked=0 AND fails+1>=? THEN ? ELSE 0 END, fails=CASE WHEN locked>0 THEN 1 ELSE fails+1 END WHERE id=? AND locked<=?',
-    [LOCK_AFTER, $now + LOCK_SECONDS, $u['id'], $now])->rowCount();
-  if (!$n) fail(429, 'Çok fazla yanlış deneme oldu. 15 dakika sonra yine dene.');
-  if (!password_verify($given, $u[$field])) return false;
-  q('UPDATE users SET fails=0, locked=0 WHERE id=?', [$u['id']]);
-  return true;
-}
-function findUser(string $nick): ?array { return q('SELECT * FROM users WHERE nick_key=?', [nickKey($nick)])->fetch() ?: null; }
+function findUser(string $nick): ?array { return strlen($nick) > 64 ? null : (q('SELECT * FROM users WHERE nick_key=?', [nickKey($nick)])->fetch() ?: null); }
 
 function cookie(string $v, int $exp): void {
-  $https = ($_SERVER['HTTPS'] ?? 'off') !== 'off' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
-  setcookie('vetegg', $v, ['expires' => $exp, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Strict']);
+  setcookie('vetegg', $v, ['expires' => $exp, 'path' => '/', 'secure' => isHttps(), 'httponly' => true, 'samesite' => 'Strict']);
 }
 function openSession(int $id): void {
   $t = bin2hex(random_bytes(32)); $exp = time() + SESSION_DAYS * 86400;
   q('DELETE FROM sessions WHERE expires<=?', [time()]);
-  q('INSERT INTO sessions VALUES(?,?,?)', [hash('sha256', $t), $id, $exp]);
+  q('INSERT INTO sessions(token,user_id,expires) VALUES(?,?,?)', [hash('sha256', $t), $id, $exp]);
   cookie($t, $exp);
 }
 function token(): string { return hash('sha256', is_string($_COOKIE['vetegg'] ?? null) ? $_COOKIE['vetegg'] : ''); }
-function me(): array {
-  $u = q('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires>?', [token(), time()])->fetch();
-  if (!$u) fail(401, 'Oturumun kapandı. Yeniden giriş yap.');
-  return $u;
-}
-function view(array $u): array { return ['ok' => true, 'nick' => $u['nick'], 'rev' => (int)$u['rev'], 'save' => json_decode($u['save'])]; }
+function maybeMe(): ?array { return isset($_COOKIE['vetegg']) ? (q('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires>?', [token(), time()])->fetch() ?: null) : null; }
+function me(): array { return maybeMe() ?? fail(401, 'Oturumun kapandı. Yeniden giriş yap.'); }
+function view(array $u): array { return ['ok' => true, 'nick' => $u['nick'], 'rev' => (int)$u['rev'], 'pro' => (int)$u['pro_until'], 'save' => json_decode($u['save'])]; }
+function progressSet(array $sum): string { return implode(',', array_map(fn($k) => "$k=?", array_keys($sum))); }
 
+if (!installed()) fail(503, 'Kurulum tamamlanmadı.');
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail(405, 'Yalnızca POST.');
 // JSON türü zorunlu: başka sitelerdeki formlar bu istekleri taklit edemez.
 if (!str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/json')) fail(415, 'JSON bekleniyor.');
@@ -131,43 +81,77 @@ $in = strlen($raw) > MAX_SAVE * 2 ? null : json_decode($raw, true, 16);
 if (!is_array($in)) fail(400, 'İstek okunamadı.');
 
 switch ($_GET['a'] ?? '') {
-  case 'ping': db(); out(200, ['ok' => true, 'app' => 'vetegg']);
+  case 'ping': out(200, ['ok' => true, 'app' => 'vetegg', 'price' => setting('pro_price'), 'link' => setting('pro_link')]);
+
+  // Ziyaret ve ilerleme bildirimi. Tarayıcının rastgele numarası karılarak saklanır.
+  case 'hit':
+    if (!preg_match('/^[a-f0-9]{32}$/D', str('device'))) fail(400, 'Cihaz numarası geçersiz.');
+    limit('hit', 3000, 3600);
+    $id = hash_hmac('sha256', str('device'), cfg('secret')); $now = time();
+    $pf = in_array(str('platform'), ['ios', 'android'], true) ? str('platform') : 'diger';
+    $inst = ($in['installed'] ?? false) === true ? $now : 0; $uid = maybeMe()['id'] ?? null;
+    $sum = summary(is_array($in['save'] ?? null) ? $in['save'] : null);
+    q('INSERT INTO devices(id,user_id,platform,installed,first_seen,last_seen,' . implode(',', array_keys($sum)) . ') VALUES(?,?,?,?,?,?' . str_repeat(',?', count($sum)) . ')
+       ON DUPLICATE KEY UPDATE user_id=?, last_seen=?, installed=IF(installed=0,?,installed),' . progressSet($sum),
+      [$id, $uid, $pf, $inst, $now, $now, ...array_values($sum), $uid, $now, $inst, ...array_values($sum)]);
+    $open = ($in['open'] ?? false) === true ? 1 : 0;
+    $src = strtolower(str('source')); if (!preg_match('/^[a-z0-9.-]{1,80}$/D', $src)) $src = '';
+    q('INSERT INTO visits(day,device,views,source,platform) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE views=views+?', [date('Y-m-d'), $id, $open, $src, $pf, $open]);
+    out(200, ['ok' => true]);
 
   case 'register':
     $n = nick(); $p = newPin(); $s = save();
     limit('register', 60, 3600);
-    $code = newCode();
-    $st = q('INSERT INTO users(nick_key,nick,pin,rec,save,saved_at) VALUES(?,?,?,?,?,?) ON CONFLICT(nick_key) DO NOTHING',
-      [nickKey($n), $n, password_hash($p, PASSWORD_DEFAULT), password_hash($code, PASSWORD_DEFAULT), $s, time()]);
-    if (!$st->rowCount()) fail(409, 'Bu takma ad alınmış. Başka bir tane dene.');
+    if (findUser($n)) fail(409, 'Bu takma ad alınmış. Başka bir tane dene.');
+    $code = randomCode(12); $sum = summary($in['save']);
+    try {
+      q('INSERT INTO users(nick_key,nick,pin,rec,save,created,seen,' . implode(',', array_keys($sum)) . ') VALUES(?,?,?,?,?,?,?' . str_repeat(',?', count($sum)) . ')',
+        [nickKey($n), $n, password_hash($p, PASSWORD_DEFAULT), password_hash($code, PASSWORD_DEFAULT), $s, time(), time(), ...array_values($sum)]);
+    } catch (PDOException $e) {
+      if (($e->errorInfo[1] ?? 0) === 1062) fail(409, 'Bu takma ad alınmış. Başka bir tane dene.');
+      throw $e;
+    }
     openSession((int)db()->lastInsertId());
     out(200, view(findUser($n)) + ['code' => $code]);
 
   case 'login':
     limit('login', 60, 900);
     $u = findUser(str('nick'));
-    if (!verify($u, 'pin', str('pin'))) fail(403, 'Takma ad veya PIN yanlış.');
+    check($u, 'pin', str('pin'), 'Takma ad veya PIN yanlış.');
     openSession((int)$u['id']);
     out(200, view($u));
 
   case 'recover':
     limit('login', 60, 900);
     $p = newPin(); $u = findUser(str('nick'));
-    if (!verify($u, 'rec', strtoupper(preg_replace('/[^A-Za-z0-9]/', '', str('code'))))) fail(403, 'Takma ad veya kurtarma kodu yanlış.');
-    $code = newCode();
+    check($u, 'rec', cleanCode(str('code')), 'Takma ad veya kurtarma kodu yanlış.');
+    $code = randomCode(12);
     q('UPDATE users SET pin=?, rec=? WHERE id=?', [password_hash($p, PASSWORD_DEFAULT), password_hash($code, PASSWORD_DEFAULT), $u['id']]);
     q('DELETE FROM sessions WHERE user_id=?', [$u['id']]);
     openSession((int)$u['id']);
     out(200, view($u) + ['code' => $code]);
 
-  case 'me': out(200, view(me()));
+  case 'me':
+    $u = me();
+    if ($u['seen'] < time() - 300) q('UPDATE users SET seen=? WHERE id=?', [time(), $u['id']]);
+    out(200, view($u));
 
   case 'save':
     // rev eskiyse başka cihazda daha yeni kayıt vardır; üzerine yazılmaz.
-    $u = me(); $s = save();
-    $n = q('UPDATE users SET save=?, saved_at=?, rev=rev+1 WHERE id=? AND rev=?', [$s, time(), $u['id'], (int)($in['rev'] ?? 0)])->rowCount();
+    $u = me(); $s = save(); $sum = summary($in['save']); $rev = is_int($in['rev'] ?? null) ? $in['rev'] : 0;
+    $n = q('UPDATE users SET save=?, seen=?, rev=rev+1,' . progressSet($sum) . ' WHERE id=? AND rev=?', [$s, time(), ...array_values($sum), $u['id'], $rev])->rowCount();
     if (!$n) out(409, ['ok' => false] + view(me()));
-    out(200, ['ok' => true, 'rev' => (int)$in['rev'] + 1]);
+    out(200, ['ok' => true, 'rev' => $rev + 1, 'pro' => (int)$u['pro_until']]);
+
+  case 'redeem':
+    $u = me(); limit('redeem', 15, 900);
+    $c = cleanCode(str('code'));
+    db()->beginTransaction();
+    $n = q('UPDATE codes SET used_at=?, used_nick=? WHERE code=? AND used_at=0', [time(), $u['nick'], $c])->rowCount();
+    if ($n) addPro((int)$u['id'], (int)q('SELECT days FROM codes WHERE code=?', [$c])->fetchColumn());
+    db()->commit();
+    if (!$n) fail(403, 'Bu kod geçersiz veya daha önce kullanılmış.');
+    out(200, ['ok' => true, 'pro' => (int)me()['pro_until']]);
 
   case 'logout':
     q('DELETE FROM sessions WHERE token=?', [token()]); cookie('', 1);
@@ -175,7 +159,8 @@ switch ($_GET['a'] ?? '') {
 
   case 'delete':
     $u = me();
-    if (!verify($u, 'pin', str('pin'))) fail(403, 'PIN yanlış.');
+    check($u, 'pin', str('pin'), 'PIN yanlış.');
+    q('UPDATE codes SET used_nick=? WHERE used_nick=?', ['(silindi)', $u['nick']]);
     q('DELETE FROM users WHERE id=?', [$u['id']]); cookie('', 1);
     out(200, ['ok' => true]);
 

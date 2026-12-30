@@ -1,6 +1,7 @@
 import * as E from './engine.js';
 import * as A from './art.js';
 import * as store from './store.js';
+import * as pwa from './pwa.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -31,17 +32,18 @@ function face() {
   const t = s.stats;
   return Math.min(t.tok, t.mutlu, t.temiz, t.enerji) < 25 ? 'sad' : 'normal';
 }
-const catArt = m => A.cat({ coat: s.coat, stage: E.stageOf(s).id, mood: m, ill: s.ill, collar: s.extras.includes('tasma') });
+const catArt = m => A.cat({ coat: s.coat, stage: E.stageOf(s).id, mood: m, ill: s.ill, look: E.lookOf(s, store.isPro()) });
 
 const loginBtn = () => store.cloud.ready && !store.cloud.nick ? '<button class="go" data-acc="login">Hesabım var, kedimi getir</button>' : '';
 
 function build() {
+  document.body.dataset.theme = E.themeOf(s, store.isPro());
   drawn = ''; stage = s.phase === 'home' ? E.stageOf(s).id : '';
   $('top').hidden = $('dock').hidden = s.phase !== 'home';
   scene.className = '';
   if (s.phase === 'egg') {
     scene.innerHTML = `${A.room()}<div class="intro"><div class="plate"><h1>VetEgg</h1><p>Sana bir yumurta hediye! Dokunarak ısıt, bakalım içinden kim çıkacak.</p></div>
-      <button id="egg" aria-label="Yumurtayı ısıt">${A.egg(s.warmth)}</button><div id="warm"><b style="width:${s.warmth}%"></b></div>${loginBtn()}</div>`;
+      <button id="egg" aria-label="Yumurtayı ısıt">${A.egg(s.warmth)}</button><div id="warm"><b style="width:${s.warmth}%"></b></div>${loginBtn()}${s.den.length ? '<button class="go" data-open="cats">Diğer kedilerim</button>' : ''}</div>`;
   } else if (s.phase === 'naming') {
     scene.innerHTML = `${A.room()}<div class="intro"><div class="plate"><p>Bir yavru kedi! Ona ne isim verelim?</p>
       <form id="naming"><input id="newname" maxlength="14" autocomplete="off" aria-label="Kedinin ismi" placeholder="Pamuk"><button class="go">İsim ver</button></form><p id="nameerr" role="alert"></p></div>
@@ -51,6 +53,7 @@ function build() {
     $('dock').innerHTML = DOCK.map(([id, i, t]) => `<button data-do="${id}" id="do-${id}">${A.icon(i)}<span>${t}</span></button>`).join('');
     $('stats').innerHTML = Object.entries(E.STATS).map(([k, t]) => `<div class="stat" id="st-${k}">${A.icon(k)}${t}<i role="meter" aria-label="${t}" aria-valuemin="0" aria-valuemax="100"><b></b></i></div>`).join('');
     $('card').innerHTML = `${A.icon('card')}<span>Sağlık kartı</span>`; $('card').setAttribute('aria-label', 'Sağlık kartı');
+    $('menu').innerHTML = A.icon('menu');
     update();
   }
 }
@@ -76,7 +79,7 @@ function update() {
   if ($('say').textContent !== text) $('say').textContent = text;
   scene.classList.remove('yavru', 'genc', 'yetiskin'); scene.classList.add(st.id);
   scene.classList.toggle('night', s.asleep);
-  const f = face(), key = [f, st.id, s.ill, s.poops, s.asleep, s.extras].join();
+  const f = face(), key = [f, st.id, s.ill, s.poops, s.asleep, E.lookOf(s, store.isPro())].join();
   if (key !== drawn) {
     drawn = key; $('pet').innerHTML = catArt(f); $('tray').innerHTML = A.tray(s.poops);
     $('do-sleep').innerHTML = A.icon(s.asleep ? 'sun' : 'moon') + `<span>${s.asleep ? 'Uyandır' : 'Uyku'}</span>`;
@@ -107,9 +110,36 @@ const VIEWS = {
   card: () => head('Sağlık kartı') + `<p><strong>${esc(s.name)}</strong>, ${E.stageOf(s).name.toLocaleLowerCase('tr')} kedi. ${E.dayOf(s)} günlük, ${s.cured} hastalık atlattı.</p>${noteHtml()}<h3>Aşı takvimi</h3><ul class="items">${Object.entries(E.VACCINES).map(([id, v]) => {
     const ok = s.vaccines.includes(id), due = E.dayOf(s) >= v.day;
     return row('asi', v, ok ? 'Yapıldı' : due ? 'Günü geldi' : `${v.day}. gün yapılacak`, ok ? '<strong>Tamam</strong>' : `<button class="go" data-vax="${id}" id="vax-${id}" ${due ? '' : 'disabled'}>Aşıla</button>`);
-  }).join('')}</ul><p class="small">VetEgg bir oyundur. Gerçek bir hayvan hastaysa onu mutlaka bir veterinere götürün.</p>
-    ${store.cloud.nick ? `<h3>Hesabım</h3><p>${esc(store.cloud.nick)} hesabıyla her cihazda oynuyorsun.</p><button class="go" data-acc="home">Hesabı aç</button>` : store.cloud.ready ? '<h3>Her cihazda oyna</h3><p>Hesap açarsan kedin telefonda, tablette ve bilgisayarda seninle gelir.</p><button class="go" data-acc="register">Hesap aç</button> <button class="go" data-acc="login">Giriş yap</button>' : ''}
-    ${sure ? `<p class="note">${esc(s.name)} ve tüm ilerlemen silinir. Emin misin?</p><button class="go" data-reset>Evet, sil</button> <button class="go" data-keep>Vazgeç</button>` : '<button class="link small" data-sure>Yeni yumurtayla baştan başla</button>'}`,
+  }).join('')}</ul><p class="small">VetEgg bir oyundur. Gerçek bir hayvan hastaysa onu mutlaka bir veterinere götürün.</p>`,
+  menu: () => {
+    const c = store.cloud, pro = store.isPro(), item = (i, t, d, a) => `<li>${A.icon(i)}<div><strong>${t}</strong><small>${d}</small></div><button class="go" ${a}>Aç</button></li>`;
+    return head('Menü') + `<ul class="items">${item('egg', 'Kedilerim', `${s.den.length + 1} kedi`, 'data-open="cats"')}${item('papyon', 'Görünüm', 'Oda ve aksesuar', 'data-open="look"')}
+      ${c.nick ? item('card', 'Hesabım', esc(c.nick), 'data-acc="home"') : c.ready ? item('card', 'Hesap aç', 'Kedin her cihazda seninle gelsin', 'data-acc="register"') : ''}
+      ${c.ready ? item('mutlu', 'VetEgg Pro', pro ? 'Etkin' : 'Daha çok kedi, yeni odalar', 'data-open="pro"') : ''}${pwa.canInstall() ? item('phone', 'Uygulamayı kur', 'Ana ekrandan tek dokunuşla aç', 'data-open="install"') : ''}</ul>
+      ${c.ready ? '<p class="small"><a href="gizlilik.php">Gizlilik</a></p>' : ''}
+      ${sure ? `<p class="note">${esc([s, ...s.den].map(k => k.name || 'Yumurta').join(', '))} ve tüm ilerlemen silinir. Emin misin?</p><button class="go" data-reset>Evet, sil</button> <button class="go" data-keep>Vazgeç</button>` : '<button class="link small" data-sure>Her şeyi silip baştan başla</button>'}`;
+  },
+  cats: () => {
+    const pro = store.isPro(), full = s.den.length + 1 >= E.CATS.pro;
+    const one = (k, btn) => `<li class="cat">${k.phase === 'egg' ? A.icon('egg') : A.cat({ coat: k.coat, stage: E.stageOf(k).id, mood: k.ill ? 'sick' : 'happy', ill: k.ill, look: E.lookOf(k, pro) })}<div><strong>${esc(k.name || 'Yumurta')}</strong><small>${k.phase === 'home' ? `${E.stageOf(k).name}, ${E.dayOf(k)}. gün` : 'Çıkmayı bekliyor'}</small></div>${btn}</li>`;
+    return head('Kedilerim') + noteHtml() + `<ul class="items">${one(s, '<strong>Yanında</strong>')}${s.den.map((k, i) => one(k, `<button class="go" data-cat="${i}">Yanına git</button>`)).join('')}</ul>
+      <p>${full ? 'Evin doldu, en fazla 4 kedin olabilir.' : pro ? 'Altınların ve eşyaların tüm kedilerin için ortak.' : 'Pro ile 4 kediye kadar yumurta açabilirsin.'}</p>${full || s.phase !== 'home' ? '' : pro ? '<button class="go" data-newegg>Yeni yumurta al</button>' : store.cloud.ready ? '<button class="go" data-open="pro">Pro nedir?</button>' : ''}`;
+  },
+  look: () => {
+    const pro = store.isPro(), opt = (kind, id, name, on, locked) => `<button data-${kind}="${id}" id="${kind}-${id}" aria-pressed="${on}">${name}${locked ? '<small>Pro</small>' : ''}</button>`;
+    return head('Görünüm') + noteHtml() + `<div class="patient">${catArt('happy')}</div><h3>Aksesuar</h3><div class="choices">${opt('look', '', 'Yok', !E.lookOf(s, pro))}${Object.entries(E.LOOKS).map(([id, l]) => opt('look', id, l.name, E.lookOf(s, pro) === id, l.pro && !pro)).join('')}</div>
+      <h3>Oda</h3><div class="choices">${Object.entries(E.THEMES).map(([id, l]) => opt('theme', id, l.name, E.themeOf(s, pro) === id, l.pro && !pro)).join('')}</div>`;
+  },
+  pro: () => {
+    const c = store.cloud, pro = store.isPro();
+    const list = '<ul class="plain"><li>4 kediye kadar yeni yumurta</li><li>Deniz ve orman odaları</li><li>Papyon ve çiçekli taç</li></ul><p>Mama, bakım ve tedavi her zaman ücretsizdir.</p>';
+    if (pro) return head('VetEgg Pro') + noteHtml() + `<p>Pro etkin. ${c.pro >= 4102444800 ? 'Süresiz.' : `Bitiş: ${new Date(c.pro * 1000).toLocaleDateString('tr')}.`}</p>${list}`;
+    return head('VetEgg Pro') + noteHtml() + list + `<p class="note">Pro için bir yetişkinden yardım iste.</p>${c.price ? `<p><strong>${esc(c.price)}</strong></p>` : ''}${c.link ? `<p><a class="go" href="${esc(c.link)}" target="_blank" rel="noopener">Satın alma sayfası</a></p>` : ''}
+      ${c.nick ? `<form id="acc-redeem" class="acc">${field('code', 'Pro kodu', 'autocomplete="off" autocapitalize="characters" maxlength="20"')}<button class="go">Kodu kullan</button></form>` : '<p>Pro kodunu kullanmak için önce hesap aç; Pro böylece her cihazında çalışır.</p><button class="go" data-acc="register">Hesap aç</button>'}`;
+  },
+  install: () => head('Uygulamayı kur') + (pwa.hasPrompt() ? '<p>VetEgg ana ekranına eklenir, tam ekran açılır.</p><button class="go" data-install>Kur</button>'
+    : store.platform === 'ios' ? `<ol class="plain"><li>Tarayıcının Paylaş düğmesine dokun.</li><li>“Ana Ekrana Ekle” seçeneğini bul.</li><li>“Ekle” düğmesine dokun.</li></ol>${store.cloud.nick ? '<p class="note">Kurulan uygulamada hesabına bir kez giriş yap, kedin gelsin.</p>' : `<p class="note">iPhone ve iPad'de kurulan uygulama yeni bir yumurtayla başlar. Kedini taşımak için önce hesap aç.</p>`}`
+    : '<p>Tarayıcının menüsünü aç, “Uygulamayı yükle” veya “Ana ekrana ekle” seçeneğine dokun.</p>'),
   acc: () => {
     if (code) return head('Kurtarma kodun') + `<p>PIN'ini unutursan hesabını yalnızca bu kod açar. Bir kâğıda yaz ve sakla, bir daha gösterilmez.</p><p class="code">${code.match(/.{4}/g).join('-')}</p><button class="go" data-close>Yazdım</button>`;
     if (accTab === 'home') return head('Hesabım') + `<p>Takma ad: <strong>${esc(store.cloud.nick)}</strong></p>${noteHtml()}<p>Çıkış yapınca kedin bu cihazdan kalkar, hesabında durur.</p><button class="go" data-logout>Çıkış yap</button>
@@ -173,12 +203,17 @@ document.addEventListener('click', e => {
   else if (d.buy) { note = E.buy(s, d.buy).msg; store.write(s); update(); show('shop', true); }
   else if (d.vax) { const r = E.vaccinate(s, d.vax); note = r.msg; done(r); show('card', true); }
   else if (d.acc) { accTab = d.acc; show('acc'); }
+  else if (d.cat) { const r = E.switchCat(s, +d.cat, Date.now()); if (r.ok) swap(r); }
+  else if ('newegg' in d) { const r = E.newEgg(s, Date.now(), store.isPro()); if (r.ok) swap(r); else { note = r.msg; show('cats', true); } }
+  else if ('look' in d) { note = E.setLook(s, d.look, store.isPro()).msg; store.write(s); update(); show('look', true); }
+  else if (d.theme) { note = E.setTheme(s, d.theme, store.isPro()).msg; store.write(s); document.body.dataset.theme = E.themeOf(s, store.isPro()); show('look', true); }
+  else if ('install' in d) pwa.install().then(close);
   else if ('logout' in d) logout(b);
   else if (d.tool) { E.examine(s, d.tool); note = ''; show('exam', true); }
   else if (d.dx) step(E.diagnose(s, d.dx));
   else if (d.treat) step(E.treat(s, d.treat));
-  else if ('sure' in d) { sure = true; show('card', true); panel.scrollTop = panel.scrollHeight; }
-  else if ('keep' in d) { sure = false; show('card', true); }
+  else if ('sure' in d) { sure = true; show('menu', true); panel.scrollTop = panel.scrollHeight; }
+  else if ('keep' in d) { sure = false; show('menu', true); }
   else if ('reset' in d) { close(); s = E.newGame(Date.now()); saidUntil = moodUntil = 0; store.write(s); build(); }
 });
 document.addEventListener('submit', e => {
@@ -189,6 +224,9 @@ document.addEventListener('submit', e => {
   s.seen = Date.now(); say(r.msg, 5000); cheer('happy', 5000); store.write(s); build();
 });
 
+// Etkin kedi değişir: panel eski kediyle kapanır, sonra yenisi çizilir.
+function swap(r) { close(); E.endExam(s); s = r.state; saidUntil = moodUntil = 0; say(r.msg); store.write(s); build(); }
+
 // Hesap
 function adopt(next) {
   if (!next) return;
@@ -198,13 +236,16 @@ async function account(form) {
   const act = form.id.slice(4), btn = form.querySelector('.go');
   if (btn.disabled) return;
   btn.disabled = true;
-  const r = await store.account(act, Object.fromEntries(new FormData(form)), s);
+  const data = Object.fromEntries(new FormData(form));
+  const r = act === 'redeem' ? await store.redeem(data.code) : await store.account(act, data, s);
   btn.disabled = false;
   if (!r.ok) {
     let p = panel.querySelector('.note');
     if (!p) { p = document.createElement('p'); p.className = 'note'; p.setAttribute('role', 'alert'); form.before(p); }
     p.textContent = r.msg; return;
   }
+  if (act === 'redeem') { note = 'Pro açıldı. Tadını çıkar!'; build(); return show('pro', true); }
+  store.hit(s);
   if (act === 'login' || act === 'recover') { adopt(r.state); build(); }
   if (r.code) { code = r.code; show('acc'); }
   else { close(); say(act === 'delete' ? 'Hesabın silindi.' : `Hoş geldin, ${store.cloud.nick}!`); update(); }
@@ -213,7 +254,7 @@ async function logout(btn) {
   btn.disabled = true;
   const r = await store.logout(s);
   if (!r.ok) { note = r.msg; return show('acc', true); }
-  close(); s = E.newGame(Date.now()); saidUntil = moodUntil = 0; store.write(s, false); build();
+  close(); s = E.newGame(Date.now()); saidUntil = moodUntil = 0; store.write(s, false); build(); store.hit(s);
 }
 // Muayene ya da panel açıkken kedi değiştirilmez.
 async function sync() {
@@ -225,18 +266,19 @@ async function sync() {
 }
 
 // Sayfadan ayrılırken gönder. Çakışma çıkarsa sunucudaki kayıt dönüşte alınır.
-const leave = () => store.push(s, true).then(r => { if (r.state) store.forget(); });
+const leave = () => { store.hit(s, { leaving: true }); return store.push(s, true).then(r => { if (r.state) store.forget(); }); };
 
 function start(saved) {
   s = store.read() ?? E.load(JSON.stringify(saved ?? null)) ?? E.newGame(Date.now());
   E.tick(s, Date.now());
   build();
+  pwa.init(() => store.hit(s, { installed: true }));
   let n = 0;
   setInterval(() => { E.tick(s, Date.now()); update(); if (++n % 5 === 0) store.write(s, false); }, 1000);
   addEventListener('pagehide', () => { store.write(s, false); leave(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { store.write(s, false); leave(); } else sync(); });
   setInterval(sync, 15000);
-  store.connect().then(async ok => { if (!ok) return; await sync(); if (s.phase === 'egg') build(); });
+  store.connect().then(async ok => { if (!ok) return; store.hit(s, { open: true }); await sync(); document.body.dataset.theme = E.themeOf(s, store.isPro()); if (s.phase === 'egg') build(); });
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => s);
