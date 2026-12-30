@@ -3,5 +3,8 @@
   "appName": "VetEgg",
   "webDir": "www",
   "backgroundColor": "#ffc53d",
-  "plugins": { "NativePurchases": { "autoFinishTransactions": false } }
+  "plugins": { 
+    "NativePurchases": { "autoFinishTransactions": false },
+    "CapacitorUpdater": { "autoUpdate": false, "updateUrl": "", "statsUrl": "", "channelUrl": "", "appReadyTimeout": 20000 }
+  }
 }

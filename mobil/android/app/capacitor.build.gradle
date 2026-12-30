@@ -8,6 +8,7 @@ android {
 }
 
 dependencies {
+    implementation project(':capgo-capacitor-updater')
     implementation project(':capgo-native-purchases')
 
 }

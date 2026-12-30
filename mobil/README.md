@@ -58,6 +58,15 @@ npx cap open android
 
 Yeni sürümde `android/app/build.gradle` içindeki `versionName` ile Xcode projesindeki `MARKETING_VERSION` artırılır; derleme numarası kendiliğinden artar.
 
-## 5. Yayından önce telefonda dene
+## 5. Mağazasız güncelleme (OTA)
+
+Yalnızca `web/js`, `web/css`, `web/index.html` gibi oyun dosyaları değiştiyse mağaza beklenmez: Actions, **Uygulama (iOS, Android)**, Run workflow, platform **guncelleme**. Sunucu tarafı da değiştiyse önce siteyi güncelle.
+
+- Paket, deponun `guncelleme` adlı GitHub sürümüne yüklenir. Uygulama açılışta bakar, arka planda indirir, bir sonraki açılışta yeni sürümle başlar.
+- Yeni sürüm 20 saniyede açılmazsa uygulama eskisine kendisi döner ve o sürümü bir daha denemez. Düzeltip yeniden yayınlamak yeterli.
+- Güncelleme yalnızca aynı eklentilerle ve aynı `capacitor.config.json` ile derlenmiş uygulamalara gider ("kabuk" izi). Bunlar veya `ios/`, `android/` değişirse yeni mağaza sürümü gerekir.
+- `@capgo/capacitor-updater` yalnızca indirme ve geçiş için kullanılır; Capgo'nun sunucusuna ve istatistiğine bağlanmaz.
+
+## 6. Yayından önce telefonda dene
 
 TestFlight'ta ve Play iç testte para çekilmez. Sırayla: aylık al, Pro açıldı mı; uygulamayı silip kur, Geri yükle; hesap aç, web sitesinde aynı hesapla gir, Pro orada da açık mı; aboneliği iptal et, panelde "yenilenmeyecek" yazıyor mu.

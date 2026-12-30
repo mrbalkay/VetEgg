@@ -1,16 +1,16 @@
 name: Uygulama (iOS, Android)
 
 # Her gönderimde testler, imzasız Android ve iOS derlemesi çalışır.
-# Mağaza derlemesi elle alınır: Actions > Uygulama (iOS, Android) > Run workflow.
+# Mağaza derlemesi ve OTA güncellemesi elle alınır: Actions > Uygulama (iOS, Android) > Run workflow.
 on:
   push:
     paths: ['web/**', 'mobil/**', 'test/**', 'package.json', '.github/workflows/mobil.yml']
   workflow_dispatch:
     inputs:
       platform:
-        description: 'Mağazaya hazırlanacak platform'
+        description: 'Mağazaya hazırlanacak platform (guncelleme: mağazasız OTA)'
         type: choice
-        options: [ikisi, android, ios]
+        options: [ikisi, android, ios, guncelleme]
         default: ikisi
 
 permissions: { contents: read }
@@ -40,7 +40,7 @@ jobs:
   android:
     name: Android
     needs: test
-    if: github.event_name == 'push' || inputs.platform != 'ios'
+    if: github.event_name == 'push' || inputs.platform == 'ikisi' || inputs.platform == 'android'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mobil } }
     steps:
@@ -69,10 +69,36 @@ jobs:
         if: github.event_name != 'push'
         with: { name: vetegg-android, path: mobil/android/app/build/outputs/bundle/release/app-release.aab, if-no-files-found: error }
 
+  # Oyun dosyalarını yüklü uygulamalara mağazasız gönderir. Derlemelerle aynı sayacı (run_number) kullanır.
+  guncelleme:
+    name: OTA güncellemesi
+    needs: test
+    if: github.event_name != 'push' && inputs.platform == 'guncelleme'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    defaults: { run: { working-directory: mobil } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && node hazirla.mjs
+      - name: Yayınla
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          KABUK=$(grep -oP '"kabuk":"\K[a-f0-9]{12}' www/index.html)
+          PAKET="$RUNNER_TEMP/vetegg-$DERLEME_NO.zip"; BILGI="$RUNNER_TEMP/guncelleme-$KABUK.json"
+          (cd www && zip -qr "$PAKET" .)
+          printf '{"no":%d,"sha256":"%s"}' "$DERLEME_NO" "$(sha256sum "$PAKET" | cut -d' ' -f1)" > "$BILGI"
+          gh release view guncelleme >/dev/null 2>&1 || gh release create guncelleme --target "$GITHUB_SHA" --latest=false --title 'Uygulama güncellemeleri (OTA)' --notes 'Uygulamalar buradan güncellenir, silme.'
+          # Önce paket, sonra onu gösteren bilgi dosyası: yarıda kalırsa uygulamalar eskisini görür.
+          gh release upload guncelleme "$PAKET" --clobber
+          gh release upload guncelleme "$BILGI" --clobber
+          echo "Yayınlandı: $DERLEME_NO, kabuk $KABUK"
+
   # macOS sırası beklemeden: anahtarlar, paket kimliği ve uygulama kaydı tamam mı?
   apple:
     name: App Store Connect hazırlığı
-    if: github.event_name != 'push' && inputs.platform != 'android'
+    if: github.event_name != 'push' && (inputs.platform == 'ikisi' || inputs.platform == 'ios')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

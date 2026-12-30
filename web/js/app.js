@@ -4,6 +4,7 @@ import * as store from './store.js';
 import * as pwa from './pwa.js';
 import * as market from './market.js';
 import * as snd from './sound.js';
+import * as ota from './ota.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -378,12 +379,14 @@ async function openWorld() {
 for (const e of ['pointerdown', 'keydown', 'touchend', 'click']) addEventListener(e, snd.unlock, { capture: true, passive: true });
 
 async function start(saved) {
+  if (await ota.apply()) return;
   s = store.read() ?? E.load(JSON.stringify(saved ?? null)) ?? E.newGame(Date.now());
   E.tick(s, Date.now());
   const world = openWorld();
   G = await Promise.race([world, new Promise(ok => setTimeout(ok, 4000, null))]);
   build();
   if (!G) world.then(w => { if (w) { G = w; build(); if (open) G.pause(true); } }); // yavaş bağlantıda oda sonradan 3B olur
+  ota.ready().then(ota.check);
   market.init(proChanged);
   pwa.init(() => store.hit(s, { installed: true }));
   let n = 0;
