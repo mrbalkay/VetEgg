@@ -1,23 +1,33 @@
 // Kayıt katmanı: her zaman bu tarayıcıya, hesap varsa ayrıca sunucuya yazar.
 import { load } from './engine.js';
 
-const KEY = 'vetegg.v1', ACC = 'vetegg.hesap';
+const KEY = 'vetegg.v1', ACC = 'vetegg.hesap', TOKEN = 'vetegg.oturum', MARKET = 'vetegg.magaza';
+// Mağazadan inen uygulamanın içindeyiz. Oyun dosyaları uygulamadadır, sunucunun adresini mobil/hazirla.mjs yazar.
+export const inApp = !!window.Capacitor?.isNativePlatform?.();
+export const server = window.VETEGG_SUNUCU ?? '';
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); return true; } catch { return false; } };
 
 // rev: sunucudaki kaydın sürümü. dirty: gönderilmemiş oyuncu işlemi var.
-// pro: Pro'nun bittiği an (saniye). price ve link yönetim panelinden gelir.
-export const cloud = { ready: false, nick: '', rev: 0, dirty: false, pro: 0, price: '', link: '' };
-export const isPro = () => !!cloud.nick && cloud.pro * 1000 > Date.now();
+// pro: hesaptaki Pro'nun bittiği an (saniye). market: hangi mağazada satış açık. apps: uygulamanın mağaza sayfaları.
+export const cloud = { ready: false, nick: '', rev: 0, dirty: false, pro: 0, market: {}, apps: {} };
+// Bu telefonun mağaza hesabındaki abonelik. Hesap açmadan alınan Pro da çalışsın diye cihazda tutulur.
+export const bought = { ref: '', until: 0, at: 0 };
+try { const b = JSON.parse(get(MARKET)); if (inApp && b?.ref) Object.assign(bought, { ref: String(b.ref), until: +b.until || 0, at: +b.at || 0 }); } catch { /* bozuksa mağazaya yeniden sorulur */ }
+export const proUntil = () => Math.max(cloud.nick ? cloud.pro : 0, bought.until);
+export const isPro = () => proUntil() * 1000 > Date.now();
 try { const a = JSON.parse(get(ACC)); if (a?.nick) Object.assign(cloud, { nick: String(a.nick), rev: +a.rev || 0, dirty: a.dirty === true, pro: +a.pro || 0 }); } catch { /* bozuksa hesapsız başla */ }
 const keep = () => put(ACC, cloud.nick ? JSON.stringify({ nick: cloud.nick, rev: cloud.rev, dirty: cloud.dirty, pro: cloud.pro }) : null);
 let edits = 0, busy = null;
-const setAcc = (nick, rev = 0, pro = 0) => { Object.assign(cloud, { nick, rev, pro, dirty: false }); edits = 0; keep(); };
+const setAcc = (nick, rev = 0, pro = 0) => { if (!nick) put(TOKEN, null); Object.assign(cloud, { nick, rev, pro, dirty: false }); edits = 0; keep(); };
 
 async function call(a, body = {}, keepalive = false) {
   try {
-    const r = await fetch(`api/?a=${a}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive });
-    return { status: r.status, ...(await r.json()) };
+    const t = inApp && get(TOKEN);
+    const r = await fetch(`${server}api/?a=${a}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(t ? { 'X-Vetegg-Token': t } : {}) }, body: JSON.stringify(body), keepalive });
+    const j = await r.json();
+    if (inApp && j.token) put(TOKEN, j.token);
+    return { status: r.status, ...j };
   } catch { return { ok: false, status: 0, msg: 'Sunucuya ulaşılamadı. İnternetini kontrol et.' }; }
 }
 
@@ -30,8 +40,19 @@ export function write(s, byPlayer = true) {
 export async function connect() {
   const r = await call('ping');
   cloud.ready = r.ok === true && r.app === 'vetegg';
-  if (cloud.ready) { cloud.price = String(r.price ?? ''); cloud.link = /^https:\/\//.test(r.link) ? r.link : ''; }
+  const url = v => /^https:\/\//.test(v) ? v : '';
+  if (cloud.ready) { cloud.market = r.market ?? {}; cloud.apps = { ios: url(r.apps?.ios), android: url(r.apps?.android) }; }
   return cloud.ready;
+}
+// Satın alımı sunucuya doğrulatır. byUser: kişi Satın al ya da Geri yükle dedi.
+export async function verify(ref, byUser = false) {
+  const r = await call('market', { platform, ref, move: byUser });
+  if (r.status === 400 && ref === bought.ref) { bought.until = 0; put(MARKET, null); }
+  if (r.ok) {
+    if (r.until || ref === bought.ref) { Object.assign(bought, { ref, until: r.until, at: Date.now() }); put(MARKET, JSON.stringify(bought)); }
+    if (cloud.nick && r.pro !== undefined) { cloud.pro = r.pro; keep(); }
+  }
+  return r;
 }
 export async function redeem(code) {
   const r = await call('redeem', { code });
@@ -42,7 +63,7 @@ export async function redeem(code) {
 // Ziyaret bildirimi: rastgele cihaz numarası, cihaz türü ve oyun ilerlemesi.
 const ua = navigator.userAgent;
 export const platform = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(ua) ? 'android' : 'diger';
-export const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+export const standalone = () => inApp || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 function device() {
   let d = get('vetegg.cihaz');
   if (!/^[a-f0-9]{32}$/.test(d ?? '')) { d = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); if (!put('vetegg.cihaz', d)) return null; }

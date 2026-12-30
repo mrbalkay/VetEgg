@@ -1,10 +1,11 @@
 # VetEgg
 
-Yumurtadan çıkan yavru kediyi besleyip temizlediğin, muayene edip iyileştirdiğin ve büyüttüğün Türkçe veterinerlik oyunu. Tarayıcıda çalışır, iOS ve Android ana ekranına uygulama gibi kurulur. Sunucu tarafı saf PHP ve MySQL'dir.
+Yumurtadan çıkan yavru kediyi besleyip temizlediğin, muayene edip iyileştirdiğin ve büyüttüğün Türkçe veterinerlik oyunu. Tarayıcıda, iPhone'da ve Android'de çalışır. Pro aboneliği App Store ve Google Play'den uygulama içi satın almayla alınır. Sunucu tarafı saf PHP ve MySQL'dir.
 
 - `index.html`, `js/`, `css/`, `sw.js`: oyun
 - `api/`: üyelik, kayıt, ziyaret bildirimi
 - `vetx/`: yönetim paneli
+- `mobil/`: iPhone ve Android uygulaması, mağaza adımları ([mobil/README.md](mobil/README.md))
 - `lib/`: ortak sunucu kodu ve ayar dosyası (dışarı kapalı olmalı)
 - `setup.php`: tarayıcıdan kurulum
 
@@ -50,9 +51,19 @@ Son olarak `https://vetegg.balkay.net/setup.php` adresini aç. Kurulum kodu içi
 
 Apache için `kurulum/apache.conf` örneğini kullan.
 
+## Mağaza satışı
+
+Panelde Mağaza sayfasına App Store ve Google Play anahtarlarını yapıştırıp **Bağlantıyı dene**. Anahtar girilene kadar uygulamada satış kapalıdır. Anahtarlar `lib/market-keys.php` dosyasında durur; yedeğe ve pakete girmez.
+
+Kaçan mağaza bildirimlerini yakalayan saatlik kontrolü kur:
+
+```bash
+echo '7 * * * * www-data php /var/www/vetegg/lib/cron.php >/dev/null 2>&1' | sudo tee /etc/cron.d/vetegg
+```
+
 ## Güncelleme ve yedek
 
-Yeni paketi aynı klasöre açman yeterli; `lib/config.php` ve veritabanı korunur. `setup.php` geri gelir ama kurulum yapılmışsa çalışmaz. Yedek:
+Yeni paketi aynı klasöre açman yeterli; `lib/config.php`, mağaza anahtarları ve veritabanı korunur, eksik tablolar kendiliğinden eklenir. `setup.php` geri gelir ama kurulum yapılmışsa çalışmaz. Yedek:
 
 ```bash
 sudo mysqldump vetegg > vetegg-yedek.sql

@@ -1,0 +1,7 @@
+{
+  "appId": "net.balkay.vetegg",
+  "appName": "VetEgg",
+  "webDir": "www",
+  "backgroundColor": "#ffc53d",
+  "plugins": { "NativePurchases": { "autoFinishTransactions": false } }
+}

@@ -2,11 +2,12 @@ import * as E from './engine.js';
 import * as A from './art.js';
 import * as store from './store.js';
 import * as pwa from './pwa.js';
+import * as market from './market.js';
 
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const panel = $('panel'), scene = $('scene');
-let s, code = '', accTab = 'register', open = null, note = '', result = null, sure = false, said = '', saidUntil = 0, mood = '', moodUntil = 0, drawn = '', stage = '';
+let s, code = '', accTab = 'register', open = null, note = '', result = null, sure = false, ask = null, said = '', saidUntil = 0, mood = '', moodUntil = 0, drawn = '', stage = '';
 
 const DOCK = [['food', 'tok', 'Mama'], ['clean', 'scoop', 'Temizle'], ['toy', 'top', 'Oyna'], ['brush', 'comb', 'Tara'], ['sleep', 'moon', 'Uyku'], ['exam', 'stetoskop', 'Muayene']];
 
@@ -100,6 +101,13 @@ const noteHtml = () => note ? `<p class="note" role="status">${esc(note)}</p>` :
 const NICK = 'autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="16"';
 const PIN = 'type="password" inputmode="numeric" maxlength="6"';
 const field = (id, label, attrs) => `<label for="acc-${id}">${label}</label><input id="acc-${id}" name="${id}" required ${attrs}>`;
+const page = (f, t) => `<a href="${store.server}${f}"${store.inApp ? ' target="_blank" rel="noopener"' : ''}>${t}</a>`;
+const legal = () => `${page('gizlilik.php', 'Gizlilik')}, ${page('kosullar.php', 'Kullanım koşulları')}`;
+const planName = p => p.yearly ? 'Yıllık' : 'Aylık';
+const buyList = () => market.plans === null ? '<p role="status">Fiyatlar yükleniyor…</p>'
+  : !market.plans.length ? `<p class="note">${market.storeName} fiyatları vermedi. İnternetini kontrol et.</p><button class="go" data-plans>Yeniden dene</button>`
+  : `<ul class="items">${market.plans.map(p => `<li>${A.icon('mutlu')}<div><strong>${planName(p)}</strong><small>${esc(p.price)} / ${p.yearly ? 'yıl' : 'ay'}</small></div><button class="go" data-plan="${p.id}" id="plan-${p.id}">Satın al</button></li>`).join('')}</ul>
+    <p class="small">Abonelik, dönem bitmeden 24 saat önce iptal edilmezse aynı fiyatla kendiliğinden yenilenir. Ücret ${market.storeName} hesabından alınır, istediğin zaman oradan iptal edebilirsin.</p>`;
 const VIEWS = {
   food: () => head('Ne yesin?') + noteHtml() + `<ul class="items">${Object.entries(E.FOODS).map(([id, f]) =>
     row(id, f, f.note + (f.price ? `. Kalan: ${s.pantry[id]}` : ''), f.price && !s.pantry[id] ? `<button class="go" data-open="shop">Dükkân</button>` : `<button class="go" data-feed="${id}" id="feed-${id}">Ver</button>`)).join('')}</ul>`,
@@ -115,8 +123,8 @@ const VIEWS = {
     const c = store.cloud, pro = store.isPro(), item = (i, t, d, a) => `<li>${A.icon(i)}<div><strong>${t}</strong><small>${d}</small></div><button class="go" ${a}>Aç</button></li>`;
     return head('Menü') + `<ul class="items">${item('egg', 'Kedilerim', `${s.den.length + 1} kedi`, 'data-open="cats"')}${item('papyon', 'Görünüm', 'Oda ve aksesuar', 'data-open="look"')}
       ${c.nick ? item('card', 'Hesabım', esc(c.nick), 'data-acc="home"') : c.ready ? item('card', 'Hesap aç', 'Kedin her cihazda seninle gelsin', 'data-acc="register"') : ''}
-      ${c.ready ? item('mutlu', 'VetEgg Pro', pro ? 'Etkin' : 'Daha çok kedi, yeni odalar', 'data-open="pro"') : ''}${pwa.canInstall() ? item('phone', 'Uygulamayı kur', 'Ana ekrandan tek dokunuşla aç', 'data-open="install"') : ''}</ul>
-      ${c.ready ? '<p class="small"><a href="gizlilik.php">Gizlilik</a></p>' : ''}
+      ${c.ready || pro ? item('mutlu', 'VetEgg Pro', pro ? 'Etkin' : 'Daha çok kedi, yeni odalar', 'data-open="pro"') : ''}${pwa.canInstall() ? item('phone', 'Uygulamayı kur', 'Ana ekrandan tek dokunuşla aç', 'data-open="install"') : ''}</ul>
+      ${c.ready ? '<p class="small">${legal()}</p>' : ''}
       ${sure ? `<p class="note">${esc([s, ...s.den].map(k => k.name || 'Yumurta').join(', '))} ve tüm ilerlemen silinir. Emin misin?</p><button class="go" data-reset>Evet, sil</button> <button class="go" data-keep>Vazgeç</button>` : '<button class="link small" data-sure>Her şeyi silip baştan başla</button>'}`;
   },
   cats: () => {
@@ -131,12 +139,18 @@ const VIEWS = {
       <h3>Oda</h3><div class="choices">${Object.entries(E.THEMES).map(([id, l]) => opt('theme', id, l.name, E.themeOf(s, pro) === id, l.pro && !pro)).join('')}</div>`;
   },
   pro: () => {
-    const c = store.cloud, pro = store.isPro();
+    const c = store.cloud, until = store.proUntil(), mine = store.bought.until * 1000 > Date.now();
     const list = '<ul class="plain"><li>4 kediye kadar yeni yumurta</li><li>Deniz ve orman odaları</li><li>Papyon ve çiçekli taç</li></ul><p>Mama, bakım ve tedavi her zaman ücretsizdir.</p>';
-    if (pro) return head('VetEgg Pro') + noteHtml() + `<p>Pro etkin. ${c.pro >= 4102444800 ? 'Süresiz.' : `Bitiş: ${new Date(c.pro * 1000).toLocaleDateString('tr')}.`}</p>${list}`;
-    return head('VetEgg Pro') + noteHtml() + list + `<p class="note">Pro için bir yetişkinden yardım iste.</p>${c.price ? `<p><strong>${esc(c.price)}</strong></p>` : ''}${c.link ? `<p><a class="go" href="${esc(c.link)}" target="_blank" rel="noopener">Satın alma sayfası</a></p>` : ''}
-      ${c.nick ? `<form id="acc-redeem" class="acc">${field('code', 'Pro kodu', 'autocomplete="off" autocapitalize="characters" maxlength="20"')}<button class="go">Kodu kullan</button></form>` : '<p>Pro kodunu kullanmak için önce hesap aç; Pro böylece her cihazında çalışır.</p><button class="go" data-acc="register">Hesap aç</button>'}`;
+    const save = c.nick ? '' : '<p>Hesap açarsan Pro diğer cihazlarında da çalışır.</p><button class="go" data-acc="register">Hesap aç</button>';
+    if (store.isPro()) return head('VetEgg Pro') + noteHtml() + `<p>Pro etkin. ${until >= 4102444800 ? 'Süresiz.' : `${mine ? 'Bu dönemin sonu' : 'Bitiş'}: ${new Date(until * 1000).toLocaleDateString('tr')}.`}</p>${list}${mine ? `${save}<p><button class="link" data-manage>Aboneliği yönet veya iptal et</button></p>` : ''}`;
+    const top = head('VetEgg Pro') + noteHtml() + list;
+    if (store.inApp) return top + (market.onSale() ? `${buyList()}<p><button class="link" data-restore>Satın alımı geri yükle</button></p>` : '<p class="note">Pro çok yakında burada satışta olacak.</p>') + `<p class="small">${legal()}</p>`;
+    // Sitede satış yoktur; Pro uygulamadan alınır, hesapla her cihaza gelir.
+    const shops = [['ios', 'App Store'], ['android', 'Google Play']].filter(([k]) => c.apps[k] && (store.platform === 'diger' || store.platform === k));
+    return top + `<p class="note">Pro, VetEgg'in iPhone ve Android uygulamasından bir yetişkinle birlikte alınır. Uygulamada aynı hesaba girersen burada da açılır.</p>${shops.length ? `<p>${shops.map(([k, n]) => `<a class="go" href="${esc(c.apps[k])}" target="_blank" rel="noopener">${n}</a>`).join(' ')}</p>` : '<p>Uygulama çok yakında mağazalarda.</p>'}
+      ${c.nick ? `<details><summary>Hediye kodum var</summary><form id="acc-redeem" class="acc">${field('code', 'Hediye kodu', 'autocomplete="off" autocapitalize="characters" maxlength="20"')}<button class="go">Kodu kullan</button></form></details>` : '<button class="go" data-acc="register">Hesap aç</button>'}`;
   },
+  adult: () => head('Bir yetişkin gerekiyor') + noteHtml() + `<p>Satın almayı bir yetişkin yapmalı. Devam etmek için işlemin sonucunu yaz.</p><form id="gate" class="acc"><label for="sum">${ask.a} × ${ask.b} kaç eder?</label><input id="sum" name="sum" inputmode="numeric" maxlength="4" autocomplete="off" required><button class="go">Devam et</button></form><button class="link" data-open="pro">Vazgeç</button>`,
   install: () => head('Uygulamayı kur') + (pwa.hasPrompt() ? '<p>VetEgg ana ekranına eklenir, tam ekran açılır.</p><button class="go" data-install>Kur</button>'
     : store.platform === 'ios' ? `<ol class="plain"><li>Tarayıcının Paylaş düğmesine dokun.</li><li>“Ana Ekrana Ekle” seçeneğini bul.</li><li>“Ekle” düğmesine dokun.</li></ol>${store.cloud.nick ? '<p class="note">Kurulan uygulamada hesabına bir kez giriş yap, kedin gelsin.</p>' : `<p class="note">iPhone ve iPad'de kurulan uygulama yeni bir yumurtayla başlar. Kedini taşımak için önce hesap aç.</p>`}`
     : '<p>Tarayıcının menüsünü aç, “Uygulamayı yükle” veya “Ana ekrana ekle” seçeneğine dokun.</p>'),
@@ -168,7 +182,18 @@ function show(id, keep) {
   if (!panel.open) panel.showModal();
   if (f && panel.contains($(f))) $(f).focus({ preventScroll: true });
   panel.scrollTop = keep ? top : 0;
+  if (id === 'pro' && market.onSale() && market.plans === null) market.loadPlans().then(() => { if (open === 'pro') show('pro', true); });
 }
+// Satın alma: önce yetişkin sorusu, sonra mağazanın kendi penceresi.
+function gate(then) { ask = { a: 12 + Math.floor(Math.random() * 8), b: 3 + Math.floor(Math.random() * 7), then }; show('adult'); }
+async function trade(work, wait) {
+  note = wait; show('pro', true); panel.querySelectorAll('.go, [data-restore]').forEach(b => { b.disabled = true; });
+  const r = await work();
+  note = r.msg; if (r.ok) build();
+  if (open === 'pro') show('pro', true); else if (r.msg) say(r.msg, 6000);
+}
+// Pro mağazadan sonradan açılır veya biterse ekranı yeniler.
+function proChanged() { if (s.phase === 'home') { document.body.dataset.theme = E.themeOf(s, store.isPro()); update(); } if (open === 'pro') show('pro', true); }
 const close = () => panel.open && panel.close();
 panel.addEventListener('close', () => { open = null; result = null; code = ''; E.endExam(s); store.write(s, false); update(); });
 panel.addEventListener('click', e => { if (e.target === panel) { const r = panel.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) close(); } });
@@ -207,6 +232,10 @@ document.addEventListener('click', e => {
   else if ('newegg' in d) { const r = E.newEgg(s, Date.now(), store.isPro()); if (r.ok) swap(r); else { note = r.msg; show('cats', true); } }
   else if ('look' in d) { note = E.setLook(s, d.look, store.isPro()).msg; store.write(s); update(); show('look', true); }
   else if (d.theme) { note = E.setTheme(s, d.theme, store.isPro()).msg; store.write(s); document.body.dataset.theme = E.themeOf(s, store.isPro()); show('look', true); }
+  else if (d.plan) gate(() => trade(() => market.buy(d.plan), `${market.storeName} açılıyor…`));
+  else if ('restore' in d) trade(market.restore, 'Aboneliğin aranıyor…');
+  else if ('plans' in d) market.loadPlans().then(() => show('pro', true));
+  else if ('manage' in d) gate(() => { close(); market.manage(); });
   else if ('install' in d) pwa.install().then(close);
   else if ('logout' in d) logout(b);
   else if (d.tool) { E.examine(s, d.tool); note = ''; show('exam', true); }
@@ -218,6 +247,10 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('submit', e => {
   e.preventDefault();
+  if (e.target.id === 'gate') {
+    if (+$('sum').value === ask.a * ask.b) return ask.then();
+    const { then } = ask; gate(then); note = 'Yanlış oldu, bu soruyu dene.'; return show('adult', true);
+  }
   if (e.target.id.startsWith('acc-')) return account(e.target);
   const r = E.nameCat(s, $('newname').value);
   if (!r.ok) { $('nameerr').textContent = r.msg; return; }
@@ -246,6 +279,7 @@ async function account(form) {
   }
   if (act === 'redeem') { note = 'Pro açıldı. Tadını çıkar!'; build(); return show('pro', true); }
   store.hit(s);
+  if (act !== 'delete') market.check(true).then(proChanged); // telefondaki abonelik bu hesaba bağlansın
   if (act === 'login' || act === 'recover') { adopt(r.state); build(); }
   if (r.code) { code = r.code; show('acc'); }
   else { close(); say(act === 'delete' ? 'Hesabın silindi.' : `Hoş geldin, ${store.cloud.nick}!`); update(); }
@@ -272,13 +306,14 @@ function start(saved) {
   s = store.read() ?? E.load(JSON.stringify(saved ?? null)) ?? E.newGame(Date.now());
   E.tick(s, Date.now());
   build();
+  market.init(proChanged);
   pwa.init(() => store.hit(s, { installed: true }));
   let n = 0;
   setInterval(() => { E.tick(s, Date.now()); update(); if (++n % 5 === 0) store.write(s, false); }, 1000);
   addEventListener('pagehide', () => { store.write(s, false); leave(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { store.write(s, false); leave(); } else sync(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { store.write(s, false); leave(); } else { sync(); market.check().then(proChanged); } });
   setInterval(sync, 15000);
-  store.connect().then(async ok => { if (!ok) return; store.hit(s, { open: true }); await sync(); document.body.dataset.theme = E.themeOf(s, store.isPro()); if (s.phase === 'egg') build(); });
+  store.connect().then(async ok => { if (!ok) return; store.hit(s, { open: true }); await sync(); await market.check(); document.body.dataset.theme = E.themeOf(s, store.isPro()); if (s.phase === 'egg') build(); });
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => s);

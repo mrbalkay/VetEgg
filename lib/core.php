@@ -8,6 +8,9 @@ const CONFIG = __DIR__ . '/config.php';
 const LOCK_AFTER = 5;
 const LOCK_SECONDS = 900;
 const FOREVER = 4102444800; // 2100: süresiz Pro
+const SCHEMA = 2; // lib/schema.php sürümü
+// Üyenin Pro bitişi: kod ya da panelden verilen süre ile mağaza aboneliğinden hangisi geçse o. Tablo adı u olmalı.
+const PRO_SQL = "GREATEST(u.pro_until, COALESCE((SELECT MAX(b.expires) FROM subs b WHERE b.user_id=u.id AND b.status IN ('active','grace')),0))";
 const STAGE_NAMES = [0 => 'Yumurta', 1 => 'Yavru', 2 => 'Genç', 3 => 'Yetişkin'];
 
 function installed(): bool { return is_file(CONFIG); }
@@ -27,6 +30,14 @@ function q(string $sql, array $p = []): PDOStatement {
 }
 function setting(string $k): string { return (string)(q('SELECT v FROM settings WHERE k=?', [$k])->fetchColumn() ?: ''); }
 function setSetting(string $k, string $v): void { q('INSERT INTO settings(k,v) VALUES(?,?) ON DUPLICATE KEY UPDATE v=?', [$k, $v, $v]); }
+
+// Paket güncellenince eksik tabloları ekler.
+function upgrade(): void {
+  if ((int)setting('schema') >= SCHEMA) return;
+  foreach (require __DIR__ . '/schema.php' as $sql) db()->exec($sql);
+  setSetting('schema', (string)SCHEMA);
+}
+function proUntil(int $userId): int { return (int)q('SELECT ' . PRO_SQL . ' FROM users u WHERE u.id=?', [$userId])->fetchColumn(); }
 
 // Aynı adresten gelen istekleri sayar. IP yerine gizli anahtarla karılmış izi tutulur.
 function overLimit(string $what, int $max, int $seconds): bool {

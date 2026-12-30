@@ -39,6 +39,7 @@ if (!installed() && $ready) {
         $hash = password_hash($s('pass'), PASSWORD_DEFAULT);
         $db->prepare('INSERT INTO admins(name,pass) VALUES(?,?) ON DUPLICATE KEY UPDATE pass=?, fails=0, locked=0')->execute([$f['admin'], $hash, $hash]);
         foreach (['owner', 'contact'] as $k) $db->prepare('INSERT INTO settings(k,v) VALUES(?,?) ON DUPLICATE KEY UPDATE v=?')->execute([$k, $f[$k], $f[$k]]);
+        $db->prepare('INSERT INTO settings(k,v) VALUES(?,?) ON DUPLICATE KEY UPDATE v=?')->execute(['schema', SCHEMA, SCHEMA]);
         $tmp = CONFIG . '.tmp';
         if (file_put_contents($tmp, "<?php\nreturn " . var_export($c, true) . ";\n", LOCK_EX) === false) throw new RuntimeException('Ayar dosyası yazılamadı.');
         chmod($tmp, 0640); rename($tmp, CONFIG);

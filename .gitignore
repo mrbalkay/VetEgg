@@ -2,3 +2,6 @@ dist/
 lib/config.php
 lib/config.php.tmp
 lib/setup-key.php
+lib/market-keys*.php
+node_modules/
+mobil/www/

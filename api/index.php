@@ -2,13 +2,24 @@
 // VetEgg oyun servisi. Çağrı: POST api/?a=<işlem>, gövde JSON. Oturum HttpOnly çerezde tutulur.
 declare(strict_types=1);
 require __DIR__ . '/../lib/core.php';
+require __DIR__ . '/../lib/market.php';
 
 const SESSION_DAYS = 180;
 const MAX_SAVE = 16384;
+// Mağaza uygulamasının içindeki sayfa bu adreslerden açılır. Çerez taşınamadığı için oturum anahtarını başlıkta gönderir.
+const APP_ORIGINS = ['capacitor://localhost', 'https://localhost'];
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
+header('Vary: Origin');
+function inApp(): bool { return in_array($_SERVER['HTTP_ORIGIN'] ?? '', APP_ORIGINS, true); }
+if (inApp()) {
+  header('Access-Control-Allow-Origin: ' . $_SERVER['HTTP_ORIGIN']);
+  header('Access-Control-Allow-Headers: Content-Type, X-Vetegg-Token');
+  header('Access-Control-Max-Age: 86400');
+  if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
+}
 
 function out(int $code, array $body): never {
   http_response_code($code);
@@ -60,19 +71,23 @@ function findUser(string $nick): ?array { return strlen($nick) > 64 ? null : (q(
 function cookie(string $v, int $exp): void {
   setcookie('vetegg', $v, ['expires' => $exp, 'path' => '/', 'secure' => isHttps(), 'httponly' => true, 'samesite' => 'Strict']);
 }
-function openSession(int $id): void {
+// Tarayıcıda anahtar yalnızca HttpOnly çerezdedir; uygulamaya yanıtın içinde verilir.
+function openSession(int $id): array {
   $t = bin2hex(random_bytes(32)); $exp = time() + SESSION_DAYS * 86400;
   q('DELETE FROM sessions WHERE expires<=?', [time()]);
   q('INSERT INTO sessions(token,user_id,expires) VALUES(?,?,?)', [hash('sha256', $t), $id, $exp]);
-  cookie($t, $exp);
+  if (inApp()) return ['token' => $t];
+  cookie($t, $exp); return [];
 }
-function token(): string { return hash('sha256', is_string($_COOKIE['vetegg'] ?? null) ? $_COOKIE['vetegg'] : ''); }
-function maybeMe(): ?array { return isset($_COOKIE['vetegg']) ? (q('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires>?', [token(), time()])->fetch() ?: null) : null; }
+function rawToken(): string { $t = inApp() ? ($_SERVER['HTTP_X_VETEGG_TOKEN'] ?? '') : ($_COOKIE['vetegg'] ?? ''); return is_string($t) ? $t : ''; }
+function token(): string { return hash('sha256', rawToken()); }
+function maybeMe(): ?array { return rawToken() !== '' ? (q('SELECT u.*, ' . PRO_SQL . ' pro FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires>?', [token(), time()])->fetch() ?: null) : null; }
 function me(): array { return maybeMe() ?? fail(401, 'Oturumun kapandı. Yeniden giriş yap.'); }
-function view(array $u): array { return ['ok' => true, 'nick' => $u['nick'], 'rev' => (int)$u['rev'], 'pro' => (int)$u['pro_until'], 'save' => json_decode($u['save'])]; }
+function view(array $u): array { return ['ok' => true, 'nick' => $u['nick'], 'rev' => (int)$u['rev'], 'pro' => (int)($u['pro'] ?? proUntil((int)$u['id'])), 'save' => json_decode($u['save'])]; }
 function progressSet(array $sum): string { return implode(',', array_map(fn($k) => "$k=?", array_keys($sum))); }
 
 if (!installed()) fail(503, 'Kurulum tamamlanmadı.');
+upgrade();
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail(405, 'Yalnızca POST.');
 // JSON türü zorunlu: başka sitelerdeki formlar bu istekleri taklit edemez.
 if (!str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/json')) fail(415, 'JSON bekleniyor.');
@@ -81,7 +96,8 @@ $in = strlen($raw) > MAX_SAVE * 2 ? null : json_decode($raw, true, 16);
 if (!is_array($in)) fail(400, 'İstek okunamadı.');
 
 switch ($_GET['a'] ?? '') {
-  case 'ping': out(200, ['ok' => true, 'app' => 'vetegg', 'price' => setting('pro_price'), 'link' => setting('pro_link')]);
+  case 'ping': out(200, ['ok' => true, 'app' => 'vetegg', 'market' => ['ios' => appleReady(), 'android' => googleReady()],
+    'apps' => ['ios' => setting('app_ios'), 'android' => setting('app_android')]]);
 
   // Ziyaret ve ilerleme bildirimi. Tarayıcının rastgele numarası karılarak saklanır.
   case 'hit':
@@ -111,15 +127,14 @@ switch ($_GET['a'] ?? '') {
       if (($e->errorInfo[1] ?? 0) === 1062) fail(409, 'Bu takma ad alınmış. Başka bir tane dene.');
       throw $e;
     }
-    openSession((int)db()->lastInsertId());
-    out(200, view(findUser($n)) + ['code' => $code]);
+    $t = openSession((int)db()->lastInsertId());
+    out(200, view(findUser($n)) + ['code' => $code] + $t);
 
   case 'login':
     limit('login', 60, 900);
     $u = findUser(str('nick'));
     check($u, 'pin', str('pin'), 'Takma ad veya PIN yanlış.');
-    openSession((int)$u['id']);
-    out(200, view($u));
+    out(200, openSession((int)$u['id']) + view($u));
 
   case 'recover':
     limit('login', 60, 900);
@@ -128,8 +143,7 @@ switch ($_GET['a'] ?? '') {
     $code = randomCode(12);
     q('UPDATE users SET pin=?, rec=? WHERE id=?', [password_hash($p, PASSWORD_DEFAULT), password_hash($code, PASSWORD_DEFAULT), $u['id']]);
     q('DELETE FROM sessions WHERE user_id=?', [$u['id']]);
-    openSession((int)$u['id']);
-    out(200, view($u) + ['code' => $code]);
+    out(200, openSession((int)$u['id']) + view($u) + ['code' => $code]);
 
   case 'me':
     $u = me();
@@ -141,9 +155,23 @@ switch ($_GET['a'] ?? '') {
     $u = me(); $s = save(); $sum = summary($in['save']); $rev = is_int($in['rev'] ?? null) ? $in['rev'] : 0;
     $n = q('UPDATE users SET save=?, seen=?, rev=rev+1,' . progressSet($sum) . ' WHERE id=? AND rev=?', [$s, time(), ...array_values($sum), $u['id'], $rev])->rowCount();
     if (!$n) out(409, ['ok' => false] + view(me()));
-    out(200, ['ok' => true, 'rev' => $rev + 1, 'pro' => (int)$u['pro_until']]);
+    out(200, ['ok' => true, 'rev' => $rev + 1, 'pro' => (int)$u['pro']]);
+
+  // Uygulama içi satın alma. Uygulamanın dediğine güvenilmez; durum mağazaya sorulur. Hesap zorunlu değildir.
+  // move: kişi Satın al ya da Geri yükle dedi, abonelik şimdiki hesaba taşınabilir.
+  case 'market':
+    limit('market', 60, 3600);
+    $pf = str('platform'); $ref = str('ref'); $u = maybeMe();
+    if (!in_array($pf, ['ios', 'android'], true)) fail(400, 'Mağaza bilinmiyor.');
+    $v = askStore($pf, $ref);
+    if ($v === 'invalid') fail(400, 'Mağaza bu satın alımı tanımadı.');
+    if ($v === 'down') fail(502, 'Mağazaya şu an ulaşılamıyor. Biraz sonra Geri yükle ile yine dene; ödemen kaybolmaz.');
+    saveSub($pf, $v, $u ? (int)$u['id'] : null, ($in['move'] ?? false) === true);
+    out(200, ['ok' => true, 'until' => isLive($v) ? $v['expires'] : 0] + ($u ? ['pro' => proUntil((int)$u['id'])] : []));
 
   case 'redeem':
+    // Mağaza kuralları uygulama içinde kodla Pro açmaya izin vermez.
+    if (inApp()) fail(403, 'Hediye kodu yalnızca web sitesinde kullanılır.');
     $u = me(); limit('redeem', 15, 900);
     $c = cleanCode(str('code'));
     db()->beginTransaction();
@@ -151,7 +179,7 @@ switch ($_GET['a'] ?? '') {
     if ($n) addPro((int)$u['id'], (int)q('SELECT days FROM codes WHERE code=?', [$c])->fetchColumn());
     db()->commit();
     if (!$n) fail(403, 'Bu kod geçersiz veya daha önce kullanılmış.');
-    out(200, ['ok' => true, 'pro' => (int)me()['pro_until']]);
+    out(200, ['ok' => true, 'pro' => (int)me()['pro']]);
 
   case 'logout':
     q('DELETE FROM sessions WHERE token=?', [token()]); cookie('', 1);

@@ -1,0 +1,17 @@
+{
+  "name": "vetegg-mobil",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "hazirla": "node hazirla.mjs && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1",
+    "@capgo/native-purchases": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

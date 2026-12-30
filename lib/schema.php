@@ -1,5 +1,6 @@
 <?php
-// Tablolar. Yalnızca setup.php kullanır.
+// Tablolar. setup.php kurar; güncellemede eksik olanları core.php'deki upgrade() ekler.
+// Tablo eklersen SCHEMA sayısını artır.
 $progress = "cat VARCHAR(14) NOT NULL DEFAULT '', stage TINYINT NOT NULL DEFAULT 0, game_day INT NOT NULL DEFAULT 1, cured INT NOT NULL DEFAULT 0,
   coins INT NOT NULL DEFAULT 0, vaccines TINYINT NOT NULL DEFAULT 0, cats TINYINT NOT NULL DEFAULT 1";
 $end = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
@@ -12,6 +13,9 @@ return [
     $progress, KEY(last_seen), KEY(user_id), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL) $end",
   "CREATE TABLE IF NOT EXISTS visits(day DATE NOT NULL, device CHAR(64) NOT NULL, views INT NOT NULL DEFAULT 0, source VARCHAR(80) NOT NULL DEFAULT '', platform VARCHAR(8) NOT NULL, PRIMARY KEY(day,device)) $end",
   "CREATE TABLE IF NOT EXISTS codes(code CHAR(12) PRIMARY KEY, days INT NOT NULL, note VARCHAR(60) NOT NULL DEFAULT '', created BIGINT NOT NULL, used_at BIGINT NOT NULL DEFAULT 0, used_nick VARCHAR(16) NOT NULL DEFAULT '') $end",
+  "CREATE TABLE IF NOT EXISTS subs(id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NULL, platform VARCHAR(8) NOT NULL, original_id VARCHAR(90) COLLATE utf8mb4_bin NOT NULL, product VARCHAR(80) NOT NULL,
+    status VARCHAR(10) NOT NULL, expires BIGINT NOT NULL, renews TINYINT NOT NULL DEFAULT 0, sandbox TINYINT NOT NULL DEFAULT 0, token_hash CHAR(64) NOT NULL DEFAULT '', token TEXT NOT NULL, created BIGINT NOT NULL, checked BIGINT NOT NULL,
+    UNIQUE KEY(platform,original_id), KEY(user_id), KEY(token_hash), KEY(status,expires), FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE SET NULL) $end",
   "CREATE TABLE IF NOT EXISTS hits(k CHAR(64) PRIMARY KEY, n INT NOT NULL, reset_at BIGINT NOT NULL) $end",
   "CREATE TABLE IF NOT EXISTS settings(k VARCHAR(40) PRIMARY KEY, v TEXT NOT NULL) $end",
   "CREATE TABLE IF NOT EXISTS admins(id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(40) NOT NULL UNIQUE, pass VARCHAR(255) NOT NULL, fails INT NOT NULL DEFAULT 0, locked BIGINT NOT NULL DEFAULT 0) $end",

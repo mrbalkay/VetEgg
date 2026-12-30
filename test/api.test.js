@@ -45,7 +45,7 @@ async function panel() {
 
 before(async () => {
   if (skip) return;
-  sql(`$p->exec('SET FOREIGN_KEY_CHECKS=0');foreach(['users','sessions','devices','visits','codes','hits','settings','admins','admin_sessions'] as $t)$p->exec("DROP TABLE IF EXISTS $t");`);
+  sql(`$p->exec('SET FOREIGN_KEY_CHECKS=0');foreach(['users','sessions','devices','visits','codes','subs','hits','settings','admins','admin_sessions'] as $t)$p->exec("DROP TABLE IF EXISTS $t");`);
   for (const f of ['api', 'lib', 'vetx', 'setup.php', 'gizlilik.php', 'index.html']) cpSync(new URL('../' + f, import.meta.url), join(root, f), { recursive: true });
   rmSync(join(root, 'lib/config.php'), { force: true });
   php = spawn('php', ['-S', `localhost:${PORT}`, '-t', root], { env: { ...process.env, PHP_CLI_SERVER_WORKERS: '6' }, stdio: 'ignore', detached: true });
@@ -169,8 +169,8 @@ test('Pro kodu bir kez çalışır, süre üst üste eklenir, panelden kapanır'
   assert.match(await p.act({ act: 'pro-ver', id, days: 0 }), /Süresiz/);
   const code = (await p.act({ act: 'kurtarma', id })).match(/class="code">([\w-]+)/)[1];
   assert.equal((await client()('recover', { nick: 'procu', code, pin: '739164' })).status, 200);
-  assert.match(await p.act({ act: 'pro-ayar', price: 'Yıllık', link: 'javascript:alert(1)' }), /Kaydedilmedi/);
-  await p.act({ act: 'pro-ayar', price: 'Yıllık 1 TL', link: 'https://example.com/al' }); assert.equal((await a('ping')).link, 'https://example.com/al');
+  assert.match(await p.act({ act: 'uygulama', ios: 'https://kotu.example/', android: '' }), /Kaydedilmedi/);
+  await p.act({ act: 'uygulama', ios: 'https://apps.apple.com/app/id1', android: '' }); assert.equal((await a('ping')).apps.ios, 'https://apps.apple.com/app/id1');
   assert.match(await p.act({ act: 'oyuncu-sil', id, nick: 'baska' }), /Silinmedi/);
   assert.match(await p.act({ act: 'oyuncu-sil', id, nick: 'procu' }), /Oyuncu silindi/);
 });

@@ -2,13 +2,16 @@
 // VetEgg yönetim paneli. JavaScript kullanmaz; her değişiklik CSRF anahtarı ister.
 declare(strict_types=1);
 require __DIR__ . '/../lib/core.php';
+require __DIR__ . '/../lib/market.php';
 header('Cache-Control: no-store'); header('X-Frame-Options: DENY'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: no-referrer');
 header("Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 if (!installed()) { header('Location: /setup.php'); exit; }
 set_exception_handler(function (Throwable $e) { error_log('VetEgg panel: ' . $e->getMessage()); http_response_code(500); echo 'Bir sorun oldu. Ayrıntı sunucunun PHP günlüğünde.'; });
 
+upgrade();
+
 const HOURS = 12;
-const PAGES = ['ozet' => 'Özet', 'oyuncular' => 'Oyuncular', 'ziyaret' => 'Ziyaretçiler', 'pro' => 'Pro', 'ayarlar' => 'Ayarlar'];
+const PAGES = ['ozet' => 'Özet', 'oyuncular' => 'Oyuncular', 'ziyaret' => 'Ziyaretçiler', 'pro' => 'Pro', 'magaza' => 'Mağaza', 'ayarlar' => 'Ayarlar'];
 const PLATFORMS = ['ios' => 'iOS', 'android' => 'Android', 'diger' => 'Bilgisayar ve diğer'];
 
 function post(string $k): string { return is_string($_POST[$k] ?? null) ? trim($_POST[$k]) : ''; }
@@ -20,6 +23,8 @@ function ago(mixed $t): string {
   return $d < 120 ? 'az önce' : ($d < 3600 ? intdiv($d, 60) . ' dk önce' : ($d < 86400 ? intdiv($d, 3600) . ' saat önce' : ($d < 30 * 86400 ? intdiv($d, 86400) . ' gün önce' : date('d.m.Y', (int)$t))));
 }
 function proText(mixed $t): string { $t = (int)$t; return $t >= FOREVER ? 'Süresiz' : ($t > time() ? date('d.m.Y', $t) . "'e kadar" : 'Yok'); }
+const SUB_STATES = ['active' => 'Etkin', 'grace' => 'Ödeme bekleniyor, ek süre', 'expired' => 'Bitti', 'refunded' => 'İade edildi', 'pending' => 'Onay bekliyor'];
+function subState(array $b): string { return (isLive($b) ? (SUB_STATES[$b['status']] . ($b['renews'] ? '' : ', yenilenmeyecek')) : ($b['status'] === 'active' || $b['status'] === 'grace' ? 'Bitti' : (SUB_STATES[$b['status']] ?? ''))) . ($b['sandbox'] ? ' (deneme)' : ''); }
 function days(int $d): string { return $d === 0 ? 'Süresiz' : "$d gün"; }
 function adminCookie(string $v, int $exp): void { setcookie('vetx', $v, ['expires' => $exp, 'path' => '/vetx', 'secure' => isHttps(), 'httponly' => true, 'samesite' => 'Strict']); }
 function go(string $url, string $msg = ''): never { if ($msg !== '') setcookie('vetx_msg', $msg, ['path' => '/vetx', 'httponly' => true, 'samesite' => 'Strict', 'secure' => isHttps()]); header("Location: /vetx/$url", true, 303); exit; }
@@ -97,13 +102,13 @@ $csrf = $admin['csrf'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (post('act') === 'giris') go('');
   if (!hash_equals($csrf, post('csrf'))) { http_response_code(403); page('İşlem yapılmadı', '<p>Sayfanın süresi dolmuş. Geri dönüp yeniden dene.</p>'); }
-  $id = (int)post('id'); $u = $id ? q('SELECT * FROM users WHERE id=?', [$id])->fetch() : null;
+  $id = (int)post('id'); $u = $id ? q('SELECT u.* FROM users u WHERE u.id=?', [$id])->fetch() : null;
   if ($id && !$u) go('?s=oyuncular', 'Bu oyuncu artık yok.');
   $back = "?s=oyuncu&id=$id"; $d = filter_var(post('days'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 3650]]);
   switch (post('act')) {
     case 'cikis': q('DELETE FROM admin_sessions WHERE token=?', [$tok]); adminCookie('', 1); go('');
     case 'pro-ver': if (!$u || $d === false) go($back, 'Gün sayısı 0 ile 3650 arasında olmalı.'); addPro($id, $d); go($back, 'Pro eklendi: ' . days($d) . '.');
-    case 'pro-al': if ($u) q('UPDATE users SET pro_until=0 WHERE id=?', [$id]); go($back, 'Pro kapatıldı.');
+    case 'pro-al': if ($u) q('UPDATE users SET pro_until=0 WHERE id=?', [$id]); go($back, 'Verilen Pro kapatıldı.');
     case 'kilit-ac': if ($u) q('UPDATE users SET fails=0, locked=0 WHERE id=?', [$id]); go($back, 'PIN kilidi açıldı.');
     case 'kurtarma':
       if (!$u) go('?s=oyuncular');
@@ -122,10 +127,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       for ($i = 0; $i < $k; $i++) q('INSERT INTO codes(code,days,note,created) VALUES(?,?,?,?)', [randomCode(12), $d, $m[0] ?? '', time()]);
       go('?s=pro', "$k kod üretildi.");
     case 'kod-sil': q('DELETE FROM codes WHERE code=? AND used_at=0', [post('code')]); go('?s=pro', 'Kod silindi.');
-    case 'pro-ayar':
-      $l = post('link');
-      if ($l !== '' && (!filter_var($l, FILTER_VALIDATE_URL) || !str_starts_with($l, 'https://'))) go('?s=pro', 'Kaydedilmedi: satın alma bağlantısı https:// ile başlamalı.');
-      setSetting('pro_price', substr(post('price'), 0, 120)); setSetting('pro_link', $l); go('?s=pro', 'Pro bilgileri kaydedildi.');
+    case 'uygulama':
+      $a = ['app_ios' => post('ios'), 'app_android' => post('android')];
+      foreach (['app_ios' => 'https://apps.apple.com/', 'app_android' => 'https://play.google.com/'] as $k => $start) if ($a[$k] !== '' && (!filter_var($a[$k], FILTER_VALIDATE_URL) || !str_starts_with($a[$k], $start))) go('?s=magaza', "Kaydedilmedi: adres $start ile başlamalı.");
+      foreach ($a as $k => $v) setSetting($k, $v); go('?s=magaza', 'Uygulama sayfaları kaydedildi.');
+    case 'apple':
+      $k = ['issuer' => post('issuer'), 'key_id' => post('key_id'), 'key' => str_replace("\r", '', post('key'))];
+      if (!preg_match('/^[0-9a-f-]{36}$/Di', $k['issuer']) || !preg_match('/^[A-Z0-9]{10}$/D', $k['key_id'])) go('?s=magaza', 'Kaydedilmedi: Issuer ID veya Key ID hatalı.');
+      if (appleJwt($k) === null) go('?s=magaza', 'Kaydedilmedi: .p8 dosyasının tamamını, BEGIN ve END satırlarıyla yapıştır.');
+      saveMarketKeys(['apple' => $k] + marketKeys()); go('?s=magaza', 'Apple anahtarı kaydedildi. Şimdi bağlantıyı dene.');
+    case 'google':
+      $j = json_decode(post('json'), true);
+      if (!is_array($j) || !is_string($j['client_email'] ?? null) || !is_string($j['private_key'] ?? null) || !@openssl_pkey_get_private($j['private_key'])) go('?s=magaza', 'Kaydedilmedi: hizmet hesabının JSON dosyasının tamamını yapıştır.');
+      saveMarketKeys(['google' => ['client_email' => $j['client_email'], 'private_key' => $j['private_key']]] + marketKeys()); go('?s=magaza', 'Google anahtarı kaydedildi. Şimdi bağlantıyı dene.');
+    case 'anahtar-sil':
+      $k = marketKeys(); unset($k[post('which')]); saveMarketKeys($k); if (post('which') === 'google') setSetting('google_token', ''); go('?s=magaza', 'Anahtar silindi. Bu mağazada satış kapandı.');
+    case 'magaza-dene':
+      // Var olmayan bir satın alım sorulur: mağaza "böyle bir kayıt yok" derse anahtar çalışıyordur.
+      $ios = post('which') === 'apple'; $r = $ios ? askStore('ios', '1') : askStore('android', 'deneme.' . bin2hex(random_bytes(20)));
+      go('?s=magaza', $r === 'invalid' ? ($ios ? 'Apple' : 'Google Play') . ' bağlantısı çalışıyor.' : ($ios ? 'Apple anahtarı kabul etmedi ya da ulaşılamadı. Issuer ID, Key ID ve .p8 aynı hesaptan ve In-App Purchase türünde olmalı.' : 'Google anahtarı kabul etmedi ya da ulaşılamadı. Android Publisher API açık mı, hizmet hesabı Play Console\'da yetkili mi? Yetki vermek bir gün sürebilir.'));
     case 'site':
       if (post('owner') === '' || !filter_var(post('contact'), FILTER_VALIDATE_EMAIL)) go('?s=ayarlar', 'Kaydedilmedi: ad ve geçerli bir e-posta yaz.');
       setSetting('owner', substr(post('owner'), 0, 200)); setSetting('contact', post('contact')); go('?s=ayarlar', 'Kaydedildi.');
@@ -143,19 +163,20 @@ $today = date('Y-m-d'); $now = time();
 $dayStart = strtotime('today');
 
 if (get('s') === 'oyuncu') {
-  $u = q('SELECT * FROM users WHERE id=?', [(int)get('id')])->fetch();
+  $u = q('SELECT u.*, ' . PRO_SQL . ' pro FROM users u WHERE u.id=?', [(int)get('id')])->fetch();
   if (!$u) go('?s=oyuncular', 'Bu oyuncu artık yok.');
   $id = '<input type="hidden" name="id" value="' . (int)$u['id'] . '">'; $save = json_decode($u['save'], true); $stats = is_array($save['stats'] ?? null) ? $save['stats'] : [];
   $dev = q('SELECT platform, installed, last_seen FROM devices WHERE user_id=? ORDER BY last_seen DESC LIMIT 20', [$u['id']])->fetchAll();
+  $subs = q('SELECT * FROM subs WHERE user_id=? ORDER BY expires DESC LIMIT 10', [$u['id']])->fetchAll();
   $cats = [[h($u['cat'] ?: 'İsimsiz') . ' (etkin)', STAGE_NAMES[$u['stage']], n($u['game_day']) . '. gün', n($u['cured']), n($u['vaccines']) . '/3']];
   foreach (is_array($save['den'] ?? null) ? array_slice($save['den'], 0, 3) : [] as $c) { $x = summary(is_array($c) ? $c : null); $cats[] = [h($x['cat'] ?: 'İsimsiz'), STAGE_NAMES[$x['stage']], n($x['game_day']) . '. gün', n($x['cured']), n($x['vaccines']) . '/3']; }
   $need = []; foreach (['tok' => 'Tokluk', 'temiz' => 'Temizlik', 'mutlu' => 'Mutluluk', 'enerji' => 'Enerji', 'saglik' => 'Sağlık'] as $k => $t) $need[$t] = is_numeric($stats[$k] ?? null) ? (int)max(0, min(100, $stats[$k])) : 0;
   $needHtml = '<dl class="bars">'; foreach ($need as $t => $v) $needHtml .= "<div><dt>$t</dt><dd><i style=\"width:$v%\"></i><span>$v</span></dd></div>"; $needHtml .= '</dl>';
-  page($u['nick'], '<p><a href="/vetx/?s=oyuncular">Tüm oyuncular</a></p><dl class="facts"><div><dt>Üyelik</dt><dd>' . date('d.m.Y', (int)$u['created']) . '</dd></div><div><dt>Son görülme</dt><dd>' . ago($u['seen']) . '</dd></div><div><dt>Altın</dt><dd>' . n($u['coins']) . '</dd></div><div><dt>Pro</dt><dd>' . proText($u['pro_until']) . '</dd></div></dl>
-    <div class="two"><section><h2>Kediler</h2>' . table(['Ad', 'Evre', 'Kedi günü', 'İyileşme', 'Aşı'], $cats, '') . '<h2>Cihazlar</h2>' . table(['Tür', 'Uygulama', 'Son görülme'], array_map(fn($d) => [PLATFORMS[$d['platform']] ?? '', $d['installed'] ? 'Kurulu' : 'Tarayıcı', ago($d['last_seen'])], $dev), 'Cihaz bilgisi yok.') . '</section>
+  page($u['nick'], '<p><a href="/vetx/?s=oyuncular">Tüm oyuncular</a></p><dl class="facts"><div><dt>Üyelik</dt><dd>' . date('d.m.Y', (int)$u['created']) . '</dd></div><div><dt>Son görülme</dt><dd>' . ago($u['seen']) . '</dd></div><div><dt>Altın</dt><dd>' . n($u['coins']) . '</dd></div><div><dt>Pro</dt><dd>' . proText($u['pro']) . '</dd></div></dl>
+    <div class="two"><section><h2>Kediler</h2>' . table(['Ad', 'Evre', 'Kedi günü', 'İyileşme', 'Aşı'], $cats, '') . '<h2>Cihazlar</h2>' . table(['Tür', 'Uygulama', 'Son görülme'], array_map(fn($d) => [PLATFORMS[$d['platform']] ?? '', $d['installed'] ? 'Kurulu' : 'Tarayıcı', ago($d['last_seen'])], $dev), 'Cihaz bilgisi yok.') . '<h2>Mağaza aboneliği</h2>' . table(['Mağaza', 'Plan', 'Durum', 'Bitiş'], array_map(fn($b) => [PLATFORMS[$b['platform']] ?? '', PRODUCTS[$b['product']] ?? h($b['product']), subState($b), date('d.m.Y', (int)$b['expires'])], $subs), 'Mağazadan alınmış abonelik yok.') . '</section>
     <section><h2>Son kayıttaki durumu</h2>' . $needHtml . '</section></div>
     <h2>İşlemler</h2><div class="acts">' . form('pro-ver', $id . '<label for="days">Pro ekle (gün, 0 = süresiz)</label><span class="row"><input id="days" name="days" type="number" min="0" max="3650" value="30" required><button class="btn">Ekle</button></span>')
-    . ($u['pro_until'] > $now ? form('pro-al', $id . '<button class="btn plain">Pro\'yu kapat</button>') : '') . ($u['locked'] > $now ? form('kilit-ac', $id . '<button class="btn plain">PIN kilidini aç</button>') : '')
+    . ($u['pro_until'] > $now ? form('pro-al', $id . '<button class="btn plain">Verilen Pro\'yu kapat</button>') : '') . ($u['locked'] > $now ? form('kilit-ac', $id . '<button class="btn plain">PIN kilidini aç</button>') : '')
     . '<details><summary>Yeni kurtarma kodu üret</summary><p>Eski kod geçersiz olur. PIN\'ini ve kodunu kaybeden oyuncu için kullan.</p>' . form('kurtarma', $id . '<button class="btn plain">Kodu üret</button>') . '</details>
     <details><summary>Oyuncuyu sil</summary><p>Hesap ve oyun kaydı kalıcı olarak silinir.</p>' . form('oyuncu-sil', $id . '<label for="nick">Onaylamak için takma adı yaz: ' . h($u['nick']) . '</label><span class="row"><input id="nick" name="nick" autocomplete="off" required><button class="btn danger">Kalıcı olarak sil</button></span>') . '</details></div>');
 }
@@ -164,11 +185,11 @@ if ($s === 'ozet') {
   $tv = one('SELECT COUNT(*) FROM visits WHERE day=?', [$today]); $yv = one('SELECT COUNT(*) FROM visits WHERE day=?', [date('Y-m-d', strtotime('-1 day'))]);
   $guests = one('SELECT COUNT(*) FROM devices WHERE user_id IS NULL AND stage>0'); $members = one('SELECT COUNT(*) FROM users');
   $ios = one("SELECT COUNT(*) FROM devices WHERE installed>0 AND platform='ios'"); $and = one("SELECT COUNT(*) FROM devices WHERE installed>0 AND platform='android'"); $inst = one('SELECT COUNT(*) FROM devices WHERE installed>0');
-  $pro = one('SELECT COUNT(*) FROM users WHERE pro_until>?', [$now]); $new = one('SELECT COUNT(*) FROM users WHERE created>=?', [$dayStart]);
+  $pro = one('SELECT COUNT(*) FROM users u WHERE ' . PRO_SQL . '>?', [$now]); $live = one("SELECT COUNT(*) FROM subs WHERE status IN ('active','grace') AND sandbox=0 AND expires>?", [$now]); $new = one('SELECT COUNT(*) FROM users WHERE created>=?', [$dayStart]);
   $tile = fn($t, $v, $x) => "<div><dt>$t</dt><dd>" . n($v) . "</dd><small>$x</small></div>";
   // İlerleme: üyeler hesabından, misafirler cihazından sayılır.
   $st = [0, 0, 0, 0]; foreach (q('SELECT stage, COUNT(*) c FROM (SELECT stage FROM users UNION ALL SELECT stage FROM devices WHERE user_id IS NULL) t GROUP BY stage') as $r) $st[$r['stage']] = (int)$r['c'];
-  page('Özet', '<dl class="tiles">' . $tile('Bugünkü ziyaretçi', $tv, 'Dün ' . n($yv)) . $tile('Oyuncu', $members + $guests, n($members) . ' üye, ' . n($guests) . ' misafir') . $tile('Uygulama kurulumu', $inst, n($ios) . ' iOS, ' . n($and) . ' Android') . $tile('Pro üye', $pro, 'Bugün ' . n($new) . ' yeni üye') . '</dl>
+  page('Özet', '<dl class="tiles">' . $tile('Bugünkü ziyaretçi', $tv, 'Dün ' . n($yv)) . $tile('Oyuncu', $members + $guests, n($members) . ' üye (bugün ' . n($new) . ' yeni), ' . n($guests) . ' misafir') . $tile('Uygulama kurulumu', $inst, n($ios) . ' iOS, ' . n($and) . ' Android') . $tile('Pro üye', $pro, n($live) . ' mağaza aboneliği') . '</dl>
     <h2>Son 30 günde günlük ziyaretçi</h2>' . daily(30) . '<div class="two"><section><h2>Oyuncular nereye kadar geldi?</h2>' . bars(['Siteyi açtı' => array_sum($st), 'Kedisi çıktı' => $st[1] + $st[2] + $st[3], 'Genç kediye ulaştı' => $st[2] + $st[3], 'Yetişkin kediye ulaştı' => $st[3]]) . '</section>
     <section><h2>Son görülen üyeler</h2>' . table(['Takma ad', 'Kedi', 'Son görülme'], array_map(fn($u) => ['<a href="/vetx/?s=oyuncu&amp;id=' . $u['id'] . '">' . h($u['nick']) . '</a>', h($u['cat']) . ', ' . STAGE_NAMES[$u['stage']], ago($u['seen'])], q('SELECT id,nick,cat,stage,seen FROM users ORDER BY seen DESC LIMIT 6')->fetchAll()), 'Henüz üye yok.') . '</section></div>');
 }
@@ -184,8 +205,8 @@ if ($s === 'oyuncular') {
   } else {
     $like = '%' . addcslashes($find, '%_\\') . '%';
     $total = one('SELECT COUNT(*) FROM users WHERE nick LIKE ? OR cat LIKE ?', [$like, $like]);
-    $rows = array_map(fn($u) => ['<a href="/vetx/?s=oyuncu&amp;id=' . $u['id'] . '">' . h($u['nick']) . '</a>', h($u['cat']) . ($u['cats'] > 1 ? ' +' . ($u['cats'] - 1) : ''), STAGE_NAMES[$u['stage']], n($u['game_day']) . '. gün', n($u['cured']), n($u['coins']), proText($u['pro_until']), ago($u['seen'])],
-      q('SELECT * FROM users WHERE nick LIKE ? OR cat LIKE ? ORDER BY seen DESC LIMIT ? OFFSET ?', [$like, $like, $per, $off])->fetchAll());
+    $rows = array_map(fn($u) => ['<a href="/vetx/?s=oyuncu&amp;id=' . $u['id'] . '">' . h($u['nick']) . '</a>', h($u['cat']) . ($u['cats'] > 1 ? ' +' . ($u['cats'] - 1) : ''), STAGE_NAMES[$u['stage']], n($u['game_day']) . '. gün', n($u['cured']), n($u['coins']), proText($u['pro']), ago($u['seen'])],
+      q('SELECT u.*, ' . PRO_SQL . ' pro FROM users u WHERE nick LIKE ? OR cat LIKE ? ORDER BY seen DESC LIMIT ? OFFSET ?', [$like, $like, $per, $off])->fetchAll());
     $body = '<form class="row find" action="/vetx/"><input type="hidden" name="s" value="oyuncular"><input name="q" aria-label="Takma ad veya kedi adı ara" placeholder="Takma ad veya kedi adı" value="' . h($find) . '"><button class="btn">Ara</button></form>'
       . table(['Takma ad', 'Kedi', 'Evre', 'Kedi günü', 'İyileşme', 'Altın', 'Pro', 'Son görülme'], $rows, $find === '' ? 'Henüz üye yok.' : 'Bu aramaya uyan oyuncu yok.');
   }
@@ -206,11 +227,25 @@ if ($s === 'ziyaret') {
 
 if ($s === 'pro') {
   $codes = q('SELECT * FROM codes ORDER BY used_at>0, created DESC LIMIT 300')->fetchAll();
-  $mem = q('SELECT id,nick,pro_until FROM users WHERE pro_until>? ORDER BY pro_until LIMIT 200', [$now])->fetchAll();
-  page('Pro', '<div class="two"><section><h2>Oyunda görünen bilgi</h2>' . form('pro-ayar', '<label for="price">Fiyat metni</label><input id="price" name="price" maxlength="60" placeholder="Örnek: Yıllık 199 TL" value="' . h(setting('pro_price')) . '"><label for="link">Satın alma bağlantısı</label><input id="link" name="link" type="url" placeholder="https://" value="' . h(setting('pro_link')) . '"><small>Boş bırakırsan oyunda yalnızca kod girişi görünür.</small><button class="btn">Kaydet</button>', 'form') . '</section>
-    <section><h2>Kod üret</h2>' . form('kod-uret', '<label for="count">Adet</label><input id="count" name="count" type="number" min="1" max="100" value="1" required><label for="cdays">Süre (gün, 0 = süresiz)</label><input id="cdays" name="days" type="number" min="0" max="3650" value="365" required><label for="note">Not</label><input id="note" name="note" maxlength="60" placeholder="Kime, hangi satış için"><button class="btn">Üret</button>', 'form') . '</section></div>
+  $mem = q('SELECT u.id, u.nick, u.pro_until, ' . PRO_SQL . ' pro FROM users u WHERE ' . PRO_SQL . '>? ORDER BY pro LIMIT 200', [$now])->fetchAll();
+  page('Pro', '<p>Pro, iPhone ve Android uygulamasında mağaza aboneliği olarak satılır. Kodlar hediye içindir ve yalnızca web sitesinde kullanılır.</p>
+    <section><h2>Hediye kodu üret</h2>' . form('kod-uret', '<label for="count">Adet</label><input id="count" name="count" type="number" min="1" max="100" value="1" required><label for="cdays">Süre (gün, 0 = süresiz)</label><input id="cdays" name="days" type="number" min="0" max="3650" value="365" required><label for="note">Not</label><input id="note" name="note" maxlength="60" placeholder="Kime, ne için"><button class="btn">Üret</button>', 'form') . '</section>
     <h2>Kodlar</h2>' . table(['Kod', 'Süre', 'Not', 'Durum', ''], array_map(fn($c) => ['<code>' . dashed($c['code']) . '</code>', days((int)$c['days']), h($c['note']), $c['used_at'] ? h($c['used_nick']) . ' kullandı, ' . date('d.m.Y', (int)$c['used_at']) : 'Kullanılmadı', $c['used_at'] ? '' : form('kod-sil', '<input type="hidden" name="code" value="' . h($c['code']) . '"><button class="link">Sil</button>')], $codes), 'Henüz kod yok.') . '
-    <h2>Pro üyeler</h2>' . table(['Takma ad', 'Süre'], array_map(fn($m) => ['<a href="/vetx/?s=oyuncu&amp;id=' . $m['id'] . '">' . h($m['nick']) . '</a>', proText($m['pro_until'])], $mem), 'Henüz Pro üye yok.'));
+    <h2>Pro üyeler</h2>' . table(['Takma ad', 'Süre', 'Kaynak'], array_map(fn($m) => ['<a href="/vetx/?s=oyuncu&amp;id=' . $m['id'] . '">' . h($m['nick']) . '</a>', proText($m['pro']), $m['pro'] > $m['pro_until'] ? 'Mağaza' : 'Kod veya panel'], $mem), 'Henüz Pro üye yok.'));
+}
+
+if ($s === 'magaza') {
+  $url = (isHttps() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . '/api/bildirim.php?k=' . hookKey(); $cron = (int)setting('cron_at');
+  $box = fn(string $w, bool $on, string $f) => $on ? '<p class="ok">Anahtar kayıtlı, satış açık.</p>' . form('magaza-dene', '<input type="hidden" name="which" value="' . $w . '"><button class="btn">Bağlantıyı dene</button>') . '<details><summary>Anahtarı değiştir veya sil</summary>' . $f . form('anahtar-sil', '<input type="hidden" name="which" value="' . $w . '"><button class="btn danger">Anahtarı sil, satışı kapat</button>') . '</details>' : '<p>Anahtar yok. Uygulamada Pro satışı kapalı görünür.</p>' . $f;
+  $subs = q('SELECT b.*, u.nick FROM subs b LEFT JOIN users u ON u.id=b.user_id ORDER BY b.created DESC LIMIT 200')->fetchAll();
+  $cnt = fn(string $w) => one("SELECT COUNT(*) FROM subs WHERE status IN ('active','grace') AND sandbox=0 AND expires>? AND $w", [$now]);
+  page('Mağaza', '<dl class="tiles"><div><dt>Etkin abonelik</dt><dd>' . n($cnt('1')) . '</dd></div><div><dt>App Store</dt><dd>' . n($cnt("platform='ios'")) . '</dd></div><div><dt>Google Play</dt><dd>' . n($cnt("platform='android'")) . '</dd></div><div><dt>Yıllık plan</dt><dd>' . n($cnt("product='vetegg_pro_yillik'")) . '</dd></div></dl>'
+    . ($cron > $now - 3 * 3600 ? '' : '<p class="err">Saatlik abonelik kontrolü ' . ($cron ? ago($cron) . ' çalıştı, sonra durdu' : 'hiç çalışmadı') . '. Kurulumu README dosyasındaki “Mağaza satışı” bölümünde.</p>')
+    . '<h2>Abonelikler</h2>' . table(['Üye', 'Mağaza', 'Plan', 'Durum', 'Bitiş', 'Başlangıç'], array_map(fn($b) => [$b['nick'] !== null ? '<a href="/vetx/?s=oyuncu&amp;id=' . $b['user_id'] . '">' . h($b['nick']) . '</a>' : 'Hesapsız', PLATFORMS[$b['platform']] ?? '', PRODUCTS[$b['product']] ?? h($b['product']), subState($b), date('d.m.Y', (int)$b['expires']), date('d.m.Y', (int)$b['created'])], $subs), 'Henüz abonelik yok.')
+    . '<div class="two"><section><h2>App Store</h2>' . $box('apple', appleReady(), form('apple', '<label for="issuer">Issuer ID</label><input id="issuer" name="issuer" autocomplete="off" required><label for="key_id">Key ID</label><input id="key_id" name="key_id" maxlength="10" autocomplete="off" required><label for="key">.p8 dosyasının içeriği</label><textarea id="key" name="key" rows="5" autocomplete="off" spellcheck="false" required></textarea><button class="btn">Kaydet</button>', 'form')) . '</section>
+    <section><h2>Google Play</h2>' . $box('google', googleReady(), form('google', '<label for="json">Hizmet hesabı JSON dosyasının içeriği</label><textarea id="json" name="json" rows="5" autocomplete="off" spellcheck="false" required></textarea><button class="btn">Kaydet</button>', 'form')) . '</section></div>
+    <h2>Bildirim adresi</h2><p>Yenileme, iptal ve iadeyi mağazalar buraya bildirir. Aynı adresi App Store Connect\'te Server Notifications V2 (Production ve Sandbox) alanına, Google\'da Pub/Sub push aboneliğine yaz. Kimseyle paylaşma.</p><p class="hook"><code>' . h($url) . '</code></p>
+    <h2>Uygulama sayfaları</h2><p>Yayına girince adresleri yaz; web sitesi Pro için ziyaretçiyi buraya yönlendirir.</p>' . form('uygulama', '<label for="ios">App Store adresi</label><input id="ios" name="ios" type="url" placeholder="https://apps.apple.com/" value="' . h(setting('app_ios')) . '"><label for="android">Google Play adresi</label><input id="android" name="android" type="url" placeholder="https://play.google.com/" value="' . h(setting('app_android')) . '"><button class="btn">Kaydet</button>', 'form'));
 }
 
 page('Ayarlar', '<div class="two"><section><h2>Gizlilik sayfası</h2>' . form('site', '<label for="owner">Site sahibi</label><input id="owner" name="owner" value="' . h(setting('owner')) . '" required><label for="contact">İletişim e-postası</label><input id="contact" name="contact" type="email" value="' . h(setting('contact')) . '" required><button class="btn">Kaydet</button>', 'form') . '<p><a href="/gizlilik.php">Gizlilik sayfasını gör</a></p></section>

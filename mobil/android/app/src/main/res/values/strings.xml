@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">VetEgg</string>
+    <string name="title_activity_main">VetEgg</string>
+    <string name="package_name">net.balkay.vetegg</string>
+    <string name="custom_url_scheme">net.balkay.vetegg</string>
+</resources>
