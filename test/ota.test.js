@@ -22,6 +22,7 @@ async function open(no, kabuk = KABUK) {
   calls = []; window.VETEGG_SURUM = { no, kabuk };
   const ota = await import(`../web/js/ota.js?${++n}`);
   const moved = await ota.apply();
+  assert.equal(ota.surum, no);
   if (!moved) { await ota.ready(); await ota.check(); }
   return moved;
 }

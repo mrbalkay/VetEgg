@@ -6,6 +6,7 @@ const KEY = 'vetegg.guncelleme', FROM = 'https://github.com/mrbalkay/VetEgg/rele
 // no: derleme numarası, kabuk: eklentilerin izi. İkisini de mobil/hazirla.mjs yazar.
 const { no = 0, kabuk = '' } = window.VETEGG_SURUM ?? {};
 const on = inApp && no > 0 && !!kabuk;
+export const surum = no; // sitede ve bilgisayarda derlenende 0
 const plugin = n => window.Capacitor.registerPlugin(n);
 const P = on ? plugin('CapacitorUpdater') : null;
 const get = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
