@@ -57,8 +57,10 @@ await step('Uygulama fiyatı', async () => {
 });
 await step('Satış ülkesi', async () => {
   if (await none(`${base}/appAvailabilityV2`)) return 'zaten var';
-  await post('appAvailabilities', { availableInNewTerritories: false }, { app: one('apps', app.id), territoryAvailabilities: { data: [{ type: 'territoryAvailabilities', id: '${tr}' }] } },
-    [{ type: 'territoryAvailabilities', id: '${tr}', attributes: { available: true }, relationships: { territory: one('territories', YER) } }]);
+  // Apple bütün ülkeleri tek istekte ister: Türkiye açık, kalanı kapalı.
+  const all = (await get('/v1/territories?limit=200')).map(t => t.id); if (!all.includes(YER)) throw new Todo('ülke listesi okunamadı');
+  await post('appAvailabilities', { availableInNewTerritories: false }, { app: one('apps', app.id), territoryAvailabilities: { data: all.map(t => ({ type: 'territoryAvailabilities', id: `\${${t}}` })) } },
+    all.map(t => ({ type: 'territoryAvailabilities', id: `\${${t}}`, attributes: { available: t === YER }, relationships: { territory: one('territories', t) } })));
   return 'Türkiye';
 });
 

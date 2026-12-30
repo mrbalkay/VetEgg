@@ -24,7 +24,7 @@ Oyunun kendisi (`../web/index.html`, `web/js`, `web/css`) uygulamaya gömülür,
 - `VetEgg Pro` abonelik grubu, aylık ve yıllık ürünler, fiyat, inceleme görüntüsü
 - Abonelik bildirim adresi ve inceleme iletişim bilgisi (hesaptaki başka bir uygulamadan alınır, günlüğe yazılmaz)
 
-Metinler ve ilk fiyatlar `magaza/metinler.json` içindedir. Fiyat yalnızca ilk kez yazılır, sonra App Store Connect'te değiştirdiğin geçerli kalır. Metinler ise her çalıştırmada bu dosyadan yenilenir. Apple'a incelemeye gönderme elle yapılır.
+Metinler ve ilk fiyatlar `magaza/metinler.json` içindedir. Fiyat yalnızca ilk kez yazılır, sonra App Store Connect'te değiştirdiğin geçerli kalır. Metinler ise her çalıştırmada bu dosyadan yenilenir. Apple'a incelemeye gönderme elle yapılır. Derleme almadan yalnızca bunları yenilemek için Run workflow'da platform **magaza** seçilir.
 
 ## 3. Google Play Console
 

@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       platform:
-        description: 'Mağazaya hazırlanacak platform (guncelleme: mağazasız OTA)'
+        description: 'Mağazaya hazırlanacak platform (guncelleme: mağazasız OTA, magaza: derlemesiz mağaza bilgileri)'
         type: choice
-        options: [ikisi, android, ios, guncelleme]
+        options: [ikisi, android, ios, guncelleme, magaza]
         default: ikisi
 
 permissions: { contents: read }
@@ -98,7 +98,7 @@ jobs:
   # macOS sırası beklemeden: anahtarlar, paket kimliği ve uygulama kaydı tamam mı?
   apple:
     name: App Store Connect hazırlığı
-    if: github.event_name != 'push' && (inputs.platform == 'ikisi' || inputs.platform == 'ios')
+    if: github.event_name != 'push' && (inputs.platform == 'ikisi' || inputs.platform == 'ios' || inputs.platform == 'magaza')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -114,7 +114,7 @@ jobs:
   ios:
     name: iOS
     needs: [test, apple]
-    if: ${{ !cancelled() && needs.test.result == 'success' && (github.event_name == 'push' || needs.apple.result == 'success') }}
+    if: ${{ !cancelled() && needs.test.result == 'success' && (github.event_name == 'push' || (needs.apple.result == 'success' && inputs.platform != 'magaza')) }}
     runs-on: ${{ vars.IOS_RUNNER || 'macos-15' }} # macos-26 kuyruğu 15 dakikada boşalmayıp işi düşürüyor
     timeout-minutes: 60
     defaults: { run: { working-directory: mobil } }
