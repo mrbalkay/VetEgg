@@ -14,7 +14,7 @@
 - **Neden-sonuç:** temizlenmeyen kaka → parazit; yanlış/aşırı mama → karın ağrısı; yorgunluk ve ihmal → soğuk algınlığı.
 - **Veterinerlik:** belirtiyi gör → termometre, stetoskop, büyüteç ile muayene → teşhis → tedavi. Yanlış seçim cezalandırmaz, ipucu verir. Aşı takvimi vardır.
 - **Büyüme:** yavru → genç → yetişkin; iyi bakım hızlandırır.
-- **Para:** bakım ve doğru teşhisten kazanılır; mama, ilaç, oyuncak alınır. Oyuncu parasız kalıp tıkanamaz.
+- **Para:** bakım ve doğru teşhisten kazanılır; mama, oyuncak ve tasma alınır. İlaç ücretsizdir: hasta kedi parasızlıktan tedavisiz kalmaz. Oyuncu parasız kalıp tıkanamaz.
 
 ## Kurallar
 - Kedi ölmez; her durumdan iyileştirilebilir.

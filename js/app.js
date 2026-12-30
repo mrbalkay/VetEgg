@@ -1,0 +1,185 @@
+import * as E from './engine.js';
+import * as A from './art.js';
+import * as store from './store.js';
+
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const panel = $('panel'), scene = $('scene');
+let s, open = null, note = '', result = null, sure = false, said = '', saidUntil = 0, mood = '', moodUntil = 0, drawn = '', stage = '';
+
+const DOCK = [['food', 'tok', 'Mama'], ['clean', 'scoop', 'Temizle'], ['toy', 'top', 'Oyna'], ['brush', 'comb', 'Tara'], ['sleep', 'moon', 'Uyku'], ['exam', 'stetoskop', 'Muayene']];
+
+function say(text, ms = 3500) { if (text) { said = text; saidUntil = Date.now() + ms; } }
+
+function need() {
+  const n = s.name, t = s.stats;
+  if (s.asleep) return 'Mır mır mır…';
+  if (s.ill) return `${n} ${E.ILLNESSES[s.ill].sign}. Muayene et!`;
+  if (s.poops) return 'Kum kabı kirlendi. Temizler misin?';
+  if (t.tok < 35) return `${n} acıktı.`;
+  if (t.enerji < 25) return `${n} çok uykulu.`;
+  if (t.mutlu < 40) return `${n} oyun istiyor.`;
+  if (t.temiz < 45 || s.tangle > 7) return `${n} taranmak istiyor.`;
+  if (E.vaccineDue(s)) return 'Aşı günü geldi! Sağlık kartına bak.';
+  return `${n} halinden memnun.`;
+}
+
+function face() {
+  if (s.asleep) return 'sleep';
+  if (Date.now() < moodUntil) return mood;
+  if (s.ill) return 'sick';
+  const t = s.stats;
+  return Math.min(t.tok, t.mutlu, t.temiz, t.enerji) < 25 ? 'sad' : 'normal';
+}
+const catArt = m => A.cat({ coat: s.coat, stage: E.stageOf(s).id, mood: m, ill: s.ill, collar: s.extras.includes('tasma') });
+
+function build() {
+  drawn = ''; stage = s.phase === 'home' ? E.stageOf(s).id : '';
+  $('top').hidden = $('dock').hidden = s.phase !== 'home';
+  scene.className = '';
+  if (s.phase === 'egg') {
+    scene.innerHTML = `${A.room()}<div class="intro"><div class="plate"><h1>VetEgg</h1><p>Sana bir yumurta hediye! Dokunarak ısıt, bakalım içinden kim çıkacak.</p></div>
+      <button id="egg" aria-label="Yumurtayı ısıt">${A.egg(s.warmth)}</button><div id="warm"><b style="width:${s.warmth}%"></b></div></div>`;
+  } else if (s.phase === 'naming') {
+    scene.innerHTML = `${A.room()}<div class="intro"><div class="plate"><p>Bir yavru kedi! Ona ne isim verelim?</p>
+      <form id="naming"><input id="newname" maxlength="14" autocomplete="off" aria-label="Kedinin ismi" placeholder="Pamuk"><button class="go">İsim ver</button></form><p id="nameerr" role="alert"></p></div>
+      <div class="newborn">${A.cat({ coat: s.coat, stage: 'yavru', mood: 'happy' })}${A.shell()}</div></div>`;
+  } else {
+    scene.innerHTML = `${A.room()}<p id="say" role="status"></p><button id="pet" aria-label="Kediyi sev"></button><button id="tray" aria-label="Kum kabını temizle" data-do="clean"></button>`;
+    $('dock').innerHTML = DOCK.map(([id, i, t]) => `<button data-do="${id}" id="do-${id}">${A.icon(i)}<span>${t}</span></button>`).join('');
+    $('stats').innerHTML = Object.entries(E.STATS).map(([k, t]) => `<div class="stat" id="st-${k}">${A.icon(k)}${t}<i role="meter" aria-label="${t}" aria-valuemin="0" aria-valuemax="100"><b></b></i></div>`).join('');
+    $('card').innerHTML = `${A.icon('card')}<span>Sağlık kartı</span>`; $('card').setAttribute('aria-label', 'Sağlık kartı');
+    update();
+  }
+}
+
+function update() {
+  if (s.phase !== 'home') return;
+  const st = E.stageOf(s);
+  if (st.id !== stage) { stage = st.id; say(`${s.name} büyüdü! Artık ${st.name.toLocaleLowerCase('tr')} bir kedi.`, 6000); cheer('happy', 4000); }
+  $('name').textContent = s.name;
+  $('stage').textContent = `${st.name}, ${E.dayOf(s)}. gün`;
+  if ($('shop').dataset.n !== String(s.coins)) {
+    $('shop').dataset.n = s.coins; $('shop').innerHTML = `${A.icon('coin')}<span>${s.coins}</span>${A.icon('shop')}`;
+    $('shop').setAttribute('aria-label', `Dükkân, ${s.coins} altının var`);
+  }
+  $('card').classList.toggle('due', !!E.vaccineDue(s));
+  $('do-exam').classList.toggle('due', !!s.ill); $('do-clean').classList.toggle('due', s.poops > 0);
+  for (const k in E.STATS) {
+    const el = $('st-' + k), v = Math.round(s.stats[k]);
+    el.className = `stat ${v < 30 ? 'low' : v < 60 ? 'mid' : ''}`;
+    el.querySelector('b').style.width = v + '%'; el.querySelector('i').setAttribute('aria-valuenow', v);
+  }
+  const text = Date.now() < saidUntil ? said : need();
+  if ($('say').textContent !== text) $('say').textContent = text;
+  scene.classList.remove('yavru', 'genc', 'yetiskin'); scene.classList.add(st.id);
+  scene.classList.toggle('night', s.asleep);
+  const f = face(), key = [f, st.id, s.ill, s.poops, s.asleep, s.extras].join();
+  if (key !== drawn) {
+    drawn = key; $('pet').innerHTML = catArt(f); $('tray').innerHTML = A.tray(s.poops);
+    $('do-sleep').innerHTML = A.icon(s.asleep ? 'sun' : 'moon') + `<span>${s.asleep ? 'Uyandır' : 'Uyku'}</span>`;
+  }
+}
+
+function cheer(m, ms) { mood = m; moodUntil = Date.now() + ms; }
+function fx(kind, html, ms = 1500) {
+  const d = document.createElement('div'); d.className = 'fx ' + kind; d.innerHTML = html; scene.append(d); setTimeout(() => d.remove(), ms);
+}
+function petAnim(c) { const p = $('pet'); p.classList.remove('eat', 'jump'); void p.offsetWidth; p.classList.add(c); setTimeout(() => p.classList.remove(c), 1500); }
+function done(r) { say(r.msg); if (r.coins) fx('coin', `+${r.coins}${A.icon('coin')}`); store.write(s); update(); return r.ok; }
+
+// Paneller
+const head = t => `<div class="head-row"><h2>${t}</h2><button class="close" data-close aria-label="Kapat">×</button></div>`;
+const row = (id, it, small, btn) => `<li>${A.icon(id)}<div><strong>${it.name}</strong><small>${small}</small></div>${btn}</li>`;
+const noteHtml = () => note ? `<p class="note" role="status">${esc(note)}</p>` : '';
+const VIEWS = {
+  food: () => head('Ne yesin?') + noteHtml() + `<ul class="items">${Object.entries(E.FOODS).map(([id, f]) =>
+    row(id, f, f.note + (f.price ? `. Kalan: ${s.pantry[id]}` : ''), f.price && !s.pantry[id] ? `<button class="go" data-open="shop">Dükkân</button>` : `<button class="go" data-feed="${id}" id="feed-${id}">Ver</button>`)).join('')}</ul>`,
+  toy: () => head('Neyle oynasın?') + `<ul class="items">${Object.entries(E.TOYS).map(([id, t]) =>
+    row(id, t, `Mutluluk +${t.mutlu}`, s.toys.includes(id) ? `<button class="go" data-play="${id}">Oyna</button>` : `<button class="go" data-open="shop">Dükkân</button>`)).join('')}</ul>`,
+  shop: () => head('Dükkân') + `<p>${s.coins} altının var. Bakım yaparak ve doğru teşhis koyarak kazanırsın.</p>${noteHtml()}<ul class="items">${[...Object.entries(E.FOODS), ...Object.entries(E.TOYS), ...Object.entries(E.EXTRAS)].filter(([, i]) => i.price).map(([id, i]) =>
+    row(id, i, i.note ? `${i.note}. Sende: ${s.pantry[id]}` : i.mutlu ? `Mutluluk +${i.mutlu}` : 'Yalnızca süs', s.toys.includes(id) || s.extras.includes(id) ? '<strong>Alındı</strong>' : `<button class="go" data-buy="${id}" id="buy-${id}" ${s.coins < i.price ? 'disabled' : ''}>${i.price}${A.icon('coin')}</button>`)).join('')}</ul>`,
+  card: () => head('Sağlık kartı') + `<p><strong>${esc(s.name)}</strong>, ${E.stageOf(s).name.toLocaleLowerCase('tr')} kedi. ${E.dayOf(s)} günlük, ${s.cured} hastalık atlattı.</p>${noteHtml()}<h3>Aşı takvimi</h3><ul class="items">${Object.entries(E.VACCINES).map(([id, v]) => {
+    const ok = s.vaccines.includes(id), due = E.dayOf(s) >= v.day;
+    return row('asi', v, ok ? 'Yapıldı' : due ? 'Günü geldi' : `${v.day}. gün yapılacak`, ok ? '<strong>Tamam</strong>' : `<button class="go" data-vax="${id}" id="vax-${id}" ${due ? '' : 'disabled'}>Aşıla</button>`);
+  }).join('')}</ul><p class="small">VetEgg bir oyundur. Gerçek bir hayvan hastaysa onu mutlaka bir veterinere götürün.</p>
+    ${sure ? `<p class="note">${esc(s.name)} ve tüm ilerlemen silinir. Emin misin?</p><button class="go" data-reset>Evet, sil</button> <button class="go" data-keep>Vazgeç</button>` : '<button class="link small" data-sure>Yeni yumurtayla baştan başla</button>'}`,
+  exam: () => {
+    if (result) return head(esc(result.msg)) + `<div class="patient">${catArt('happy')}</div>${result.coins ? `<p>${result.coins} altın kazandın.</p>` : ''}${result.learn ? `<p class="note">Biliyor musun? ${result.learn}</p>` : ''}<button class="go" data-close>Eve dön</button>`;
+    const x = s.exam, body = x.dx
+      ? `<h3>Teşhis: ${E.ILLNESSES[x.dx].name}. Hangi tedavi?</h3><div class="choices">${Object.entries(E.ILLNESSES).map(([id, i]) => `<button data-treat="${id}">${i.cure}</button>`).join('')}</div>`
+      : `<h3>Aletle muayene et</h3><div class="tools">${Object.entries(E.TOOLS).map(([id, t]) => `<button data-tool="${id}" id="tool-${id}" aria-pressed="${x.tools.includes(id)}">${A.icon(id)}${t.name}</button>`).join('')}</div>
+        <ul class="finds" aria-live="polite">${x.tools.map(t => `<li>${A.icon(t)}<span>${E.finding(s, t)}</span></li>`).join('')}</ul>
+        ${x.tools.length < 2 ? '<p>Teşhis için en az iki muayene yap.</p>' : `<h3>Sence nesi var?</h3><div class="choices">${Object.entries(E.ILLNESSES).map(([id, i]) => `<button data-dx="${id}">${i.name}</button>`).join('')}<button data-dx="saglikli">Sağlıklı</button></div>`}`;
+    return head('Muayene') + `<div class="patient">${catArt(s.ill ? 'sick' : 'normal')}</div>${noteHtml()}${body}`;
+  },
+};
+function show(id, keep) {
+  if (id !== open) sure = false;
+  if (!keep) note = '';
+  open = id;
+  const f = document.activeElement?.id, top = panel.scrollTop;
+  panel.innerHTML = VIEWS[id]();
+  if (!panel.open) panel.showModal();
+  if (f && panel.contains($(f))) $(f).focus({ preventScroll: true });
+  panel.scrollTop = keep ? top : 0;
+}
+const close = () => panel.open && panel.close();
+panel.addEventListener('close', () => { open = null; result = null; E.endExam(s); store.write(s); update(); });
+panel.addEventListener('click', e => { if (e.target === panel) { const r = panel.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) close(); } });
+
+const DO = {
+  food: () => s.asleep ? done(E.feed(s, 'kuru')) : show('food'),
+  toy: () => s.asleep ? done(E.play(s, 'top')) : show('toy'),
+  clean: () => done(E.cleanPoop(s)),
+  brush: () => { const r = E.brush(s); if (r.ok) { fx('brush', A.icon('comb')); cheer('happy', 2000); } done(r); },
+  sleep: () => done(E.toggleSleep(s)),
+  exam: () => { result = null; const r = E.startExam(s); r.ok ? show('exam') : done(r); },
+};
+function step(r) {
+  if (r.done) { result = r; note = ''; say(r.msg); store.write(s); update(); show('exam'); }
+  else { note = r.msg; show('exam', true); panel.scrollTop = 0; }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (b.id === 'egg') {
+    E.warmEgg(s); store.write(s);
+    if (s.phase !== 'egg') return build();
+    b.innerHTML = A.egg(s.warmth); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+    $('warm').firstChild.style.width = s.warmth + '%';
+  } else if (b.id === 'pet') {
+    if (E.pet(s).ok) { fx('love', A.icon('mutlu'), 1000); if (!s.ill) cheer('happy', 1200); update(); }
+  } else if (d.do) DO[d.do]();
+  else if (d.open) show(d.open);
+  else if ('close' in d) close();
+  else if (d.feed) { close(); const r = E.feed(s, d.feed); if (r.ok) { fx('feed', A.icon(d.feed)); petAnim('eat'); } done(r); }
+  else if (d.play) { close(); const r = E.play(s, d.play); if (r.ok) { fx('play', A.icon(d.play)); cheer('happy', 2500); petAnim('jump'); } done(r); }
+  else if (d.buy) { note = E.buy(s, d.buy).msg; store.write(s); update(); show('shop', true); }
+  else if (d.vax) { const r = E.vaccinate(s, d.vax); note = r.msg; done(r); show('card', true); }
+  else if (d.tool) { E.examine(s, d.tool); note = ''; show('exam', true); }
+  else if (d.dx) step(E.diagnose(s, d.dx));
+  else if (d.treat) step(E.treat(s, d.treat));
+  else if ('sure' in d) { sure = true; show('card', true); panel.scrollTop = panel.scrollHeight; }
+  else if ('keep' in d) { sure = false; show('card', true); }
+  else if ('reset' in d) { close(); s = E.newGame(Date.now()); saidUntil = moodUntil = 0; store.write(s); build(); }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const r = E.nameCat(s, $('newname').value);
+  if (!r.ok) { $('nameerr').textContent = r.msg; return; }
+  s.seen = Date.now(); say(r.msg, 5000); cheer('happy', 5000); store.write(s); build();
+});
+
+function start(saved) {
+  s = store.read() ?? E.load(JSON.stringify(saved ?? null)) ?? E.newGame(Date.now());
+  E.tick(s, Date.now());
+  build();
+  let n = 0;
+  setInterval(() => { E.tick(s, Date.now()); update(); if (++n % 5 === 0) store.write(s); }, 1000);
+  addEventListener('pagehide', () => store.write(s));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) store.write(s); });
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => s);
+hot?.ready ? hot.ready(start) : start(hot?.data);

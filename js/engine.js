@@ -1,0 +1,295 @@
+// VetEgg oyun kuralları. DOM kullanmaz; zaman ve rastgelelik dışarıdan verilir.
+// s.clock: oyunun açık kaldığı dakika. Kedi günü 3 oyun dakikasıdır.
+
+export const DAY = 3;
+export const STATS = { tok: 'Tokluk', temiz: 'Temizlik', mutlu: 'Mutluluk', enerji: 'Enerji', saglik: 'Sağlık' };
+export const COATS = ['sari', 'gri', 'smokin', 'krem', 'benekli'];
+export const STAGES = [
+  { id: 'yavru', name: 'Yavru', from: 0 },
+  { id: 'genc', name: 'Genç', from: 100 },
+  { id: 'yetiskin', name: 'Yetişkin', from: 280 },
+];
+
+export const FOODS = {
+  kuru: { name: 'Kuru mama', tok: 25, mutlu: 0, price: 0, note: 'Her zaman var, ücretsiz' },
+  yas: { name: 'Yaş mama', tok: 35, mutlu: 8, price: 12, note: 'Doyurur ve sevindirir' },
+  tavuk: { name: 'Haşlanmış tavuk', tok: 20, mutlu: 18, price: 15, note: 'Sade ve kemiksiz ödül' },
+  sut: { name: 'Süt', tok: 10, mutlu: 5, price: 5, note: 'Kediler süt sever ama ya karnı?' },
+};
+export const TOYS = {
+  top: { name: 'Yün top', mutlu: 18, price: 0 },
+  fare: { name: 'Oyuncak fare', mutlu: 26, price: 40 },
+  olta: { name: 'Tüylü olta', mutlu: 34, price: 75 },
+};
+export const EXTRAS = { tasma: { name: 'Çıngıraklı tasma', price: 60 } };
+
+export const TOOLS = {
+  termometre: { name: 'Termometre', normal: 'Ateşi 38,5 derece. Kediler için normal.' },
+  stetoskop: { name: 'Stetoskop', normal: 'Kalbi düzenli atıyor, nefesi temiz.' },
+  buyutec: { name: 'Büyüteç', normal: 'Tüyleri parlak, gözleri ve burnu temiz.' },
+  el: { name: 'Elle muayene', normal: 'Karnı yumuşak, dokununca rahat.' },
+};
+
+export const ILLNESSES = {
+  nezle: {
+    name: 'Nezle', sign: 'hapşırıyor',
+    find: { termometre: 'Ateşi 39,8 derece. Biraz yüksek.', stetoskop: 'Burnu tıkalı, nefesi hırıltılı.', buyutec: 'Gözleri sulu, burnu akıyor.' },
+    cure: 'Burun temizliği ve sıcak yatak', hint: 'Ateş, sulu göz ve akan buruna dikkat et.',
+    learn: 'Yorgun kediler daha kolay hastalanır. Uyku ve karma aşı kediyi korur.',
+  },
+  parazit: {
+    name: 'Bağırsak paraziti', sign: 'karnı şiş, iştahı tuhaf',
+    find: { stetoskop: 'Bağırsağından guruldama geliyor.', buyutec: 'Kuyruğunun altında pirinç tanesi gibi parçalar var.', el: 'Karnı şiş ama yumuşak.' },
+    cure: 'Parazit ilacı', hint: 'Kuyruk altındaki parçalar ve şiş karın önemli ipuçları.',
+    learn: 'Kum kabını temiz tutmak paraziti önler. Temizlikten sonra ellerini yıka.',
+  },
+  mide: {
+    name: 'Karın ağrısı', sign: 'karnını tutup miyavlıyor',
+    find: { stetoskop: 'Karnı çok yüksek sesle gurulduyor.', el: 'Karnı gergin. Dokununca çekiliyor.' },
+    cure: 'Hafif yemek ve bol su', hint: 'Karnına dokununca ne yaptığına bak. Tüylerinde sorun var mı?',
+    learn: 'Çoğu yetişkin kedi sütü sindiremez. Kedi için en iyi içecek temiz sudur.',
+  },
+  pire: {
+    name: 'Pire', sign: 'durmadan kaşınıyor',
+    find: { buyutec: 'Tüylerin arasında zıplayan siyah noktalar var!', el: 'Sırtına dokununca kaşınmaya başlıyor.' },
+    cure: 'Pire damlası', hint: 'Büyüteçle tüylerin arasına bak.',
+    learn: 'Pireler evdeki yatak ve halıya da geçer. Onları da temizlemek gerekir.',
+  },
+  tuy: {
+    name: 'Tüy yumağı', sign: 'öğürüyor',
+    find: { stetoskop: 'Ciğerleri temiz ama boğazından öğürme sesi geliyor.', buyutec: 'Tüyleri dolaşık, dilinde tüyler var.' },
+    cure: 'Malt macunu ve tarama', hint: 'Dolaşık tüyler ve dilindeki tüyler ne anlatıyor?',
+    learn: 'Kediler yalanırken tüy yutar. Düzenli taramak yumağı azaltır.',
+  },
+};
+
+export const VACCINES = {
+  karma1: { name: 'Karma aşı, 1. doz', day: 2 },
+  karma2: { name: 'Karma aşı, 2. doz', day: 4, after: 'karma1' },
+  kuduz: { name: 'Kuduz aşısı', day: 6 },
+};
+
+const clamp = (v, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, v));
+const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
+const yes = (msg, extra) => ({ ok: true, msg, ...extra });
+const no = msg => ({ ok: false, msg });
+const add = (s, k, n) => { s.stats[k] = clamp(s.stats[k] + n, k === 'saglik' ? 10 : 0); };
+const earn = (s, n) => { s.coins += n; };
+
+export const dayOf = s => Math.floor(s.clock / DAY) + 1;
+export const stageOf = s => STAGES.findLast(x => s.growth >= x.from);
+export const vaccineDue = s => Object.keys(VACCINES).find(id => !s.vaccines.includes(id) && dayOf(s) >= VACCINES[id].day);
+
+export function newGame(now, rnd = Math.random) {
+  return {
+    v: 1, phase: 'egg', warmth: 0, name: '', coat: COATS[Math.floor(rnd() * COATS.length)],
+    stats: { tok: 60, temiz: 90, mutlu: 70, enerji: 85, saglik: 90 },
+    clock: 0, seen: now, growth: 0, coins: 20, asleep: false,
+    poops: 0, digest: [], filth: 0, overfed: 0, tired: 0, tangle: 0,
+    ill: null, nextCase: 4 + rnd() * 2, exam: null, checkup: 0, cured: 0,
+    pantry: { yas: 1, tavuk: 0, sut: 0 }, toys: ['top'], extras: [], vaccines: [],
+  };
+}
+
+export function warmEgg(s) {
+  if (s.phase !== 'egg') return no('');
+  s.warmth = clamp(s.warmth + 9);
+  if (s.warmth >= 100) s.phase = 'naming';
+  return yes('');
+}
+
+export function nameCat(s, name) {
+  const n = String(name).trim().slice(0, 14);
+  if (s.phase !== 'naming' || !n) return no('Yavruna bir isim yaz.');
+  s.name = n; s.phase = 'home';
+  return yes(`Hoş geldin, ${n}!`);
+}
+
+function sicken(s, id) {
+  if (s.ill || s.exam) return;
+  s.ill = id; s.filth = s.overfed = s.tired = s.tangle = 0;
+}
+
+export function tick(s, now, rnd = Math.random) {
+  const min = (now - s.seen) / 60000;
+  s.seen = now;
+  if (s.phase !== 'home' || !(min > 0)) return;
+  if (min > 1.5) return away(s, min);
+
+  s.clock += min;
+  add(s, 'tok', -(s.asleep ? 1.5 : 4) * min);
+  add(s, 'temiz', -(1.5 + s.poops * 4) * min);
+  add(s, 'mutlu', -(s.asleep ? 0 : 3 + (s.ill ? 3 : 0)) * min);
+  add(s, 'enerji', (s.asleep ? 25 : -2.5) * min);
+  if (s.asleep && s.stats.enerji >= 100) s.asleep = false;
+
+  while (s.digest.length && s.digest[0] <= s.clock) { s.digest.shift(); s.poops = Math.min(3, s.poops + 1); }
+
+  // Bakım eksikleri birikir ve belirli bir hastalığa dönüşür.
+  s.filth = s.poops ? s.filth + s.poops * min : 0;
+  const shield = s.vaccines.includes('karma1') ? 0.4 : 1;
+  s.tired = s.stats.enerji < 15 ? s.tired + min * shield : 0;
+  s.tangle += min;
+  if (!s.ill && !s.exam) {
+    if (s.filth >= 5) sicken(s, 'parazit');
+    else if (s.tired >= 2) sicken(s, 'nezle');
+    else if (s.tangle >= 12) sicken(s, 'tuy');
+    else if (s.clock >= s.nextCase) sicken(s, ['pire', 'nezle', 'tuy'][Math.floor(rnd() * 3)]);
+  }
+
+  const { tok, temiz, mutlu, enerji } = s.stats, care = (tok + temiz + mutlu + enerji) / 400;
+  add(s, 'saglik', (s.ill ? -4 : care > 0.5 ? 5 : care < 0.25 ? -3 : 0) * min);
+  if (!s.ill) s.growth += (3 + (care > 0.5 ? care * 12 : 0)) * min;
+}
+
+// Oyun kapalıyken: yavaş, sınırlı düşüş. Hastalık başlamaz.
+function away(s, min) {
+  const drop = Math.min(40, min * 0.08);
+  for (const k of ['tok', 'temiz', 'mutlu']) s.stats[k] = Math.max(Math.min(s.stats[k], 25), s.stats[k] - drop);
+  add(s, 'enerji', min * 0.5);
+  s.asleep = false;
+  if (min > 60 && !s.poops) { s.poops = 1; s.digest = []; }
+}
+
+const busy = s => s.phase !== 'home' ? no('Önce yavrun yumurtadan çıkmalı.') : s.asleep ? no(`${s.name} uyuyor. Önce uyandır.`) : null;
+
+export function feed(s, id) {
+  const b = busy(s); if (b) return b;
+  if (!has(FOODS, id)) return no('Böyle bir mama yok.');
+  const f = FOODS[id];
+  if (f.price && !s.pantry[id]) return no(`${f.name} kalmadı. Dükkândan alabilirsin.`);
+  if (f.price) s.pantry[id]--;
+  const full = s.stats.tok >= 85, hungry = s.stats.tok < 60;
+  add(s, 'tok', f.tok); add(s, 'mutlu', f.mutlu);
+  if (s.digest.length < 3) s.digest.push(s.clock + 1.2);
+  if (id === 'sut' && !s.ill) { sicken(s, 'mide'); return yes(`${s.name} sütü içti ama karnı ağrımaya başladı.`); }
+  if (full) {
+    if (++s.overfed >= 2) { sicken(s, 'mide'); return yes(`Çok fazla oldu! ${s.name} karnını tutuyor.`); }
+    return yes(`${s.name} zaten toktu. Biraz daha yerse karnı ağrır.`);
+  }
+  s.overfed = 0;
+  if (hungry) earn(s, 3);
+  return yes(`${s.name} afiyetle yedi.`, { coins: hungry ? 3 : 0 });
+}
+
+export function cleanPoop(s) {
+  if (s.phase !== 'home') return no('');
+  if (!s.poops) return no('Kum kabı tertemiz.');
+  s.poops--; add(s, 'temiz', 22); earn(s, 5);
+  return yes(s.poops ? 'Biri gitti, devam et!' : 'Kum kabı tertemiz oldu. Ellerini yıkamayı unutma!', { coins: 5 });
+}
+
+export function play(s, id) {
+  const b = busy(s); if (b) return b;
+  if (!has(TOYS, id) || !s.toys.includes(id)) return no('Bu oyuncak sende yok.');
+  if (s.stats.enerji < 15) return no(`${s.name} çok yorgun. Uyuması gerek.`);
+  if (s.ill) return no(`${s.name} kendini iyi hissetmiyor. Önce muayene et.`);
+  const bored = s.stats.mutlu < 80;
+  add(s, 'mutlu', TOYS[id].mutlu); add(s, 'enerji', -12); add(s, 'tok', -4);
+  if (bored) earn(s, 3);
+  return yes(`${s.name} çok eğlendi!`, { coins: bored ? 3 : 0 });
+}
+
+export function brush(s) {
+  const b = busy(s); if (b) return b;
+  const due = s.tangle >= 2;
+  s.tangle = 0;
+  if (!due) return yes(`${s.name} zaten pırıl pırıl.`);
+  add(s, 'temiz', 15); add(s, 'mutlu', 5); earn(s, 3);
+  return yes('Tüyleri yumuşacık oldu.', { coins: 3 });
+}
+
+export function pet(s) {
+  if (busy(s)) return no('');
+  add(s, 'mutlu', 0.5);
+  return yes('');
+}
+
+export function toggleSleep(s) {
+  if (s.phase !== 'home') return no('');
+  if (!s.asleep && s.stats.enerji > 92) return no(`${s.name} hiç uykulu değil.`);
+  s.asleep = !s.asleep;
+  return yes(s.asleep ? `İyi uykular, ${s.name}.` : `Günaydın, ${s.name}!`);
+}
+
+export function startExam(s) {
+  const b = busy(s); if (b) return b;
+  s.exam = { tools: [], wrong: 0, dx: null };
+  return yes('');
+}
+export const endExam = s => { s.exam = null; };
+
+export function examine(s, tool) {
+  if (!s.exam || !has(TOOLS, tool)) return no('');
+  if (!s.exam.tools.includes(tool)) s.exam.tools.push(tool);
+  return yes(finding(s, tool));
+}
+export const finding = (s, tool) => ILLNESSES[s.ill]?.find[tool] ?? TOOLS[tool].normal;
+
+export function diagnose(s, id) {
+  if (!s.exam) return no('');
+  if (s.exam.tools.length < 2) return no('Karar vermeden önce en az iki muayene yap.');
+  if (id !== (s.ill ?? 'saglikli')) {
+    s.exam.wrong++;
+    return no(s.ill ? `Tam değil. İpucu: ${ILLNESSES[s.ill].hint}` : 'Tam değil. İpucu: Bulguların hepsi normal görünüyor mu?');
+  }
+  s.exam.dx = id;
+  if (id !== 'saglikli') return yes('Doğru teşhis! Şimdi tedaviyi seç.');
+  const pay = s.checkup < dayOf(s) ? 5 : 0;
+  s.checkup = dayOf(s); s.exam = null; earn(s, pay);
+  return yes(`${s.name} sapasağlam!`, { coins: pay, done: true });
+}
+
+export function treat(s, id) {
+  if (!s.exam?.dx || !s.ill) return no('');
+  if (id !== s.ill) { s.exam.wrong++; return no(`Bu tedavi ${ILLNESSES[s.ill].name.toLocaleLowerCase('tr')} için uygun değil. Bir daha düşün.`); }
+  // Karın ağrısına oyuncu yol açar; süt içirip altın kazanmak kârlı olmasın.
+  const pay = id === 'mide' ? 5 : Math.max(10, 30 - s.exam.wrong * 5), learn = ILLNESSES[id].learn;
+  s.ill = null; s.exam = null; s.cured++; s.filth = s.overfed = s.tired = s.tangle = 0;
+  s.nextCase = s.clock + 5 + (s.cured % 3) * 1.5;
+  add(s, 'saglik', 35); add(s, 'mutlu', 15); earn(s, pay);
+  return yes(`${s.name} iyileşti!`, { coins: pay, learn, done: true });
+}
+
+export function vaccinate(s, id) {
+  const b = busy(s); if (b) return b;
+  if (!has(VACCINES, id) || s.vaccines.includes(id)) return no('Bu aşı zaten yapıldı.');
+  const v = VACCINES[id];
+  if (dayOf(s) < v.day) return no(`Bu aşının günü ${v.day}. gün.`);
+  if (v.after && !s.vaccines.includes(v.after)) return no('Önce 1. doz yapılmalı.');
+  if (s.ill) return no('Hasta kediye aşı yapılmaz. Önce iyileştir.');
+  s.vaccines.push(id); add(s, 'saglik', 10); earn(s, 15);
+  return yes(`${s.name} cesurdu! Aşısı yapıldı.`, { coins: 15 });
+}
+
+export function buy(s, id) {
+  const it = has(FOODS, id) ? FOODS[id] : has(TOYS, id) ? TOYS[id] : has(EXTRAS, id) ? EXTRAS[id] : null;
+  if (!it || !it.price) return no('Bu satılık değil.');
+  if (s.toys.includes(id) || s.extras.includes(id)) return no('Bu zaten sende var.');
+  if (s.coins < it.price) return no(`${it.price - s.coins} altın daha gerekiyor.`);
+  s.coins -= it.price;
+  if (has(FOODS, id)) s.pantry[id]++; else (has(TOYS, id) ? s.toys : s.extras).push(id);
+  return yes(`${it.name} alındı.`);
+}
+
+// Kaydı doğrular. Okunamıyorsa null, eksik alanlar varsa onarılmış durum döner.
+export function load(json) {
+  let d; try { d = JSON.parse(json); } catch { return null; }
+  if (!d || d.v !== 1 || !['egg', 'naming', 'home'].includes(d.phase)) return null;
+  const s = newGame(0, () => 0);
+  const num = (v, def, lo = 0, hi = 1e9) => Number.isFinite(v) ? clamp(v, lo, hi) : def;
+  const list = (v, src) => Array.isArray(v) ? [...new Set(v)].filter(x => has(src, x)) : [];
+  s.phase = d.phase; s.name = String(d.name ?? '').slice(0, 14);
+  if (s.phase === 'home' && !s.name) s.phase = 'naming';
+  if (COATS.includes(d.coat)) s.coat = d.coat;
+  for (const k in s.stats) s.stats[k] = num(d.stats?.[k], s.stats[k], k === 'saglik' ? 10 : 0, 100);
+  for (const k of ['clock', 'growth', 'coins', 'filth', 'overfed', 'tired', 'tangle', 'checkup', 'cured', 'nextCase']) s[k] = num(d[k], s[k]);
+  s.seen = num(d.seen, 0, 0, 1e15);
+  s.warmth = num(d.warmth, 0, 0, 100); s.poops = Math.floor(num(d.poops, 0, 0, 3));
+  s.digest = Array.isArray(d.digest) ? d.digest.filter(Number.isFinite).slice(0, 3) : [];
+  for (const k in s.pantry) s.pantry[k] = Math.floor(num(d.pantry?.[k], 0, 0, 999));
+  s.toys = [...new Set(['top', ...list(d.toys, TOYS)])];
+  s.extras = list(d.extras, EXTRAS); s.vaccines = list(d.vaccines, VACCINES);
+  s.ill = has(ILLNESSES, d.ill) ? d.ill : null; s.asleep = d.asleep === true;
+  return s;
+}

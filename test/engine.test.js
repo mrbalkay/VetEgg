@@ -1,0 +1,120 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../js/engine.js';
+
+const T0 = 1_000_000_000_000, r = () => 0.5;
+const cat = () => { const s = E.newGame(T0, r); while (s.phase === 'egg') E.warmEgg(s); E.nameCat(s, 'Pamuk'); return s; };
+const run = (s, min, rnd = r) => { for (let i = 0; i < min * 60; i++) E.tick(s, s.seen + 1000, rnd); return s; };
+
+test('hediye yumurta ısıtılınca çatlar, isim verilince oyun başlar', () => {
+  const s = E.newGame(T0, r);
+  assert.equal(s.phase, 'egg');
+  let n = 0; while (s.phase === 'egg' && n < 50) { E.warmEgg(s); n++; }
+  assert.equal(s.phase, 'naming');
+  assert.ok(n >= 5 && n <= 20);
+  assert.equal(E.nameCat(s, '   ').ok, false);
+  assert.equal(E.nameCat(s, '  Pamuk  ').ok, true);
+  assert.equal(s.name, 'Pamuk'); assert.equal(s.phase, 'home');
+});
+
+test('zamanla acıkır; mama doyurur ve sonra kaka yapar', () => {
+  const s = run(cat(), 3); const before = s.stats.tok;
+  assert.ok(before < 80);
+  assert.ok(E.feed(s, 'kuru').ok); assert.ok(s.stats.tok > before);
+  run(s, 2); assert.equal(s.poops, 1);
+  const c = s.coins; assert.ok(E.cleanPoop(s).ok);
+  assert.equal(s.poops, 0); assert.ok(s.coins > c);
+  assert.equal(E.cleanPoop(s).ok, false);
+});
+
+test('temizlenmeyen kaka parazite yol açar', () => {
+  const s = cat(); s.nextCase = 999; s.poops = 2; run(s, 3);
+  assert.equal(s.ill, 'parazit');
+});
+
+test('süt ve aşırı mama karın ağrısı yapar', () => {
+  const a = cat(); a.pantry.sut = 1; E.feed(a, 'sut'); assert.equal(a.ill, 'mide');
+  const b = cat(); b.stats.tok = 95; E.feed(b, 'kuru'); assert.equal(b.ill, null);
+  b.stats.tok = 95; E.feed(b, 'kuru'); assert.equal(b.ill, 'mide');
+});
+
+test('her hastalık muayene, teşhis ve doğru tedaviyle iyileşir', () => {
+  for (const id of Object.keys(E.ILLNESSES)) {
+    const s = cat(); s.ill = id; s.stats.saglik = 30; const c = s.coins;
+    E.startExam(s);
+    assert.equal(E.diagnose(s, id).ok, false, 'muayenesiz teşhis olmaz');
+    E.examine(s, 'termometre'); E.examine(s, 'buyutec');
+    assert.ok(E.diagnose(s, id).ok); assert.ok(E.treat(s, id).ok);
+    assert.equal(s.ill, null); assert.ok(s.stats.saglik > 30); assert.ok(s.coins > c);
+  }
+});
+
+test('yanlış teşhis ve tedavi zarar vermez, ipucu verir', () => {
+  const s = cat(); s.ill = 'pire'; E.startExam(s); E.examine(s, 'termometre'); E.examine(s, 'buyutec');
+  const h = s.stats.saglik;
+  const w = E.diagnose(s, 'nezle'); assert.equal(w.ok, false); assert.ok(w.msg.length > 10);
+  assert.equal(E.diagnose(s, 'saglikli').ok, false);
+  assert.ok(E.diagnose(s, 'pire').ok); assert.equal(E.treat(s, 'nezle').ok, false);
+  assert.equal(s.stats.saglik, h); assert.equal(s.ill, 'pire');
+});
+
+test('parasız oyuncu tıkanmaz', () => {
+  const s = cat(); s.coins = 0; s.pantry.yas = 0; s.stats.tok = 10;
+  assert.ok(E.feed(s, 'kuru').ok); assert.equal(E.feed(s, 'yas').ok, false);
+  s.coins = 0; assert.equal(E.buy(s, 'yas').ok, false);
+  s.ill = 'pire'; E.startExam(s); E.examine(s, 'termometre'); E.examine(s, 'buyutec'); E.diagnose(s, 'pire');
+  assert.ok(E.treat(s, 'pire').ok); assert.ok(s.coins >= 0);
+});
+
+test('tam ihmalde bile kedi ölmez, değerler sınırda kalır', () => {
+  const s = run(cat(), 240);
+  for (const v of Object.values(s.stats)) assert.ok(v >= 0 && v <= 100);
+  assert.ok(s.stats.saglik >= 10); assert.ok(s.poops <= 3); assert.equal(s.phase, 'home');
+});
+
+test('iyi bakım büyümeyi hızlandırır ve yetişkinliğe ulaştırır', () => {
+  const bad = cat(), good = cat();
+  for (let i = 0; i < 10; i++) {
+    for (const k in good.stats) good.stats[k] = 100;
+    good.ill = null; good.poops = 0; run(good, 1); run(bad, 1);
+  }
+  assert.ok(good.growth > bad.growth);
+  good.growth = 1000; assert.equal(E.stageOf(good).id, 'yetiskin');
+});
+
+test('özenli oyuncu da vaka görür', () => {
+  const s = cat(); let seen = false;
+  for (let i = 0; i < 12 && !seen; i++) { for (const k in s.stats) s.stats[k] = 90; s.poops = 0; run(s, 1); seen = !!s.ill; }
+  assert.ok(seen);
+});
+
+test('aşı günü gelince bir kez yapılır', () => {
+  const s = cat(); assert.equal(E.vaccinate(s, 'karma1').ok, false);
+  s.clock = 1000; s.ill = null; assert.ok(E.vaccinate(s, 'karma1').ok); assert.equal(E.vaccinate(s, 'karma1').ok, false);
+  s.ill = 'nezle'; assert.equal(E.vaccinate(s, 'karma2').ok, false, 'hasta kediye aşı yapılmaz');
+});
+
+test('uyurken oynanmaz; uyku enerji verir ve kendiliğinden uyanır', () => {
+  const s = cat(); s.stats.enerji = 30; E.toggleSleep(s);
+  assert.equal(E.play(s, 'top').ok, false); assert.equal(E.feed(s, 'kuru').ok, false);
+  run(s, 4); assert.equal(s.asleep, false); assert.ok(s.stats.enerji > 80);
+});
+
+test('haftalarca kapalı kalınca düşüş sınırlıdır, kedi hastalanmaz', () => {
+  const s = cat(); for (const k in s.stats) s.stats[k] = 90;
+  E.tick(s, T0 + 60 * 864e5, r);
+  assert.equal(s.ill, null); for (const v of Object.values(s.stats)) assert.ok(v >= 25);
+});
+
+test('saat geri alınırsa göstergeler değişmez', () => {
+  const s = cat(), b = { ...s.stats }; E.tick(s, T0 - 864e5, r);
+  assert.deepEqual(s.stats, b); assert.equal(s.seen, T0 - 864e5);
+});
+
+test('kayıt geri yüklenir; bozuk kayıt null döner veya onarılır', () => {
+  const s = run(cat(), 2); assert.deepEqual(E.load(JSON.stringify(s)), s);
+  for (const bad of ['', '{', 'null', '[]', '5', '{"v":99}', '{"v":1,"phase":"x"}']) assert.equal(E.load(bad), null);
+  const f = E.load(JSON.stringify({ ...s, stats: { tok: 'abc', enerji: 9999 }, ill: '__proto__', coins: -5, poops: 1e9, vaccines: null }));
+  assert.ok(Object.values(f.stats).every(v => Number.isFinite(v) && v >= 0 && v <= 100));
+  assert.equal(f.ill, null); assert.equal(f.coins, 0); assert.equal(f.poops, 3); assert.deepEqual(f.vaccines, []);
+});
