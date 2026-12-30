@@ -69,10 +69,26 @@ jobs:
         if: github.event_name != 'push'
         with: { name: vetegg-android, path: mobil/android/app/build/outputs/bundle/release/app-release.aab, if-no-files-found: error }
 
+  # macOS sırası beklemeden: anahtarlar, paket kimliği ve uygulama kaydı tamam mı?
+  apple:
+    name: App Store Connect hazırlığı
+    if: github.event_name != 'push' && inputs.platform != 'android'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node mobil/apple.mjs
+        env:
+          KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+
   ios:
     name: iOS
-    needs: test
-    if: github.event_name == 'push' || inputs.platform != 'android'
+    needs: [test, apple]
+    if: ${{ !cancelled() && needs.test.result == 'success' && (github.event_name == 'push' || needs.apple.result == 'success') }}
     runs-on: ${{ vars.IOS_RUNNER || 'macos-latest' }}
     defaults: { run: { working-directory: mobil } }
     steps:
