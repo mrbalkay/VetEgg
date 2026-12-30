@@ -5,7 +5,7 @@ import * as store from './store.js';
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const panel = $('panel'), scene = $('scene');
-let s, open = null, note = '', result = null, sure = false, said = '', saidUntil = 0, mood = '', moodUntil = 0, drawn = '', stage = '';
+let s, code = '', accTab = 'register', open = null, note = '', result = null, sure = false, said = '', saidUntil = 0, mood = '', moodUntil = 0, drawn = '', stage = '';
 
 const DOCK = [['food', 'tok', 'Mama'], ['clean', 'scoop', 'Temizle'], ['toy', 'top', 'Oyna'], ['brush', 'comb', 'Tara'], ['sleep', 'moon', 'Uyku'], ['exam', 'stetoskop', 'Muayene']];
 
@@ -33,13 +33,15 @@ function face() {
 }
 const catArt = m => A.cat({ coat: s.coat, stage: E.stageOf(s).id, mood: m, ill: s.ill, collar: s.extras.includes('tasma') });
 
+const loginBtn = () => store.cloud.ready && !store.cloud.nick ? '<button class="go" data-acc="login">Hesabım var, kedimi getir</button>' : '';
+
 function build() {
   drawn = ''; stage = s.phase === 'home' ? E.stageOf(s).id : '';
   $('top').hidden = $('dock').hidden = s.phase !== 'home';
   scene.className = '';
   if (s.phase === 'egg') {
     scene.innerHTML = `${A.room()}<div class="intro"><div class="plate"><h1>VetEgg</h1><p>Sana bir yumurta hediye! Dokunarak ısıt, bakalım içinden kim çıkacak.</p></div>
-      <button id="egg" aria-label="Yumurtayı ısıt">${A.egg(s.warmth)}</button><div id="warm"><b style="width:${s.warmth}%"></b></div></div>`;
+      <button id="egg" aria-label="Yumurtayı ısıt">${A.egg(s.warmth)}</button><div id="warm"><b style="width:${s.warmth}%"></b></div>${loginBtn()}</div>`;
   } else if (s.phase === 'naming') {
     scene.innerHTML = `${A.room()}<div class="intro"><div class="plate"><p>Bir yavru kedi! Ona ne isim verelim?</p>
       <form id="naming"><input id="newname" maxlength="14" autocomplete="off" aria-label="Kedinin ismi" placeholder="Pamuk"><button class="go">İsim ver</button></form><p id="nameerr" role="alert"></p></div>
@@ -92,6 +94,9 @@ function done(r) { say(r.msg); if (r.coins) fx('coin', `+${r.coins}${A.icon('coi
 const head = t => `<div class="head-row"><h2>${t}</h2><button class="close" data-close aria-label="Kapat">×</button></div>`;
 const row = (id, it, small, btn) => `<li>${A.icon(id)}<div><strong>${it.name}</strong><small>${small}</small></div>${btn}</li>`;
 const noteHtml = () => note ? `<p class="note" role="status">${esc(note)}</p>` : '';
+const NICK = 'autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="16"';
+const PIN = 'type="password" inputmode="numeric" maxlength="6"';
+const field = (id, label, attrs) => `<label for="acc-${id}">${label}</label><input id="acc-${id}" name="${id}" required ${attrs}>`;
 const VIEWS = {
   food: () => head('Ne yesin?') + noteHtml() + `<ul class="items">${Object.entries(E.FOODS).map(([id, f]) =>
     row(id, f, f.note + (f.price ? `. Kalan: ${s.pantry[id]}` : ''), f.price && !s.pantry[id] ? `<button class="go" data-open="shop">Dükkân</button>` : `<button class="go" data-feed="${id}" id="feed-${id}">Ver</button>`)).join('')}</ul>`,
@@ -103,7 +108,17 @@ const VIEWS = {
     const ok = s.vaccines.includes(id), due = E.dayOf(s) >= v.day;
     return row('asi', v, ok ? 'Yapıldı' : due ? 'Günü geldi' : `${v.day}. gün yapılacak`, ok ? '<strong>Tamam</strong>' : `<button class="go" data-vax="${id}" id="vax-${id}" ${due ? '' : 'disabled'}>Aşıla</button>`);
   }).join('')}</ul><p class="small">VetEgg bir oyundur. Gerçek bir hayvan hastaysa onu mutlaka bir veterinere götürün.</p>
+    ${store.cloud.nick ? `<h3>Hesabım</h3><p>${esc(store.cloud.nick)} hesabıyla her cihazda oynuyorsun.</p><button class="go" data-acc="home">Hesabı aç</button>` : store.cloud.ready ? '<h3>Her cihazda oyna</h3><p>Hesap açarsan kedin telefonda, tablette ve bilgisayarda seninle gelir.</p><button class="go" data-acc="register">Hesap aç</button> <button class="go" data-acc="login">Giriş yap</button>' : ''}
     ${sure ? `<p class="note">${esc(s.name)} ve tüm ilerlemen silinir. Emin misin?</p><button class="go" data-reset>Evet, sil</button> <button class="go" data-keep>Vazgeç</button>` : '<button class="link small" data-sure>Yeni yumurtayla baştan başla</button>'}`,
+  acc: () => {
+    if (code) return head('Kurtarma kodun') + `<p>PIN'ini unutursan hesabını yalnızca bu kod açar. Bir kâğıda yaz ve sakla, bir daha gösterilmez.</p><p class="code">${code.match(/.{4}/g).join('-')}</p><button class="go" data-close>Yazdım</button>`;
+    if (accTab === 'home') return head('Hesabım') + `<p>Takma ad: <strong>${esc(store.cloud.nick)}</strong></p>${noteHtml()}<p>Çıkış yapınca kedin bu cihazdan kalkar, hesabında durur.</p><button class="go" data-logout>Çıkış yap</button>
+      <h3>Hesabı sil</h3><p>Hesabın ve sunucudaki kaydın silinir. Kedin bu cihazda kalır.</p><form id="acc-delete" class="acc">${field('pin', 'PIN', PIN + ' autocomplete="current-password"')}<button class="go">Hesabı sil</button></form>`;
+    const swap = s.phase === 'home' ? `<p class="small">Giriş yapınca bu cihazdaki ${esc(s.name)} silinir, yerine hesabındaki kedi gelir.</p>` : '';
+    return { register: () => head('Hesap aç') + noteHtml() + `<form id="acc-register" class="acc">${field('nick', 'Takma ad', NICK)}${field('pin', '6 rakamlı PIN', PIN + ' autocomplete="new-password"')}<p class="small">Gerçek adını yazma, eğlenceli bir takma ad seç. Yalnızca takma adın, PIN'in ve oyun kaydın saklanır.</p><button class="go">Hesap aç</button></form><button class="link" data-acc="login">Zaten hesabım var</button>`,
+      login: () => head('Giriş yap') + noteHtml() + `<form id="acc-login" class="acc">${field('nick', 'Takma ad', NICK)}${field('pin', 'PIN', PIN + ' autocomplete="current-password"')}${swap}<button class="go">Giriş yap</button></form><button class="link" data-acc="recover">PIN'imi unuttum</button>`,
+      recover: () => head('Yeni PIN al') + noteHtml() + `<form id="acc-recover" class="acc">${field('nick', 'Takma ad', NICK)}${field('code', 'Kurtarma kodu', 'autocomplete="off" autocapitalize="characters" maxlength="20"')}${field('pin', 'Yeni 6 rakamlı PIN', PIN + ' autocomplete="new-password"')}${swap}<button class="go">Yeni PIN'i kaydet</button></form>` }[accTab]();
+  },
   exam: () => {
     if (result) return head(esc(result.msg)) + `<div class="patient">${catArt('happy')}</div>${result.coins ? `<p>${result.coins} altın kazandın.</p>` : ''}${result.learn ? `<p class="note">Biliyor musun? ${result.learn}</p>` : ''}<button class="go" data-close>Eve dön</button>`;
     const x = s.exam, body = x.dx
@@ -125,7 +140,7 @@ function show(id, keep) {
   panel.scrollTop = keep ? top : 0;
 }
 const close = () => panel.open && panel.close();
-panel.addEventListener('close', () => { open = null; result = null; E.endExam(s); store.write(s); update(); });
+panel.addEventListener('close', () => { open = null; result = null; code = ''; E.endExam(s); store.write(s, false); update(); });
 panel.addEventListener('click', e => { if (e.target === panel) { const r = panel.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) close(); } });
 
 const DO = {
@@ -157,6 +172,8 @@ document.addEventListener('click', e => {
   else if (d.play) { close(); const r = E.play(s, d.play); if (r.ok) { fx('play', A.icon(d.play)); cheer('happy', 2500); petAnim('jump'); } done(r); }
   else if (d.buy) { note = E.buy(s, d.buy).msg; store.write(s); update(); show('shop', true); }
   else if (d.vax) { const r = E.vaccinate(s, d.vax); note = r.msg; done(r); show('card', true); }
+  else if (d.acc) { accTab = d.acc; show('acc'); }
+  else if ('logout' in d) logout(b);
   else if (d.tool) { E.examine(s, d.tool); note = ''; show('exam', true); }
   else if (d.dx) step(E.diagnose(s, d.dx));
   else if (d.treat) step(E.treat(s, d.treat));
@@ -166,19 +183,60 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('submit', e => {
   e.preventDefault();
+  if (e.target.id.startsWith('acc-')) return account(e.target);
   const r = E.nameCat(s, $('newname').value);
   if (!r.ok) { $('nameerr').textContent = r.msg; return; }
   s.seen = Date.now(); say(r.msg, 5000); cheer('happy', 5000); store.write(s); build();
 });
+
+// Hesap
+function adopt(next) {
+  if (!next) return;
+  s = next; E.tick(s, Date.now()); saidUntil = moodUntil = 0; store.write(s, false);
+}
+async function account(form) {
+  const act = form.id.slice(4), btn = form.querySelector('.go');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  const r = await store.account(act, Object.fromEntries(new FormData(form)), s);
+  btn.disabled = false;
+  if (!r.ok) {
+    let p = panel.querySelector('.note');
+    if (!p) { p = document.createElement('p'); p.className = 'note'; p.setAttribute('role', 'alert'); form.before(p); }
+    p.textContent = r.msg; return;
+  }
+  if (act === 'login' || act === 'recover') { adopt(r.state); build(); }
+  if (r.code) { code = r.code; show('acc'); }
+  else { close(); say(act === 'delete' ? 'Hesabın silindi.' : `Hoş geldin, ${store.cloud.nick}!`); update(); }
+}
+async function logout(btn) {
+  btn.disabled = true;
+  const r = await store.logout(s);
+  if (!r.ok) { note = r.msg; return show('acc', true); }
+  close(); s = E.newGame(Date.now()); saidUntil = moodUntil = 0; store.write(s, false); build();
+}
+// Muayene ya da panel açıkken kedi değiştirilmez.
+async function sync() {
+  if (document.hidden || open) return;
+  const r = await store.sync(s);
+  if (r.expired) { say(r.msg, 6000); update(); }
+  if (r.state && !open) { adopt(r.state); build(); say('Kedin diğer cihazdan geldi.'); update(); }
+  else if (r.state) store.forget();
+}
+
+// Sayfadan ayrılırken gönder. Çakışma çıkarsa sunucudaki kayıt dönüşte alınır.
+const leave = () => store.push(s, true).then(r => { if (r.state) store.forget(); });
 
 function start(saved) {
   s = store.read() ?? E.load(JSON.stringify(saved ?? null)) ?? E.newGame(Date.now());
   E.tick(s, Date.now());
   build();
   let n = 0;
-  setInterval(() => { E.tick(s, Date.now()); update(); if (++n % 5 === 0) store.write(s); }, 1000);
-  addEventListener('pagehide', () => store.write(s));
-  document.addEventListener('visibilitychange', () => { if (document.hidden) store.write(s); });
+  setInterval(() => { E.tick(s, Date.now()); update(); if (++n % 5 === 0) store.write(s, false); }, 1000);
+  addEventListener('pagehide', () => { store.write(s, false); leave(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { store.write(s, false); leave(); } else sync(); });
+  setInterval(sync, 15000);
+  store.connect().then(async ok => { if (!ok) return; await sync(); if (s.phase === 'egg') build(); });
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => s);

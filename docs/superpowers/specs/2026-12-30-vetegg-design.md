@@ -19,11 +19,18 @@
 ## Kurallar
 - Kedi ölmez; her durumdan iyileştirilebilir.
 - Oyun kapalıyken göstergeler yavaş ve sınırlı düşer.
-- Türkçe; telefon ve bilgisayar tarayıcısı; kayıt cihazda; üyelik, reklam, gerçek para yok.
+- Türkçe; telefon ve bilgisayar tarayıcısı; kayıt cihazda; reklam ve gerçek para yok.
 - İlaçlar genel adlarla anılır, doz verilmez; gerçek hayvan için veterinere gidilmesi hatırlatılır.
 
 ## Kapsam dışı
-Klinik, başka hastalar, yeni yumurtalar, çevrimiçi özellikler.
+Klinik, başka hastalar, yeni yumurtalar.
 
 ## Yapım kararları (geliştiricinin)
 Bağımlılıksız HTML/CSS/JS, SVG çizimler; oyun kuralları arayüzden ayrı ve `node --test` ile test edilir.
+
+## Üyelik (sonradan eklendi)
+- İsteğe bağlıdır; üyeliksiz oyun aynen kalır. Hedef adres: vetegg.balkay.net.
+- Takma ad + 6 rakamlı PIN. E-posta, gerçek ad, yaş istenmez. PIN unutulursa bir kez gösterilen kurtarma kodu kullanılır.
+- 5 yanlış denemede hesap 15 dakika kilitlenir. Hesap oyundan silinebilir.
+- İki cihaz çakışırsa sunucudaki kayıt geçerlidir. Yalnızca oyuncunun işlem yaptığı cihaz kayıt gönderir.
+- Sunucu: PHP + SQLite (geliştiricinin kararı: hem paylaşımlı hostingde hem VPS'te kurulumsuz çalışır).

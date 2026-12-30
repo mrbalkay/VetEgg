@@ -100,3 +100,5 @@ dialog p { margin: 6px 0; }
 @container (min-aspect-ratio: 3/2) { .wall { transform: translateY(195px) } }
 @media (max-height: 520px) { #dock button { min-height: 48px } #dock .icon { width: 24px; height: 24px } .stat .icon { display: none } .intro { flex-direction: row; justify-content: center; gap: 24px } #warm { width: 120px } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important } .fx { display: none } }
+.acc { display: grid; gap: 4px; margin-top: 12px; } .acc label { font-weight: 700; } .acc input { margin-bottom: 8px; } .acc .go { margin-top: 6px; }
+.code { padding: 14px; background: var(--sky); border-radius: 14px; font-size: clamp(22px, 7vw, 32px); font-weight: 800; text-align: center; letter-spacing: 1px; user-select: all; white-space: nowrap; }

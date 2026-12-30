@@ -1,0 +1,3 @@
+dist/
+api/data/*.sqlite*
+api/data/.lock
