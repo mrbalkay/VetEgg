@@ -1,39 +1,23 @@
 // TestFlight'tan önce App Store Connect hazırlığı: anahtarları dener, paket kimliğini gerekirse kaydeder,
-// uygulama kaydının açıldığını denetler. Depo herkese açık: günlüğe anahtar ya da kimlik yazılmaz.
-import { createPrivateKey, sign } from 'node:crypto';
+// uygulama kaydının açıldığını denetler. NOBETCI=1 ise kayıt yokken hata vermez, yalnızca sonucu yazar.
 import { appendFileSync, writeFileSync } from 'node:fs';
+import { ID, die, findApp, findBundle, get, keyText, post } from './asc.mjs';
 
-const { KEY = '', KEY_ID = '', ISSUER = '', TEAM = '', GITHUB_ENV, RUNNER_TEMP, ASC_ADRES = 'https://api.appstoreconnect.apple.com' } = process.env;
-const ID = 'net.balkay.vetegg';
-const die = m => { console.log(`::error::${m}`); process.exit(1); };
-const missing = Object.entries({ APP_STORE_CONNECT_API_KEY: KEY, APP_STORE_CONNECT_KEY_ID: KEY_ID, APP_STORE_CONNECT_ISSUER_ID: ISSUER }).filter(([, v]) => !v.trim()).map(([k]) => k);
-if (missing.length) die(`GitHub Secrets eksik: ${missing.join(', ')} (mobil/README.md, 4. bölüm)`);
-
-let key; try { key = createPrivateKey(KEY.trim()); } catch { die('APP_STORE_CONNECT_API_KEY okunamadı. .p8 dosyasının tamamını, BEGIN ve END satırlarıyla yapıştır.'); }
-const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'), now = Math.floor(Date.now() / 1000);
-const head = `${b({ alg: 'ES256', kid: KEY_ID.trim(), typ: 'JWT' })}.${b({ iss: ISSUER.trim(), iat: now, exp: now + 600, aud: 'appstoreconnect-v1' })}`;
-const jwt = `${head}.${sign('sha256', Buffer.from(head), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
-async function asc(path, body) {
-  const r = await fetch(ASC_ADRES + path, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
-  const j = await r.json().catch(() => ({}));
-  if (r.status === 401) die('App Store Connect anahtarı kabul edilmedi. Key ID, Issuer ID ve .p8 aynı anahtara ait olmalı.');
-  if (r.status === 403) die(`App Store Connect izin vermedi (anahtarın rolü Admin olmalı, bekleyen sözleşme varsa onaylanmalı): ${j.errors?.[0]?.title ?? ''}`);
-  if (!r.ok) die(`App Store Connect ${r.status}: ${j.errors?.[0]?.detail ?? ''}`);
-  return j.data;
+const { TEAM = '', NOBETCI, GITHUB_ENV, GITHUB_OUTPUT, RUNNER_TEMP } = process.env;
+const out = (k, v) => { console.log(`${k}: ${v}`); if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `${k}=${v}\n`); };
+try {
+  let bundle = await findBundle();
+  if (!bundle) { bundle = await post('bundleIds', { identifier: ID, name: 'VetEgg', platform: 'IOS' }); console.log(`Paket kimliği kaydedildi: ${ID}`); }
+  const app = await findApp();
+  if (NOBETCI) {
+    out('kayit', app ? 'var' : 'yok'); out('derleme', app && (await get(`/v1/builds?filter[app]=${app.id}&limit=1`)).length ? 'var' : 'yok'); process.exit(0);
+  }
+  if (!app) die(`App Store Connect'te uygulama kaydı yok. Apple bunu API'ye kapalı tutuyor, bir kez elle açılır: Uygulamalar > + > Yeni uygulama: iOS, ad VetEgg, dil Türkçe, paket kimliği ${ID}, SKU vetegg-ios. Gerisini nöbetçi iş akışı kendisi yapar.`);
+  console.log('Uygulama kaydı bulundu.');
+  const team = TEAM.trim() || bundle.attributes.seedId;
+  if (!team) die('Takım kimliği okunamadı; IOS_TEAM_ID secret\'ını ekle.');
+  console.log(`::add-mask::${team}`);
+  if (GITHUB_ENV) { appendFileSync(GITHUB_ENV, `TEAM=${team}\n`); writeFileSync(`${RUNNER_TEMP}/AuthKey.p8`, keyText + '\n', { mode: 0o600 }); }
+} catch (e) {
+  die(e.status === 403 ? `App Store Connect izin vermedi (anahtarın rolü Admin olmalı, bekleyen sözleşme varsa onaylanmalı). ${e.message}` : `App Store Connect ${e.message}`);
 }
-
-// Filtre benzer kimlikleri de getirebilir, birebir eşleşen aranır.
-let bundle = (await asc(`/v1/bundleIds?filter[identifier]=${ID}&limit=200`)).find(x => x.attributes.identifier === ID);
-if (!bundle) {
-  bundle = await asc('/v1/bundleIds', { data: { type: 'bundleIds', attributes: { identifier: ID, name: 'VetEgg', platform: 'IOS' } } });
-  console.log(`Paket kimliği kaydedildi: ${ID}`);
-} else console.log(`Paket kimliği kayıtlı: ${ID}`);
-
-const app = (await asc(`/v1/apps?filter[bundleId]=${ID}&limit=200`)).find(x => x.attributes.bundleId === ID);
-if (!app) die(`App Store Connect'te uygulama kaydı yok. Uygulamalar > + > Yeni uygulama: platform iOS, ad VetEgg, dil Türkçe, paket kimliği ${ID}, SKU vetegg-ios. Sonra bu iş akışını yeniden çalıştır.`);
-console.log('Uygulama kaydı bulundu.');
-
-const team = TEAM.trim() || bundle.attributes.seedId;
-if (!team) die('Takım kimliği okunamadı; IOS_TEAM_ID secret\'ını ekle.');
-console.log(`::add-mask::${team}`);
-if (GITHUB_ENV) { appendFileSync(GITHUB_ENV, `TEAM=${team}\n`); writeFileSync(`${RUNNER_TEMP}/AuthKey.p8`, KEY.trim() + '\n', { mode: 0o600 }); }

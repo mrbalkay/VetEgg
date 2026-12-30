@@ -1,0 +1,42 @@
+name: App Store nöbetçisi
+
+# Yarım saatte bir bakar: App Store Connect'te VetEgg kaydı açılmış ama derleme yoksa iOS derlemesini başlatır.
+# İlk derleme Apple'a ulaşınca kendini kapatır.
+on:
+  schedule: [{ cron: '7,37 * * * *' }]
+  workflow_dispatch:
+
+permissions: { contents: read, actions: write }
+concurrency: { group: nobetci }
+
+jobs:
+  bak:
+    name: Kayıt açıldı mı?
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - id: apple
+        run: node mobil/apple.mjs
+        env:
+          NOBETCI: 1
+          KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      - name: Derlemeyi başlat
+        if: steps.apple.outputs.kayit == 'var'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DERLEME: ${{ steps.apple.outputs.derleme }}
+          DAL: ${{ github.ref_name }}
+        run: |
+          if [ "$DERLEME" = var ]; then gh workflow disable nobetci.yml; echo "İlk derleme Apple'da, nöbet bitti."; exit 0; fi
+          # Süren ya da son 3 saatte nöbetçinin başlattığı derleme varsa beklenir.
+          SON=$(date -u -d '3 hours ago' +%FT%TZ)
+          VAR=$(gh api "repos/$GH_REPO/actions/workflows/mobil.yml/runs?event=workflow_dispatch&per_page=20" --jq "[.workflow_runs[] | select(.status != \"completed\" or (.actor.type == \"Bot\" and .created_at > \"$SON\"))] | length")
+          if [ "$VAR" != 0 ]; then echo "Derleme zaten başlatılmış."; exit 0; fi
+          gh workflow run mobil.yml --ref "$DAL" -f platform=ios
+          echo "Kayıt bulundu, iOS derlemesi başladı."

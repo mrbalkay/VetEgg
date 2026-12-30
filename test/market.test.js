@@ -165,8 +165,13 @@ test('Google Play: onaylanır, iptalde dönem sonuna kadar sürer, yeni jeton es
 
 test('bildirim adresi anahtarsız çalışmaz; saatlik kontrol kaçanı yakalar; hesap silinince abonelik kopar', { skip }, async () => {
   assert.equal(await hookPost({}, hook.replace(/k=\w+/, 'k=yanlis')), 403); assert.equal(await hookPost({}, hook.replace(/\?.*/, '')), 403);
+  // Apple bildirimi anahtarsız da gelir: yalnızca bilinen abonelik, o da art arda değil
+  const bare = hook.replace(/\?.*/, ''), note = id => ({ signedPayload: jws({ data: { signedTransactionInfo: jws({ originalTransactionId: id }) } }) });
+  assert.equal(await hookPost(note('yok'), bare), 200); assert.equal(await hookPost(note('77'), hook.replace(/k=\w+/, 'k=yanlis')), 403);
   const a = app(); await a('register', reg('Erik')); apple['77'] = { orig: '77', status: 1, expires: now() + 600 }; await a('market', { platform: 'ios', ref: '77' });
-  apple['77'].expires = now() + 40 * DAY;
+  apple['77'].expires = now() + 20 * DAY; assert.equal(await hookPost(note('77'), bare), 503);
+  sql("$p->exec('UPDATE subs SET checked=checked-60');"); assert.equal(await hookPost(note('77'), bare), 200); assert.ok((await a('me')).pro > now() + 19 * DAY);
+  apple['77'].expires = now() + 40 * DAY; sql("$p->exec('UPDATE subs SET checked=0');");
   // eşzamansız: sahte mağaza bu süreçte çalışıyor
   assert.match((await promisify(execFile)('php', [join(root, 'lib/cron.php')])).stdout, /[1-9]\d* abonelik soruldu, 0 /); assert.ok((await a('me')).pro > now() + 39 * DAY);
   assert.ok(!/hiç çalışmadı/.test(await admin.get('?s=magaza')));

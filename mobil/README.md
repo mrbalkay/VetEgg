@@ -11,12 +11,20 @@ Oyunun kendisi (`../web/index.html`, `web/js`, `web/css`) uygulamaya gömülür,
 
 ## 2. App Store Connect
 
-1. 4. bölümdeki Apple secret'larını girip iOS derlemesini bir kez çalıştır: `net.balkay.vetegg` kimliğini Apple'a kaydeder, uygulama kaydı yoksa durup söyler.
-2. App Store Connect'te Uygulamalar, +, Yeni uygulama: platform iOS, ad VetEgg, dil Türkçe, paket kimliği `net.balkay.vetegg`, SKU `vetegg-ios`. Derlemeyi yeniden çalıştır. Ücretli uygulama sözleşmesi, banka ve vergi bilgileri tamam olmalı.
-3. Subscriptions bölümünde bir grup aç, iki ürünü aynı seviyede ekle: `vetegg_pro_aylik` (1 month), `vetegg_pro_yillik` (1 year). Fiyat, Türkçe ad ve inceleme ekran görüntüsü gir. İlk abonelikler uygulamanın ilk sürümüyle birlikte incelemeye gönderilir.
-4. Users and Access, Integrations, In-App Purchase bölümünde anahtar üret. Issuer ID, Key ID ve `.p8` içeriğini `vetx` panelinde Mağaza sayfasına yapıştır.
-5. App Information, App Store Server Notifications: paneldeki bildirim adresini Production ve Sandbox alanlarına Version 2 olarak yaz.
-6. Gizlilik adresi `https://vetegg.balkay.net/gizlilik.php`. Açıklama metnine koşullar adresini ekle: `https://vetegg.balkay.net/kosullar.php`. App Privacy: User ID, Gameplay Content, Product Interaction, Purchase History; hiçbiri izleme için değil.
+İşlerin tamamını iş akışı yapar. Apple yalnızca şunları API'ye kapalı tutar, bunlar App Store Connect sitesinden açılır:
+
+1. **Uygulama kaydı:** Uygulamalar, +, Yeni uygulama: platform iOS, ad VetEgg, dil Türkçe, paket kimliği `net.balkay.vetegg`, SKU `vetegg-ios`. Kayıt açılınca **App Store nöbetçisi** en geç yarım saat içinde fark eder ve derlemeyi başlatır.
+2. **In-App Purchase anahtarı:** Users and Access, Integrations, In-App Purchase. Issuer ID, Key ID ve `.p8` içeriği `vetx` panelinde Mağaza sayfasına yapıştırılır. Bu yapılmadan iPhone'da Pro satışı kapalı görünür.
+3. **App Privacy yanıtları** (incelemeden önce): User ID, Gameplay Content, Product Interaction, Purchase History; hiçbiri izleme için değil. Ücretli uygulama sözleşmesi, banka ve vergi bilgileri de tamam olmalı.
+
+İş akışının yaptıkları (`magaza.mjs`, tekrar çalıştırmak güvenlidir):
+
+- TestFlight'a derleme, iç test grubu ve hesap sahibini test kullanıcısı olarak ekleme
+- Mağaza adı, açıklama, anahtar kelimeler, kategori, yaş derecesi, ekran görüntüleri, gizlilik adresi; uygulama ücretsiz, satış ülkesi Türkiye
+- `VetEgg Pro` abonelik grubu, aylık ve yıllık ürünler, fiyat, inceleme görüntüsü
+- Abonelik bildirim adresi ve inceleme iletişim bilgisi (hesaptaki başka bir uygulamadan alınır, günlüğe yazılmaz)
+
+Metinler ve ilk fiyatlar `magaza/metinler.json` içindedir. Fiyat yalnızca ilk kez yazılır, sonra App Store Connect'te değiştirdiğin geçerli kalır. Metinler ise her çalıştırmada bu dosyadan yenilenir. Apple'a incelemeye gönderme elle yapılır.
 
 ## 3. Google Play Console
 

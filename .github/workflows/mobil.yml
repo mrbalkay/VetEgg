@@ -89,7 +89,8 @@ jobs:
     name: iOS
     needs: [test, apple]
     if: ${{ !cancelled() && needs.test.result == 'success' && (github.event_name == 'push' || needs.apple.result == 'success') }}
-    runs-on: ${{ vars.IOS_RUNNER || 'macos-latest' }}
+    runs-on: ${{ vars.IOS_RUNNER || 'macos-15' }} # macos-26 kuyruğu 15 dakikada boşalmayıp işi düşürüyor
+    timeout-minutes: 60
     defaults: { run: { working-directory: mobil } }
     steps:
       - uses: actions/checkout@v4
@@ -108,6 +109,8 @@ jobs:
       - name: Arşiv
         run: |
           set -o pipefail
+          # Mağaza iOS 26 SDK ister; makinede kurulu en yeni Xcode seçilir.
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
           xcodebuild -version
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/VetEgg.xcarchive" CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$DERLEME_NO" archive | tail -n 40
       - name: TestFlight'a yükle
@@ -122,3 +125,21 @@ jobs:
           PLIST
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/VetEgg.xcarchive" -exportPath "$RUNNER_TEMP/ipa" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+
+  # Mağaza sayfası, abonelikler, fiyatlar, ekran görüntüleri ve TestFlight grubu. Apple'a incelemeye göndermez.
+  magaza:
+    name: App Store Connect içeriği
+    needs: [apple, ios]
+    if: ${{ !cancelled() && needs.apple.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node mobil/magaza.mjs
+        env:
+          KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          DERLEME_NO: ${{ needs.ios.result == 'success' && github.run_number || '' }}

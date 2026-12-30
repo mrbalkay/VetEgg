@@ -1,6 +1,6 @@
 <?php
 // Mağaza bildirimleri (yenileme, iptal, iade). İçeriğe güvenilmez: yalnızca hangi aboneliğin mağazaya yeniden sorulacağını söyler.
-// Adresler anahtarıyla birlikte yönetim panelinde, Mağaza sayfasında yazar.
+// Adresler yönetim panelinde, Mağaza sayfasında yazar.
 declare(strict_types=1);
 require __DIR__ . '/../lib/core.php';
 require __DIR__ . '/../lib/market.php';
@@ -9,14 +9,17 @@ set_exception_handler(function (Throwable $e) { error_log('VetEgg bildirim: ' . 
 
 if (!installed()) end_(503);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') end_(405);
-if (!is_string($_GET['k'] ?? null) || !hash_equals(hookKey(), $_GET['k'])) end_(403);
-upgrade();
 $j = json_decode((string)file_get_contents('php://input', false, null, 0, 131072), true);
+// Apple'ın adresi App Store Connect'e iş akışıyla yazılır, anahtar taşımaz. Google'ınki anahtarlıdır: jeton doğrudan sorulur.
+$keyed = is_string($_GET['k'] ?? null) && hash_equals(hookKey(), $_GET['k']);
+if (!$keyed && (isset($_GET['k']) || !is_array($j) || !isset($j['signedPayload']))) end_(403);
 if (!is_array($j)) end_(400);
+upgrade();
 
 if (isset($j['signedPayload'])) {
   $id = (string)(jwsBody(jwsBody($j['signedPayload'])['data']['signedTransactionInfo'] ?? null)['originalTransactionId'] ?? '');
   $s = q("SELECT * FROM subs WHERE platform='ios' AND original_id=?", [$id])->fetch();
+  if ($s && !$keyed && (int)$s['checked'] > time() - 20) end_(503); // art arda sorulmaz, Apple sonra yineler
   // Bilinmeyen abonelik: uygulama henüz bildirmemiştir, birazdan kendisi bildirir.
   end_(!$s || refreshSub($s) ? 200 : 503); // 503: mağaza bildirimi sonra yeniden yollar
 }
