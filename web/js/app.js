@@ -35,7 +35,8 @@ function need() {
   if (visit) return [`${visit.cat.name} muayeneyi bekliyor.`];
   if (risen) return [`Yeni unvanın: ${K.LEVELS[risen - 1].name}!`, 'Neler açıldı?', 'data-open="career"'];
   if (s.asleep) return wait ? [`${n} uyuyor. Bu arada kliniğe bakalım mı?`, 'Kliniğe git', 'data-open="clinic"'] : ['Mır mır mır…'];
-  const loo = G?.loo; if (loo) return [{ go: `${n} kum kabına gidiyor.`, dig: 'Önce kumu eşeliyor.', squat: loo.kind === 'pees' ? 'Çişini yapıyor. Şşş…' : 'Kakasını yapıyor. Şşş…', cover: 'Şimdi üstünü kumla örtüyor.', leave: 'Oh, rahatladı!' }[loo.step]];
+  const loo = G?.loo; if (loo) return [{ go: `${n} kum kabına gidiyor.`, sniff: 'Kumu kokluyor, yer seçiyor.', dig: 'Patisiyle kumu eşeliyor, çukur açıyor.', turn: 'Çukurun üstüne geçiyor.', back: 'Dönüp bakıyor.', check: 'Dönüp kokluyor.', shake: 'Patisindeki kumu silkeliyor.', squat: loo.kind === 'pees' ? 'Çişini yapıyor. Şşş…' : 'Kakasını yapıyor. Şşş…', cover: 'Şimdi üstünü kumla örtüyor.', leave: 'Oh, rahatladı!' }[loo.step]];
+  if (G?.scratch && !visit) return [{ go: `${n} tırnaklarını törpülemeye gidiyor.`, turn: `${n} tırnaklarını törpülemeye gidiyor.`, scratch: 'Hart hart! Kediler tırmalayarak tırnaklarına bakar.', leave: 'Oh, iyi geldi!' }[G.scratch]];
   if (s.ill) return [`${n} ${E.ILLNESSES[s.ill].sign}.`, 'Muayene et', 'data-do="exam"'];
   if (s.bare) return [`${n} üstünü örtmeyi unuttu.`, 'Kumu ört', 'data-cover'];
   if (E.smelly(s)) return ['Kum kabı kirlendi. Temizler misin?', 'Temizle', 'data-do="clean"'];
@@ -218,12 +219,26 @@ function playShow() {
   };
 }
 const EXAM = { termometre: ['cheek', 'Termometreyi yanağına tut'], stetoskop: ['chest', 'Stetoskopu göğsüne koy ve kalbini dinle'], buyutec: ['back', 'Büyüteci tüylerine tut'], el: ['belly', 'Karnına yumuşakça dokun'] };
+// Doğru tedavi elle yapılır. act: tut, damla(t), sür, sar, çek, çıkar. Diğerleri evdeki bakımın aynısıdır.
+const CURE = {
+  nezle: ['tedavi', { act: 'sur', tool: 'mendil', spot: 'nose', need: 2.2 }, 'Mendille burnunu sil'], parazit: ['tedavi', { act: 'tut', tool: 'hap', spot: 'mouth' }, 'İlacı ağzına götür'], idrar: ['tedavi', { act: 'tut', tool: 'hap', spot: 'mouth' }, 'İlacı ağzına götür'],
+  mide: ['pour', { food: 'su' }, 'Sürahiyi kabın üstünde tut'], alerji: ['pour', { food: 'kuru' }, 'Özel mamayı kabına dök'], tuy: ['brush', {}, 'Dolaşan tüylerini tara'], dis: ['dis', {}, 'Dişlerini sağa sola fırçala'],
+  pire: ['tedavi', { act: 'damla', tool: 'damlalik', spot: 'nape', need: 3 }, 'Ensesine üç damla damlat'], goz: ['tedavi', { act: 'damla', tool: 'damlalik', spot: 'eye', need: 3 }, 'Kızaran gözüne üç damla damlat'], kulak: ['tedavi', { act: 'sur', tool: 'pamuk', spot: 'ear', need: 2.2 }, 'Kulağını pamukla sil'],
+  pati: ['tedavi', { act: 'cek', tool: 'cimbiz', spot: 'paw' }, 'Cımbızı dikenin üstünde tut'], kirik: ['tedavi', { act: 'sar', tool: 'sargi', spot: 'leg', need: 4 }, 'Sargıyı bacağının çevresinde döndür'], yutma: ['tedavi', { act: 'cikar', tool: 'kiskac', spot: 'stomach' }, 'Kıskacı düğmenin üstünde tut'],
+};
+function cureIt(id) {
+  const c = who(); if (!E.treat(structuredClone(c), id).ok) return step(E.treat(c, id));
+  stepOut(() => { note = ''; show('exam', true); }, ...CURE[id], () => { const ill = c.ill, r = E.treat(c, id); if (r.ok && !visit && (r.page = K.noted(s, ill))) { const x = K.gain(s, 5); if (x.up) rise(x.up); } step(r); });
+  if (G) onCall = k => { if (k.grab) { buzz(25); tell(id === 'pati' ? 'Tuttun! Şimdi çek.' : 'Yakaladın! Ağzına kadar çek.'); } };
+}
 // Panel kapanır ama muayene sürer; alet işini bitirince bulguyla geri açılır.
 function stepOut(back, ...job) { if (!G) return job[3](); hold = true; panel.close(); handle(...job, back); }
 function useTool(id) {
   const back = () => { if (!who().exam) return; note = ''; show('exam', true); };
   if (who().exam?.tools.includes(id)) return back();
-  stepOut(back, 'exam', { tool: id, spot: EXAM[id][0] }, EXAM[id][1], () => { E.examine(who(), id); buzz(25); back(); });
+  const end = () => { E.examine(who(), id); buzz(25); back(); };
+  if (id !== 'rontgen') return stepOut(back, 'exam', { tool: id, spot: EXAM[id][0] }, EXAM[id][1], end);
+  stepOut(back, 'rontgen', {}, 'Çerçeveyi sapından tut, halkalara götür', end); if (G) onCall = k => { if (k.found) { buzz([40, 40, 40]); tell('Bir şey göründü! İyi bak.'); } };
 }
 function giveShot(id) {
   const back = () => show('card', true), end = () => { const r = E.vaccinate(s, id); note = r.msg; done(r); if (r.ok) { G?.sparkle(); cheer('happy', 2500); } back(); };
@@ -232,10 +247,10 @@ function giveShot(id) {
 // Klinik: hasta sahneye gelir, muayene kendi kedininkiyle aynıdır. Panel kapanınca eve dönülür, hasta sırada kalır.
 function receive(i) {
   const v = K.admit(s, i); if (!v) return show('clinic');
-  endCare(); G?.finishMeal();
+  endCare(); G?.finishMeal(); G?.unwrap();
   visit = { ...v, wrong: 0 }; result = null; note = ''; saidUntil = moodUntil = 0; document.body.classList.add('clinic'); update(); v.ill ? snd.sadMeow() : snd.mew(); show('exam');
 }
-function goHome() { endCare(); visit = null; moodUntil = 0; document.body.classList.remove('clinic'); update(); }
+function goHome() { endCare(); G?.unwrap(); visit = null; moodUntil = 0; document.body.classList.remove('clinic'); update(); }
 // Mini oyun ekranı kaplar, oda o sırada durur.
 async function playRain() {
   if (game) return; G?.finishMeal();
@@ -292,7 +307,7 @@ const VIEWS = {
     const v = s.vet, mins = Math.max(1, Math.ceil((v.next - Date.now()) / 6e4));
     return head('Klinik') + rank() + `<h3>Bekleme odası</h3>` + (v.queue.length ? `<ul class="items">${v.queue.map((q, i) => { const p = K.patient(q.id); return `<li class="cat">${picture({ coat: p.coat, stage: p.stage, mood: q.ill ? 'sick' : 'normal', ill: q.ill, look: '' })}<div><strong>${p.name}</strong><small>${q.ill ? E.ILLNESSES[q.ill].sign[0].toLocaleUpperCase('tr') + E.ILLNESSES[q.ill].sign.slice(1) : 'Kontrole geldi'}</small></div><button class="go" data-patient="${i}" id="patient-${i}">Muayene et</button></li>`; }).join('')}</ul>`
       : `<p class="note">Bekleme odası boş. Yeni hasta yaklaşık ${mins} dakikaya gelir.</p><button class="go" data-rain>Beklerken mini oyun oyna</button>`)
-      + `<ul class="items more"><li>${A.icon('album')}<div><strong>Hasta albümü</strong><small>${Object.keys(v.album).length} / ${K.PATIENTS.length} arkadaş</small></div><button class="go" data-open="album">Aç</button></li><li>${A.icon('yildiz')}<div><strong>Unvanlar</strong><small>${K.nextLevel(s) ? `Sırada: ${K.nextLevel(s).name}` : 'Hepsini kazandın!'}</small></div><button class="go" data-open="career">Aç</button></li></ul>`;
+      + `<ul class="items more"><li>${A.icon('album')}<div><strong>Hasta albümü</strong><small>${Object.keys(v.album).length} / ${K.PATIENTS.length} arkadaş</small></div><button class="go" data-open="album">Aç</button></li><li>${A.icon('defter')}<div><strong>Hastalık defteri</strong><small>${Object.keys(v.cases).length} / ${Object.keys(E.ILLNESSES).length} sayfa</small></div><button class="go" data-open="cases">Aç</button></li><li>${A.icon('yildiz')}<div><strong>Unvanlar</strong><small>${K.nextLevel(s) ? `Sırada: ${K.nextLevel(s).name}` : 'Hepsini kazandın!'}</small></div><button class="go" data-open="career">Aç</button></li></ul>`;
   },
   tasks: () => {
     const v = s.vet, full = v.stamps % 7 || (v.gift && v.stamps ? 7 : 0);
@@ -304,6 +319,11 @@ const VIEWS = {
   album: () => {
     const v = s.vet, n = K.levelOf(s).n;
     return head('Hasta albümü') + `<p>${Object.keys(v.album).length} / ${K.PATIENTS.length} arkadaşı iyileştirdin.</p><ul class="album">${K.PATIENTS.map(p => { const k = v.album[p.id]; return `<li class="${k ? '' : 'new'}">${A.cat({ coat: p.coat, stage: p.stage, mood: k ? 'happy' : 'normal' })}<strong>${k ? p.name : '?'}</strong><small>${k ? p.about : p.from > n ? `${p.from}. seviyede` : 'Henüz gelmedi'}</small></li>`; }).join('')}</ul>`;
+  },
+  cases: () => {
+    const c = s.vet.cases, n = K.levelOf(s).n, all = Object.entries(E.ILLNESSES).sort((a, b) => !!c[b[0]] - !!c[a[0]] || (a[1].from ?? 1) - (b[1].from ?? 1));
+    return head('Hastalık defteri') + `<p>${Object.keys(c).length} / ${all.length} sayfa açıldı. İyileştirdiğin her hastalık yeni bir sayfa açar.</p><ul class="items cases">${all.map(([id, i]) => c[id]
+      ? `<li>${A.icon('defter')}<div><strong>${i.name}</strong><small><b>Belirtisi:</b> ${i.sign}.</small><small><b>Tedavisi:</b> ${i.cure[0].toLocaleLowerCase('tr') + i.cure.slice(1)}.</small><small>${i.learn}</small></div></li>` : `<li class="off">${A.icon('defter')}<div><strong>?</strong><small>${(i.from ?? 1) > n ? `${i.from}. seviyede karşına çıkar` : 'Henüz iyileştirmedin'}</small></div></li>`).join('')}</ul>`;
   },
   career: () => {
     const n = K.levelOf(s).n; risen = 0;
@@ -363,13 +383,13 @@ const VIEWS = {
   exam: () => {
     if (result && visit) {
       const r = result, p = K.patient(visit.id), next = s.vet.queue.length;
-      return head(r.ill ? `${p.name} iyileşti!` : `${p.name} çok sağlıklı!`) + `<div class="patient">${catArt('happy')}</div><p class="stars" role="img" aria-label="3 yıldızdan ${r.stars}">${[1, 2, 3].map(i => `<i class="${i <= r.stars ? 'on' : ''}">${A.icon('yildiz')}</i>`).join('')}</p><p>${r.coins} altın ve ${r.xp} deneyim kazandın.${r.fresh ? ` ${p.name} albümüne eklendi!` : ''}</p>${upHtml(r.up)}${r.learn ? `<p class="note">Biliyor musun? ${r.learn}</p>` : ''}
+      return head(r.ill ? `${p.name} iyileşti!` : `${p.name} çok sağlıklı!`) + `<div class="patient">${catArt('happy')}</div><p class="stars" role="img" aria-label="3 yıldızdan ${r.stars}">${[1, 2, 3].map(i => `<i class="${i <= r.stars ? 'on' : ''}">${A.icon('yildiz')}</i>`).join('')}</p><p>${r.coins} altın ve ${r.xp} deneyim kazandın.${r.fresh ? ` ${p.name} albümüne eklendi!` : ''}${r.page ? ' Hastalık defterinde yeni sayfa açıldı!' : ''}</p>${upHtml(r.up)}${r.learn ? `<p class="note">Biliyor musun? ${r.learn}</p>` : ''}
         <div class="pair">${next ? '<button class="go" data-patient="0">Sıradaki hasta</button>' : ''}<button class="go ${next ? 'plain-go' : ''}" data-close>Eve dön</button></div>`;
     }
-    if (result) return head(esc(result.msg)) + `<div class="patient">${catArt('happy')}</div>${result.coins ? `<p>${result.coins} altın kazandın.</p>` : ''}${result.learn ? `<p class="note">Biliyor musun? ${result.learn}</p>` : ''}<button class="go" data-close>Eve dön</button>`;
+    if (result) return head(esc(result.msg)) + `<div class="patient">${catArt('happy')}</div>${result.coins ? `<p>${result.coins} altın kazandın.${result.page ? ' Hastalık defterinde yeni sayfa açıldı!' : ''}</p>` : ''}${result.learn ? `<p class="note">Biliyor musun? ${result.learn}</p>` : ''}<button class="go" data-close>Eve dön</button>`;
     const c = who(), x = c.exam, list = visit ? visit.opts : Object.keys(E.ILLNESSES).filter(id => !E.ILLNESSES[id].from), body = x.dx
       ? `<h3>Teşhis: ${E.ILLNESSES[x.dx].name}. Hangi tedavi?</h3><div class="choices">${list.map(id => `<button data-treat="${id}">${E.ILLNESSES[id].cure}</button>`).join('')}</div>`
-      : `<h3>Aletle muayene et</h3><div class="tools">${Object.entries(E.TOOLS).map(([id, t]) => `<button data-tool="${id}" id="tool-${id}" aria-pressed="${x.tools.includes(id)}">${A.icon(id)}${t.name}</button>`).join('')}</div>
+      : `<h3>Aletle muayene et</h3><div class="tools">${Object.entries(E.TOOLS).filter(([, t]) => !t.from || (visit && t.from <= K.levelOf(s).n)).map(([id, t]) => `<button data-tool="${id}" id="tool-${id}" aria-pressed="${x.tools.includes(id)}">${A.icon(id)}${t.name}</button>`).join('')}</div>
         <ul class="finds" aria-live="polite">${x.tools.map(t => `<li>${A.icon(t)}<span>${E.finding(c, t)}</span></li>`).join('')}</ul>
         ${x.tools.length < 2 ? '<p>Teşhis için en az iki muayene yap.</p>' : `<h3>Sence nesi var?</h3><div class="choices">${list.map(id => `<button data-dx="${id}">${E.ILLNESSES[id].name}</button>`).join('')}<button data-dx="saglikli">Sağlıklı</button></div>`}`;
     return head(visit ? `Hasta: ${c.name}` : 'Muayene') + `<div class="patient">${catArt(c.ill ? 'sick' : 'normal')}</div>${visit && !x.tools.length ? `<p>${visit.ill ? `${c.name} ${E.ILLNESSES[visit.ill].sign}.` : `${c.name} kontrole geldi.`} ${K.patient(visit.id).about}</p>` : ''}${noteHtml()}${body}`;
@@ -458,7 +478,7 @@ document.addEventListener('click', e => {
   else if ('logout' in d) logout(b);
   else if (d.tool) useTool(d.tool);
   else if (d.dx) step(E.diagnose(who(), d.dx));
-  else if (d.treat) step(E.treat(who(), d.treat));
+  else if (d.treat) cureIt(d.treat);
   else if ('sure' in d) { sure = true; show('menu', true); panel.scrollTop = panel.scrollHeight; }
   else if ('keep' in d) { sure = false; show('menu', true); }
   else if ('reset' in d) { close(); s = E.newGame(Date.now()); saidUntil = moodUntil = 0; store.write(s); build(); }

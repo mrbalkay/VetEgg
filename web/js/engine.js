@@ -43,6 +43,7 @@ export const TOOLS = {
   stetoskop: { name: 'Stetoskop', normal: 'Kalbi düzenli atıyor, nefesi temiz.' },
   buyutec: { name: 'Büyüteç', normal: 'Tüyleri parlak, gözleri ve burnu temiz.' },
   el: { name: 'Elle muayene', normal: 'Karnı yumuşak, dokununca rahat.' },
+  rontgen: { name: 'Röntgen', from: 2, normal: 'Kemikleri sağlam, karnında yabancı bir şey yok.' }, // yalnızca klinikte
 };
 
 export const ILLNESSES = {
@@ -88,6 +89,18 @@ export const ILLNESSES = {
     find: { buyutec: 'Kulağının içinde kahve telvesi gibi koyu kir var.', el: 'Kulağına dokununca başını kaçırıyor.' },
     cure: 'Kulak temizliği ve damlası', hint: 'Büyüteç kulağın içinde ne gösterdi?',
     learn: 'Kulak uyuzu kediden kediye geçer. Evdeki diğer kediler de kontrol edilmeli.',
+  },
+  kirik: {
+    name: 'Kırık bacak', from: 2, sign: 'ön patisini yere basamıyor',
+    find: { rontgen: 'Ön bacağındaki kemik ikiye ayrılmış. Kırık!', buyutec: 'Patisinde diken ya da yara yok.', el: 'Karnı rahat ama bacağı şiş. Dokununca çekiyor.' },
+    cure: 'Bacağı sargıya almak', hint: 'Kemiğin içini hangi alet gösterir?',
+    learn: 'Kırık kemiği röntgen gösterir. Pencereye ve balkona takılan tel, kedileri düşmekten korur.',
+  },
+  yutma: {
+    name: 'Düğme yutmuş', from: 4, sign: 'kusuyor, mamasına dokunmuyor',
+    find: { rontgen: 'Midesinde yuvarlak, delikli bir şey var. Bu bir düğme!', stetoskop: 'Karnından çok az ses geliyor.', el: 'Karnına dokununca huzursuz oluyor.' },
+    cure: 'Düğmeyi ince kıskaçla çıkarmak', hint: 'Karnının içini hangi alet gösterir?',
+    learn: 'Düğme, ip ve lastik kediler için tehlikelidir. Küçük şeyleri ortada bırakma. Yutan kedi hemen veterinere götürülür.',
   },
   dis: {
     name: 'Diş taşı', from: 3, sign: 'maması ağzından düşüyor',

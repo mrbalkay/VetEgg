@@ -111,3 +111,20 @@ test('gösteri altın, deneyim ve rekor verir; diş bakımı görev sayacını b
   const s = fresh(), c = s.coins, xp = s.vet.xp, r = K.endShow(s, 6); assert.equal(s.coins, c + 12); assert.equal(s.vet.xp, xp + 6); assert.ok(r.record); assert.equal(K.endShow(s, 5).record, false); assert.equal(s.showBest, 6); assert.equal(K.endShow(s, 9).score, 8);
   s.plaque = 90; const n = JSON.stringify(s.vet.n); assert.equal(K.cared(s, 'teeth', E.brushTeeth(s)).xp, 2); assert.equal(JSON.stringify(s.vet.n), n);
 });
+
+test('hastalık defteri: ilk iyileştirme sayfa açar ve fazladan deneyim verir, sağlıklı kedi sayfa açmaz', () => {
+  const s = fresh(); assert.deepEqual(s.vet.cases, {}); s.vet.queue = [{ id: 'tekir', ill: 'pire' }, { id: 'boncuk', ill: 'pire' }, { id: 'duman', ill: null }];
+  const a = K.heal(s, 'tekir', 0, T0), b = K.heal(s, 'boncuk', 0, T0), c = K.heal(s, s.vet.queue[0].id, 0, T0);
+  assert.deepEqual([a.page, b.page, c.page], [true, false, false]); assert.equal(a.xp, b.xp + 5); assert.deepEqual(s.vet.cases, { pire: 2 });
+  assert.equal(K.noted(s, '__proto__'), false); assert.equal(K.noted(s, null), false);
+});
+
+test('bozuk defter onarılır', () => {
+  const s = fresh(); s.vet.cases = { pire: 3, kulak: 'x', olmayan: 4, goz: -2, mide: 1e12 }; K.ready(s, T0, DAY, r); assert.deepEqual(s.vet.cases, { pire: 3, mide: 9999 });
+  s.vet.cases = null; K.ready(s, T0, DAY, r); assert.deepEqual(s.vet.cases, {});
+});
+
+test('röntgen ve yeni hastalıklar seviyeyle açılır; röntgen ikisini de gösterir', () => {
+  assert.equal(E.TOOLS.rontgen.from, 2); assert.equal(E.ILLNESSES.kirik.from, 2); assert.equal(E.ILLNESSES.yutma.from, 4); assert.ok(K.unlocks(2).some(x => x.includes(E.TOOLS.rontgen.name)));
+  for (const id of ['kirik', 'yutma']) assert.notEqual(E.finding({ ill: id }, 'rontgen'), E.TOOLS.rontgen.normal, id);
+});

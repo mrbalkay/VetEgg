@@ -71,6 +71,7 @@ function save(?string $old = null): string {
     $s = $keep($s);
     foreach ($den($s) as $i => $c) $s['den'][$i] = $keep($c);
   }
+  if (is_array($o['vet']['cases'] ?? null) && is_array($s['vet'] ?? null) && !array_key_exists('cases', $s['vet']) && ($s['vet']['xp'] ?? 0) >= ($o['vet']['xp'] ?? 0)) $s['vet']['cases'] = (object) $o['vet']['cases']; // hastalık defteri; deneyimi azalmışsa baştan başlamıştır
   if (is_array($o) && !array_key_exists('vet', $s)) {
     $ids = fn($v) => is_array($v) ? array_filter($v, 'is_string') : [];
     if (is_array($o['vet'] ?? null)) { $s['vet'] = $o['vet']; $s['extras'] = array_values(array_unique([...$ids($s['extras'] ?? null), ...$ids($o['extras'] ?? null)])); }

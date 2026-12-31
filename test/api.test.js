@@ -104,6 +104,15 @@ test('eski sürüm cihazın kaydı klinik ilerlemesini ve eşyaları silmez', { 
   await a('save', { rev, save: { ...save(8), vet: null } }); m = (await a('me')).save; assert.equal(m.vet, null); // baştan başlayan yeni sürüm
 });
 
+test('hastalık defterini bilmeyen sürüm defteri silmez, yeni sürüm boşaltabilir', { skip }, async () => {
+  const a = client(), v = { xp: 90, album: { tekir: 1 }, cases: { pire: 2, kirik: 1 } }, { cases, ...old } = v;
+  let { rev } = await a('register', { nick: 'deftersever', pin: '482915', save: { ...save(1), vet: v } });
+  ({ rev } = await a('save', { rev, save: { ...save(2), vet: old } })); assert.deepEqual((await a('me')).save.vet, v);
+  ({ rev } = await a('save', { rev, save: { ...save(3), vet: { xp: 0, album: {} } } })); assert.equal((await a('me')).save.vet.cases, undefined, 'baştan başlayan eski sürüme eski defter dönmez');
+  ({ rev } = await a('save', { rev, save: { ...save(4), vet: v } }));
+  await a('save', { rev, save: { ...save(5), vet: { ...old, cases: {} } } }); assert.equal(Object.keys((await a('me')).save.vet.cases).length, 0);
+});
+
 test('eski sürüm cihazın kaydı öğrenilen numaraları silmez, başka kediye taşımaz', { skip }, async () => {
   const a = client(), base = { ...save(1), coat: 'gri', vet: null }; let { rev } = await a('register', { nick: 'numaraci', pin: '482915', save: { ...base, tricks: { pati: 3 }, showBest: 6 } });
   ({ rev } = await a('save', { rev, save: base })); let m = (await a('me')).save; assert.deepEqual(m.tricks, { pati: 3 }); assert.equal(m.showBest, 6);

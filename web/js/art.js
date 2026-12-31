@@ -89,6 +89,8 @@ const ICON = {
   tavuk: P('M8 24C6 10 24 2 32 12c6 9-6 18-14 16l-6 6a3 3 0 0 1-5-2 3 3 0 0 1-1-5z', '#f0b469'),
   su: P('M8 14h24l-3 20H11z', '#fff') + P('M10 20h20l-2 11H12z', '#6fd0ea') + P('M20 3q5 6 0 9-5-3 0-9z', '#6fd0ea'),
   tirmik: P('M18 4h4v20h-4z', '#ffc53d') + P('M8 23h24v5H8z', '#ef5a45') + P('M9 28h3v7H9zM18 28h4v7h-4zM28 28h3v7h-3z', '#ef5a45'),
+  rontgen: P('M5 5h30v30H5z', '#173640') + '<g stroke="#bfeefa"><path d="M20 10v20M13 14q7-4 14 0M12 20q8-4 16 0M13 26q7-4 14 0"/></g>',
+  defter: P('M8 5h24v30H8z', '#6fd0ea') + P('M13 5v30M4 12h7M4 20h7M4 28h7') + P('M19 14h8M19 20h8M23 26v0'),
   firca: P('M4 22h32v6H4z', '#6fd0ea') + P('M5 22v-8M10 22v-8M15 22v-8M20 22v-8') + P('M7 11q5-5 11 0'),
   makas: P('M8 6l12 20M32 6L20 26') + '<circle cx="14" cy="31" r="5.5" fill="#ef5a45"/><circle cx="26" cy="31" r="5.5" fill="#ef5a45"/>',
   odul: P('M12 18c-7-3-6-11 1-10 2-6 12-6 14 0 7-1 8 7 1 10 3 9-19 9-16 0z', '#ffc53d') + P('M20 26v9M14 35h12'),

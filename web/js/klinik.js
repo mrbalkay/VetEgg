@@ -31,7 +31,7 @@ export const TASKS = {
 const POOL = [['feed', 2], ['brush', 1], ['play', 2], ['clean', 2], ['check', 1], ['catch', 15]];
 const WAIT = 3 * 60e3, SOON = 60e3, ROOM = 3;
 
-const blank = () => ({ xp: 0, album: {}, queue: [], next: 0, day: '', tasks: [], n: {}, got: [], gift: false, stamps: 0, best: 0 });
+const blank = () => ({ xp: 0, album: {}, queue: [], next: 0, day: '', tasks: [], n: {}, got: [], gift: false, stamps: 0, best: 0, cases: {} });
 const int = (v, hi = 1e9) => Number.isFinite(v) ? Math.floor(Math.min(hi, Math.max(0, v))) : 0;
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 
@@ -39,7 +39,7 @@ export const levelOf = s => LEVELS.findLast(l => s.vet.xp >= l.xp);
 export const nextLevel = s => LEVELS[levelOf(s).n] ?? null;
 export const illsFor = n => Object.keys(E.ILLNESSES).filter(id => (E.ILLNESSES[id].from ?? 1) <= n);
 export function unlocks(n) {
-  return [...Object.values(E.ILLNESSES).filter(i => i.from === n).map(i => `Yeni hastalık: ${i.name}`), ...Object.values(E.EXTRAS).filter(i => i.from === n).map(i => `Dükkânda: ${i.name}`),
+  return [...Object.values(E.TOOLS).filter(t => t.from === n).map(t => `Yeni alet: ${t.name}`), ...Object.values(E.ILLNESSES).filter(i => i.from === n).map(i => `Yeni hastalık: ${i.name}`), ...Object.values(E.EXTRAS).filter(i => i.from === n).map(i => `Dükkânda: ${i.name}`),
     ...(PATIENTS.some(p => p.from === n && n > 1) ? [`${PATIENTS.filter(p => p.from === n).length} yeni hasta`] : [])];
 }
 
@@ -48,6 +48,7 @@ export function ready(s, now, today, rnd = Math.random) {
   const d = s.vet && typeof s.vet === 'object' ? s.vet : {}, v = s.vet = blank();
   for (const k of ['xp', 'stamps', 'best']) v[k] = int(d[k]);
   for (const p of PATIENTS) if (own(d.album ?? {}, p.id)) v.album[p.id] = Math.max(1, int(d.album[p.id], 3));
+  for (const id in E.ILLNESSES) if (own(d.cases ?? {}, id) && int(d.cases[id])) v.cases[id] = int(d.cases[id], 9999);
   if (Array.isArray(d.queue)) for (const q of d.queue) if (patient(q?.id) && (q.ill === null || own(E.ILLNESSES, q.ill)) && !v.queue.some(x => x.id === q.id) && v.queue.length < ROOM) v.queue.push({ id: q.id, ill: q.ill });
   v.next = Number.isFinite(d.next) ? d.next : 0;
   if (Array.isArray(d.tasks)) v.tasks = d.tasks.filter(t => Array.isArray(t) && own(TASKS, t[0]) && int(t[1]) > 0).slice(0, 3).map(([k, n]) => [k, int(n, 99)]);
@@ -79,8 +80,8 @@ export function tick(s, now, today, rnd = Math.random) {
 function arrive(s, rnd) {
   const v = s.vet, n = levelOf(s).n, seen = p => v.album[p.id] ?? 0, free = PATIENTS.filter(p => p.from <= n && !v.queue.some(q => q.id === p.id));
   const low = Math.min(...free.map(seen)), pick = free.filter(p => seen(p) === low), p = pick[Math.floor(rnd() * pick.length)];
-  // Hiç hasta görmemiş oyuncuya kolay bir vaka gelir. Sonra ara sıra yalnızca kontrole gelen olur.
-  const all = illsFor(n), fresh = all.filter(id => E.ILLNESSES[id].from === n), ill = !Object.keys(v.album).length && !v.queue.length ? 'pire' : rnd() < .12 ? null : rnd() < .4 && fresh.length ? fresh[0] : all[Math.floor(rnd() * all.length)];
+  // Hiç hasta görmemiş oyuncuya kolay bir vaka gelir. Sonra ara sıra yalnızca kontrole gelen olur, defterde olmayan hastalık daha sık gelir.
+  const all = illsFor(n), fresh = all.filter(id => !v.cases[id]), ill = !Object.keys(v.album).length && !v.queue.length ? 'pire' : rnd() < .12 ? null : rnd() < .5 && fresh.length ? fresh[Math.floor(rnd() * fresh.length)] : all[Math.floor(rnd() * all.length)];
   v.queue.push({ id: p.id, ill });
 }
 
@@ -97,9 +98,11 @@ export function heal(s, id, wrong, now) {
   const v = s.vet, i = v.queue.findIndex(q => q.id === id); if (i < 0) return null;
   const { ill } = v.queue[i], stars = Math.max(1, 3 - wrong), fresh = !v.album[id], full = v.queue.length === ROOM, lv = levelOf(s).n;
   v.queue.splice(i, 1); v.album[id] = Math.min(3, (v.album[id] ?? 0) + 1); if (full) v.next = now + WAIT; if (!v.queue.length) v.next = Math.min(v.next, now + SOON);
-  const coins = (ill ? 8 + lv : 5) + stars * 2 + (fresh ? 10 : 0); s.coins += coins; count(s, 'heal');
-  return { stars, fresh, coins, ...gain(s, (ill ? 6 : 3) + stars * 3) };
+  const coins = (ill ? 8 + lv : 5) + stars * 2 + (fresh ? 10 : 0); s.coins += coins; count(s, 'heal'); const page = noted(s, ill);
+  return { stars, fresh, page, coins, ...gain(s, (ill ? 6 : 3) + stars * 3 + (page ? 5 : 0)) };
 }
+// Hastalık defteri: iyileştirilen her hastalık bir sayfa açar. Yeni sayfaysa true döner.
+export function noted(s, ill) { if (!own(E.ILLNESSES, ill)) return false; const c = s.vet.cases, is = !c[ill]; c[ill] = (c[ill] ?? 0) + 1; return is; }
 
 export function gain(s, n) { const was = levelOf(s).n; s.vet.xp += n; const lv = levelOf(s).n; return { xp: n, up: lv > was ? lv : 0 }; }
 export function count(s, kind, n = 1) { s.vet.n[kind] = kind === 'catch' ? Math.max(s.vet.n[kind], n) : s.vet.n[kind] + n; }

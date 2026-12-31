@@ -182,6 +182,16 @@ export const shiny = (c, rough = .35) => new T.MeshStandardMaterial({ color: c, 
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); return o; };
 const tube = (pts, r, m, seg = 16) => mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), seg, r, 6), m);
 
+/* ---------- Röntgen gereçleri: bütün kediler aynı biçimleri kullanır ---------- */
+let BONES = null; const UP = new T.Vector3(0, 1, 0);
+function boneKit() {
+  // Kemik kenarda parlak, ortada saydamdır; üst üste gelen kemikler aydınlanır (blending 2: toplayarak karıştır).
+  const glow = (color, lo, hi) => new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: 2, uniforms: { c: { value: new T.Color(color) }, k: { value: new T.Vector2(lo, hi) } },
+    vertexShader: 'varying vec3 n, v; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); n = normalMatrix * normal; v = -p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform vec3 c; uniform vec2 k; varying vec3 n, v; void main() { float e = 1. - abs(dot(normalize(n), normalize(v))); gl_FragColor = vec4(c, mix(k.x, k.y, e * e)); }' });
+  return { bone: glow('#d8f2ff', .22, .85), hot: glow('#ffb347', .8, 1), arch: new T.TorusGeometry(.17, .022, 8, 20, 2), ghost: glow('#2f86b8', .1, .5), metal: new T.MeshBasicMaterial({ color: '#ffffff' }), dark: new T.MeshBasicMaterial({ color: '#0b2a3f' }), rod: new T.CylinderGeometry(1, 1, 1, 12), ball: new T.SphereGeometry(1, 20, 14), vert: new T.SphereGeometry(.058, 12, 8), rib: new T.TorusGeometry(1, .075, 8, 40), eye: new T.TorusGeometry(.105, .022, 8, 28), tooth: new T.ConeGeometry(.018, .05, 6), button: new T.CylinderGeometry(.095, .095, .03, 28).rotateX(PI / 2), hole: new T.CylinderGeometry(.014, .014, .02, 10).rotateX(PI / 2) };
+}
+
 /* ---------- Kedi ---------- */
 export class Cat {
   constructor({ coat, stage }) {
@@ -217,6 +227,7 @@ export class Cat {
     this.neck = new T.Group(); this.pose.add(this.neck); this.headG = new T.Group(); this.neck.add(this.headG); this.headG.scale.setScalar(hs); add('head', S.head, head, this.headG);
     this.legs = [-1, 1].map(d => { const g = add(d < 0 ? 'legL' : 'legR', S.leg, limb, this.pose, { shells: .6 }); g.position.set(d * .19, .77, .4); return g; });
     [-1, 1].forEach(d => { const g = add(d < 0 ? 'pawL' : 'pawR', S.paw, foot, this.pose, { shells: .55 }); g.position.set(d * .47, .1, .36); g.rotation.y = d * .4; });
+    this.hind = [-1, 1].map(d => { const g = add(d < 0 ? 'hindL' : 'hindR', S.leg, limb, this.pose, { shells: .6 }); g.visible = false; return g; }); // yürürken görünür
     add('tail', S.tail, tail, this.pose, { shells: .8, moving: true }).position.set(0, .16, -.5);
     this.ears = [-1, 1].map(d => { const g = add(d < 0 ? 'earL' : 'earR', S.ear, ear, this.headG, { shells: .5 }); g.position.set(d * .36, .36, -.02); g.rotation.set(-.08, d * .35, -d * .38); g.scale.x = d; g.userData.z = -d * .38; return g; });
 
@@ -233,7 +244,7 @@ export class Cat {
     const wm = new T.MeshBasicMaterial({ color: k.tuxedo ? '#ffffff' : '#fffdf6', transparent: true, opacity: .85 });
     for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const a = onFace(d * .17, -.17 - i * .04); this.headG.add(tube([a, new T.Vector3(d * .42, a.y + .05 - i * .035, a.z - .02), new T.Vector3(d * .72, a.y + .05 - i * .09, a.z - .2)], .004, wm, 10)); }
 
-    this.look = null; this.mode = 'idle'; this.mood = 'normal'; this.p = { yaw: 0, pitch: 0, roll: 0, squat: 0, lid: 0, happy: 0, bend: 0, sleep: 0, jaw: 0, lick: 0, squash: 0, vs: 0, paw: [0, 0], ear: [0, 0], curl: 0, round: 0, turn: 0, lean: 0 };
+    this.look = null; this.mode = 'idle'; this.mood = 'normal'; this.p = { yaw: 0, pitch: 0, roll: 0, squat: 0, walk: 0, gait: 0, rear: 0, lid: 0, happy: 0, bend: 0, sleep: 0, jaw: 0, lick: 0, squash: 0, vs: 0, paw: [0, 0], ear: [0, 0], curl: 0, round: 0, turn: 0, lean: 0 };
     this.t = random() * 9; this.next = { blink: 2, ear: 3, glance: 2 }; this.glance = [0, 0]; this.hops = []; this.heading = 0; this.mess = 0;
     this.sync(0);
   }
@@ -250,18 +261,42 @@ export class Cat {
       if (look) { (look === 'cicek' || look === 'kep' ? this.headG : this.bodyG).add(g); this.wear = g; g.traverse(o => { o.castShadow = true; }); }
     }
     if (ill !== this.ill) {
-      this.ill = ill; this.nose.material.color.set(ill === 'nezle' || ill === 'alerji' ? '#e8323a' : '#ff7f88'); this.sign?.removeFromParent(); this.sign = null; this.drip?.removeFromParent(); this.fleas?.removeFromParent(); this.drip = this.fleas = null;
+      this.ill = ill; this.wet = 1; this.nose.material.color.set(ill === 'nezle' || ill === 'alerji' ? '#e8323a' : '#ff7f88'); this.sign?.removeFromParent(); this.sign = null; this.drip?.removeFromParent(); this.fleas?.removeFromParent(); this.drip = this.fleas = null;
       if (ill === 'nezle') { this.drip = mesh(new T.SphereGeometry(.03, 14, 10), new T.MeshStandardMaterial({ color: '#9fe0f5', roughness: .1, transparent: true, opacity: .85 })); this.headG.add(this.drip); }
       if (ill === 'kulak') { this.sign = new T.Group(); const m = shiny('#3b2416', .9); for (const [x, y] of [[-.02, .12], [.04, .07], [-.05, .05], [.02, .17]]) this.sign.add(mesh(new T.SphereGeometry(.022, 8, 6), m, x, y, .11)); this.ears[1].add(this.sign); }
       if (ill === 'goz') { this.sign = new T.Group(); const w = mesh(new T.SphereGeometry(1, 20, 14), new T.MeshStandardMaterial({ color: '#ff5a66', transparent: true, opacity: .42, roughness: .3 }), .272, .03, .456); w.scale.set(.178, .192, .102); const d = mesh(new T.SphereGeometry(.032, 12, 10), new T.MeshStandardMaterial({ color: '#bfeefa', roughness: .1 }), .3, -.17, .5); d.scale.y = 1.7; this.sign.add(w, d); this.headG.add(this.sign); }
       if (ill === 'pati') { this.sign = new T.Group(); const d = mesh(new T.ConeGeometry(.025, .2, 8), shiny('#6b3f1d', .7), .02, .2, .2); d.rotation.set(.5, 0, -.4); const r = mesh(new T.SphereGeometry(.06, 12, 10), shiny('#ff6b6b', .7), 0, .115, .15); r.scale.y = .4; this.sign.add(d, r); this.pawR.group.add(this.sign); }
       if (ill === 'pire') { this.fleas = new T.Group(); const m = shiny('#1b1412', .4), g = new T.SphereGeometry(.022, 8, 6); for (let i = 0; i < 9; i++) { const f = mesh(g, m); f.userData.p = [random() * 9, (random() - .5) * 1.1, .25 + random() * .75]; this.fleas.add(f); } this.pose.add(this.fleas); }
     }
-    if (ill === 'tuy') mess = max(mess, .85);
+    this.fault(); if (ill === 'tuy') mess = max(mess, .85);
     if (mess > this.mess + .12 || mess < this.mess - .4) { this.mess = mess; for (const f of this.furs) f.setMess(mess); }
   }
+  // İskelet yalnızca röntgen kamerasında (1. katman) görünür. Kemikler kedinin parçalarına bağlıdır, onunla kıpırdar.
+  bones() {
+    if (this.xr) return; this.xr = {}; const S = getShapes(), B = BONES ??= boneKit(), bone = (g, geo, x = 0, y = 0, z = 0, m = B.bone) => { const o = mesh(geo, m, x, y, z); o.layers.set(1); g.add(o); return o; };
+    const rod = (g, a, b, r) => { const p = new T.Vector3(...a), q = new T.Vector3(...b), o = bone(g, B.rod); o.position.copy(p).lerp(q, .5); o.scale.set(r, p.distanceTo(q), r); o.quaternion.setFromUnitVectors(UP, q.sub(p).normalize()); for (const e of [a, b]) bone(g, B.ball, ...e).scale.setScalar(r * 1.45); return o; };
+    for (const k of ['head', 'body', 'legL', 'legR', 'pawL', 'pawR', 'earL', 'earR']) bone(this[k].group, S[k.replace(/[LR]$/, '')], 0, 0, 0, B.ghost);
+    const h = this.headG; bone(h, B.ball, 0, .1, -.06).scale.set(.43, .29, .4); bone(h, B.ball, 0, -.12, .24).scale.set(.19, .12, .2); for (const d of [-1, 1]) { const o = bone(h, B.arch, d * .24, -.02, .16); o.rotation.set(.1, d * .5, d > 0 ? -.9 : PI + .9); } for (const d of [-1, 1]) { { const o = bone(h, B.eye, d * .19, .05, .32); o.rotation.set(0, d * .45, d * -.3); o.scale.set(1.15, 1.3, 1); } rod(h, [d * .06, -.32, .34], [d * .27, -.2, .06], .03); for (let i = 0; i < 3; i++) bone(h, B.tooth, d * (.03 + i * .045), -.235, .42 - i * .02).scale.set(1, i === 1 ? 1.7 : 1, 1); }
+    const b = new T.Group(); b.position.set(0, -.3, .1); this.bodyG.add(b); for (let i = 0; i < 9; i++) bone(b, B.vert, 0, 1.28 - i * .125, -.1 - sin(i / 8 * PI) * .12); for (let i = 0; i < 5; i++) { const r = bone(b, B.rib, 0, 1.08 - i * .105, .02); r.rotation.x = PI / 2 + .25; r.scale.set(.27 + sin(i / 4 * PI * .8) * .1, .24, 1); } rod(b, [0, 1.06, .27], [0, .74, .33], .028);
+    for (const d of [-1, 1]) { const o = bone(b, B.rib, d * .15, .3, 0); o.scale.set(.14, .17, 1); o.rotation.set(.3, d * .5, 0); rod(b, [d * .2, .3, .02], [d * .43, .34, .22], .042); rod(this.pose, [d * .44, .36, .3], [d * .46, .12, .22], .036); }
+    this.legs.forEach((g, i) => { rod(g, [0, -.04, 0], [0, -.31, .01], .04); if (i) { this.xr.ok = new T.Group(); this.xr.broken = new T.Group(); g.add(this.xr.ok, this.xr.broken); rod(this.xr.ok, [0, -.35, .01], [0, -.6, .03], .034); rod(this.xr.broken, [.01, -.35, .01], [-.045, -.45, .02], .034); rod(this.xr.broken, [.07, -.485, .02], [0, -.6, .03], .034); for (const [x, y, r] of [[.09, -.42, .016], [-.085, -.5, .014], [.015, -.468, .02]]) bone(this.xr.broken, B.ball, x, y, .03).scale.setScalar(r); this.xr.broken.traverse(o => { if (o.material) o.material = B.hot; }); } else rod(g, [0, -.35, .01], [0, -.6, .03], .034); for (let k = -1; k < 2; k++) rod(g, [k * .035, -.63, .07], [k * .055, -.67, .17], .015); });
+    for (const q of [this.pawL, this.pawR]) for (let k = -1; k < 2; k++) rod(q.group, [k * .04, 0, -.05], [k * .065, -.02, .15], .018);
+    this.xr.tail = Array.from({ length: 9 }, () => bone(this.pose, B.vert)); for (const o of this.xr.tail) o.scale.setScalar(.6);
+    this.xr.button = new T.Group(); this.xr.button.position.set(0, .56, .34); bone(this.xr.button, B.button, 0, 0, 0, B.metal); for (const [x, y] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) bone(this.xr.button, B.hole, x * .028, y * .028, .02, B.dark); this.pose.add(this.xr.button); this.fault();
+  }
+  fault() { const x = this.xr; if (!x) return; x.broken.visible = this.ill === 'kirik'; x.ok.visible = this.ill !== 'kirik'; x.button.visible = this.ill === 'yutma'; }
+  // Sargı: 0 açık, 1 tam sarılı
+  wrap(n) {
+    if (!this.cast && n > 0) { this.cast = new T.Group(); const m = shiny('#ffffff', .9), e = shiny('#ffe3e0', .9); for (let i = 0; i < 9; i++) { const o = mesh(new T.TorusGeometry(.155, .042, 10, 28), i % 3 ? m : e, 0, -.6 + i * .048, .01); o.rotation.set(PI / 2 + (i % 2 ? .12 : -.12), 0, 0); o.castShadow = true; this.cast.add(o); } this.legs[1].add(this.cast); }
+    this.cast?.children.forEach((o, i) => { o.visible = i < Math.round(n * 9); });
+  }
   hop(to, high = .35, time = .42) { this.hops.push({ to, high, time, t: 0 }); }
-  goTo(x, z, y = 0) { const p = this.root.position, last = this.hops.at(-1)?.to ?? p, d = hypot(x - last.x, z - last.z); if (d < .08 && abs(p.y - y) < .01) return; const n = Math.max(1, Math.ceil(d / .8)); for (let i = 1; i <= n; i++) this.hop({ x: last.x + (x - last.x) * i / n, z: last.z + (z - last.z) * i / n, y: i === n ? y : 0 }, i === n && y ? .5 : .28, .34); }
+// Yürüyerek gider. Kum kabı gibi yüksek yere son adımda atlar, oradan inerken önce yere atlar.
+  goTo(x, z, y = 0, speed = 1.25) {
+    const p = this.root.position, last = this.hops.at(-1)?.to ?? p, dx = x - last.x, dz = z - last.z, d = hypot(dx, dz); if (d < .08 && abs(p.y - y) < .01) return;
+    const face = Math.atan2(dx, dz), on = k => ({ x: last.x + dx * k, z: last.z + dz * k }), jump = min(.6, d * .5) / (d || 1), up = (last.y ?? 0) > .03, a = up ? jump : 0, b = y ? 1 - jump : 1;
+    if (up) this.hops.push({ to: on(a), high: .22, time: .34, t: 0, face }); if (b > a) this.hops.push({ to: on(b), walk: speed, t: 0, face }); if (y) this.hops.push({ to: { x, z, y }, high: .26, time: .38, t: 0, face });
+  }
   get busy() { return this.hops.length > 0 || !!this.act; }
   // Öğrenilmiş numara: kısa bir hareket, bitince kendiliğinden eski duruşuna döner
   trick(name) { if (name === 'zipla') { const p = this.root.position; this.p.vs -= 2; return this.hop({ x: p.x, z: p.z }, 1.05, .7); } this.act = { name, t: 0, len: { pati: 1.1, selam: 1.7, yat: 1.7, don: 1 }[name] }; }
@@ -270,20 +305,24 @@ export class Cat {
     if (a.name === 'pati') p.paw[1] = .8 * e; else if (a.name === 'selam') p.paw[1] = (1.05 + .22 * sin(a.t * 17)) * e; else if (a.name === 'yat') p.lie = e; else p.spin = k * k * (3 - 2 * k) * PI * 2;
     if (k >= 1) { this.act = null; p.lie = p.spin = 0; }
   }
+  stride(d) { const p = this.p, n = Math.floor(p.gait * 4); p.gait += d; if (Math.floor(p.gait * 4) > n) this.onStep?.(); }
   boing(v = 1) { this.p.vs += v * 3.2; }
   swat(i, amount = 1) { this.p.paw[i] = amount; this.pawT = .22; }
   skins() { return this.furs.map(f => f.skin); }
 
   update(dt, night) {
-    const p = this.p, t = this.t += dt, eat = this.mode === 'eat', sleep = this.mode === 'sleep', sad = this.mood === 'sad' || this.mood === 'sick';
-    // Zıplayarak yürür
-    const h = this.hops[0]; let air = 0;
-    if (h) {
-      if (!h.from) { h.from = this.root.position.clone(); const dx = h.to.x - h.from.x, dz = h.to.z - h.from.z; if (hypot(dx, dz) > .05) this.heading = clamp(Math.atan2(dx, dz + .5), -1.1, 1.1); }
+    const p = this.p, t = this.t += dt, eat = this.mode === 'eat', sleep = this.mode === 'sleep' && !this.hops.length, sad = this.mood === 'sad' || this.mood === 'sick';
+    const h = this.hops[0]; let air = 0; const was = p.turn;
+    if (h?.walk) { // adım sayısı gidilen yola bağlıdır: pati yerde kaymaz
+      const o = this.root.position, dx = h.to.x - o.x, dz = h.to.z - o.z, d = hypot(dx, dz); this.heading = h.face; const ready = max(0, cos(wrap(h.face - p.turn))) ** 2, v = h.walk * (.45 + .55 * this.size) * min(1, .3 + d * 2.2) * min(1, .25 + (h.t += dt) * 2) * ready, go = min(d, v * dt);
+      if (d > 1e-4) { o.x += dx / d * go; o.z += dz / d * go; } o.y = ease(o.y, 0, 14, dt); this.stride(go / (.8 * this.size)); if (d - go < .012) { this.hops.shift(); if (!this.hops.length) { o.y = 0; if (!h.to.x && !h.to.z) this.heading = 0; } }
+    } else if (h) {
+      if (!h.from) { h.from = this.root.position.clone(); const dx = h.to.x - h.from.x, dz = h.to.z - h.from.z; if (h.face !== undefined) this.heading = h.face; else if (hypot(dx, dz) > .05) this.heading = clamp(Math.atan2(dx, dz + .5), -1.1, 1.1); }
       h.t = min(1, h.t + dt / h.time); air = sin(h.t * PI); this.root.position.set(h.from.x + (h.to.x - h.from.x) * h.t, h.from.y + ((h.to.y ?? 0) - h.from.y) * h.t + air * h.high, h.from.z + (h.to.z - h.from.z) * h.t);
       if (h.t === 1) { this.hops.shift(); this.p.vs -= 2.6; this.onLand?.(); if (!this.hops.length) this.root.position.y = h.to.y ?? 0; }
     } else if (!this.stay) this.heading = ease(this.heading, 0, 3, dt);
-    p.turn = ease(p.turn, this.heading, 9, dt);
+    p.turn = wrap(p.turn + wrap(this.heading - p.turn) * (1 - Math.exp(-(h?.walk || abs(wrap(this.heading - p.turn)) > .9 ? 5.5 : 9) * dt))); const spun = abs(wrap(p.turn - was));
+    p.walk = ease(p.walk, h?.walk || this.up ? 1 : 0, h?.walk ? 9 : 6, dt); if (p.walk > .05) this.stride(spun * .16); p.rear = ease(p.rear, this.rear ?? 0, 6, dt);
     // Yaylanma
     p.vs += (-p.squash * 170 - p.vs * 11) * dt; p.squash = clamp(p.squash + p.vs * dt, -.25, .25);
 
@@ -296,7 +335,7 @@ export class Cat {
     let yaw = this.glance[0], pitch = -this.glance[1], gx = 0, gy = 0;
     if (this.look) { const o = this.neck.getWorldPosition(V1), dx = this.look.x - o.x, dy = this.look.y - o.y, dz = max(.35, this.look.z - o.z); yaw = clamp(Math.atan2(dx, dz) - p.turn, -.62, .62); pitch = clamp(-Math.atan2(dy, hypot(dx, dz)), -.45, .22); gx = clamp(dx * .3, -.2, .2); gy = clamp(dy * .25, -.16, .16); }
     if (sad) pitch += .22;
-    p.bend = ease(p.bend, eat ? this.dip ?? 1 : 0, 6, dt); p.sleep = ease(p.sleep, sleep ? 1 : 0, 2.6, dt);
+    p.bend = ease(p.bend, eat ? this.dip ?? 1 : this.nod ?? 0, 6, dt); p.sleep = ease(p.sleep, sleep ? 1 : 0, 2.6, dt);
     const awake = 1 - p.sleep, calm = 1 - p.bend;
     p.yaw = ease(p.yaw, yaw * awake * calm, this.look ? 9 : 4, dt); p.pitch = ease(p.pitch, pitch * awake * calm, this.look ? 9 : 4, dt); p.roll = ease(p.roll, (this.tilt ?? 0) * awake, 5, dt);
     p.happy = ease(p.happy, this.mood === 'happy' || eat ? 1 : 0, 12, dt); const shut = sleep ? 1 : this.mood === 'happy' || (eat && this.chewing) ? 1 : this.blink > 0 ? 1 : sad ? .28 : 0;
@@ -305,20 +344,27 @@ export class Cat {
     p.jaw = ease(p.jaw, this.jaw ?? 0, 22, dt); p.lick = ease(p.lick, this.licking ? .5 + .5 * sin(t * 13) : 0, 18, dt);
     this.pawT = max(0, (this.pawT ?? 0) - dt); for (const i of [0, 1]) { if (!this.pawT) p.paw[i] = ease(p.paw[i], 0, 7, dt); p.ear[i] = ease(p.ear[i], 0, 7, dt); }
     p.squat = ease(p.squat, this.squat ?? 0, 5, dt); p.round = ease(p.round, this.ill === 'mide' || this.ill === 'parazit' ? 1 : 0, 3, dt); p.lean = ease(p.lean, this.leanTo ?? 0, 5, dt);
-    this.actTick(dt); this.sync(air);
+    if (this.ill === 'kirik') p.paw[1] = max(p.paw[1], .2); this.actTick(dt); this.sync(air);
   }
   sync(air) {
     const p = this.p, t = this.t, b = p.bend, z = max(p.sleep, (p.lie ?? 0) * .85), breath = sin(t * (z > .5 ? 1.5 : 2.6)) * (z > .5 ? .026 : .013), sq = p.squash - air * .06;
-    this.root.rotation.y = p.turn + (p.spin ?? 0); this.pose.rotation.z = -p.lean * .12 + p.squat * sin(t * 38) * .006; const q = p.squat;
+    this.root.rotation.y = p.turn + (p.spin ?? 0); this.pose.rotation.z = -p.lean * .12 + p.squat * sin(t * 38) * .006; const q = p.squat; this.pose.rotation.x = -q * .13 + p.rear * .1;
+    // Kedi yürüyüşü: sol arka, sol ön, sağ arka, sağ ön. Pati yolun çoğunda yerdedir, sonra kalkıp öne geçer.
+    const w = p.walk * (1 - z) * (1 - b), beat = p.gait * PI * 2, foot = o => { const u = ((p.gait + o) % 1 + 1) % 1; if (u < .68) return [.44 - .88 * u / .68, 0]; const v = (u - .68) / .32; return [-.44 + .88 * (v * v * (3 - 2 * v)), sin(v * PI)]; };
+    this.pose.rotation.z += w * sin(beat) * .028; this.pose.position.y = w * (cos(beat * 2) * .014);
     this.pose.scale.set(this.size * (1 - sq * .5), this.size * (1 + sq), this.size * (1 - sq * .5));
-    this.bodyG.rotation.x = b * .4 + z * .2; const fat = 1 + p.round * .12; this.bodyG.scale.set((1 + breath * .8 + z * .1) * fat, 1 + breath - z * .28 - q * .17, (1 + breath + z * .1) * fat); this.bodyG.position.y = .3 - z * .08;
+    this.bodyG.rotation.x = b * .4 + z * .2; const fat = 1 + p.round * .12; this.bodyG.scale.set((1 + breath * .8 + z * .1) * fat, 1 + breath - z * .28 - q * .17, (1 + breath + z * .1) * fat); this.bodyG.position.y = .3 - z * .08; if (w > .001) { this.bodyG.rotation.x += w * 1.2; this.bodyG.rotation.y = w * sin(beat) * .06; this.bodyG.position.y += w * .43; this.bodyG.scale.x *= 1 - w * .2; this.bodyG.scale.z *= 1 - w * .2; } else this.bodyG.rotation.y = 0; this.bodyG.position.z = -.1 - w * .22;
     const chew = b * p.jaw * .05;
-    this.neck.position.set(p.lean * .05, 1.52 + breath * .8 - b * .8 - z * .96 - q * .2 - chew + this.headSize * .06 - .06, 0.17 + b * .5 + z * .52);
+    this.neck.position.set(p.lean * .05, 1.52 + breath * .8 - b * .8 - z * .96 - q * .2 - chew + this.headSize * .06 - .06 - w * (.17 - cos(beat * 2 + .8) * .012) + p.rear * .06, 0.17 + b * .5 + z * .52 + w * .46);
     this.headG.rotation.set(p.pitch + b * .34 + z * .12, p.yaw + z * .25, p.roll - p.lean * .2 + z * .22);
-    this.legs.forEach((g, i) => { const lift = p.paw[i]; g.rotation.set(-lift * 1.75 - z * 1.25 - b * .1, 0, (i ? -1 : 1) * lift * .25); g.position.y = .77 - z * .5 - q * .06; g.position.z = .4 + z * .12 + lift * .08; });
+    this.legs.forEach((g, i) => { const lift = p.paw[i]; g.rotation.set(-lift * 1.75 - z * 1.25 - b * .1, 0, (i ? -1 : 1) * lift * .25); g.position.y = .77 - z * .5 - q * .06; g.position.z = .4 + z * .12 + lift * .08;
+      if (w > .001) { const lame = i === 1 && this.ill === 'kirik', [a, up] = lame ? [.5 + sin(beat) * .08, .5] : foot(i ? .25 : .75); g.rotation.x = g.rotation.x * (1 - w) - a * w; g.rotation.z *= 1 - w; g.position.y = g.position.y * (1 - w) + (.75 - (1 - cos(a)) * .3 + up * .13) * w; g.position.z += w * .04; } });
+    this.hind.forEach((g, i) => { g.visible = w > .03; if (!g.visible) return; const [a, up] = foot(i ? .5 : 0); g.rotation.x = -a * .95; g.position.set((i ? 1 : -1) * (.36 - w * .15), .73 - (1 - cos(a)) * .3 + up * .11, -.5 + (1 - w) * .4); g.scale.set(1.08, .3 + .7 * w, 1.15); });
+    [this.pawL, this.pawR].forEach((f, i) => { f.group.visible = w < .85; f.group.position.set((i ? 1 : -1) * (.47 - w * .26), .1, .36 - w * .8); f.group.scale.setScalar(1 - w * .6); });
+    this.tail.group.position.set(0, .16 + w * .62, -.5 - w * .22);
     this.ears.forEach((g, i) => { g.rotation.z = g.userData.z + (i ? -1 : 1) * (p.ear[i] * sin(t * 34) * .16 + (this.mood === 'sad' || this.mood === 'sick' ? .38 : 0) * (1 - z)); });
     this.open.scale.set(.06 + p.jaw * .012, .004 + p.jaw * .055, .03); this.open.visible = p.jaw > .04; this.mouth.position.y = p.jaw * .008; this.tongue.visible = p.lick > .05; this.tongue.rotation.x = 1.1 - p.lick * 1.8;
-    if (this.drip) { const k = t * .45 % 1; this.drip.position.set(.02, -.15 - k * .14, this.nose.position.z + .03 - k * .02); this.drip.scale.setScalar(.6 + k * .8 - step(.85, 1, k)); }
+    if (this.drip) { const k = t * .45 % 1; this.drip.position.set(.02, -.15 - k * .14, this.nose.position.z + .03 - k * .02); this.drip.scale.setScalar(max(.001, (.6 + k * .8 - step(.85, 1, k)) * (this.wet ?? 1))); }
     this.fleas?.children.forEach(f => { const [o, x, y] = f.userData.p, k = (t * 1.7 + o) % 1, j = Math.floor(t * 1.7 + o); const fx = clamp(x + sin(j * 7.1 + o) * .3, -.5, .5); f.position.set(fx, y + sin(k * PI) * .28 + sin(j * 3.3) * .15, .62 - abs(fx) * .45 + (y < .7 ? .02 : -.12)); });
     this.bendTail(z, b);
   }
@@ -328,14 +374,15 @@ export class Cat {
     let x = 0, y = 0, zz = 0, az = 0, up = -.35; const ds = 1.25 / n;
     for (let i = 0; i <= n; i++) {
       const v = i / n, sway = sin(t * 1.5 * happy - v * 2.6) * .5 * v * (1 - z * .8);
-      up = -.15 + v * 2.1 * (1 - z) - z * .1 + this.p.squat * .7; az = .9 + v * 1.5 + z * v * 1.9 + sway;
+      up = -.15 + v * 2.1 * (1 - z) - z * .1 + this.p.squat * .7 + this.p.walk * (.75 - v * .55); az = .9 + v * 1.5 + z * v * 1.9 + sway;
       const cu = cos(up), dir = [sin(az) * cu, sin(up), -cos(az) * cu]; if (y < .02 && dir[1] < 0) dir[1] = 0;
       const sx = [cos(az), 0, sin(az)], sy = [dir[2] * sx[1] - dir[1] * sx[2], dir[0] * sx[2] - dir[2] * sx[0], dir[1] * sx[0] - dir[0] * sx[1]];
       for (let j = 0; j < m; j++) { const k = (i * m + j) * 3, a = R[k], c = R[k + 2], na = RN[k], nb = RN[k + 1], nc = RN[k + 2]; for (let q = 0; q < 3; q++) { P[k + q] = [x, y, zz][q] + sx[q] * a + sy[q] * c; N[k + q] = sx[q] * na + sy[q] * nc + dir[q] * nb; } }
+      if (this.xr && i % 3 === 1) this.xr.tail[(i - 1) / 3]?.position.set(x, y + .16, zz - .5);
       x += dir[0] * ds; y += dir[1] * ds; zz += dir[2] * ds;
     }
     f.pos.needsUpdate = f.nor.needsUpdate = true;
   }
   dispose() { for (const f of this.furs) f.dispose(); this.root.removeFromParent(); }
 }
-const V1 = new T.Vector3();
+const V1 = new T.Vector3(), wrap = a => Math.atan2(sin(a), cos(a));

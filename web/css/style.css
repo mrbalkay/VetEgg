@@ -178,3 +178,7 @@ summary { padding: 10px 0; font-weight: 700; cursor: pointer; }
 #call { position: absolute; top: 14px; left: 50%; translate: -50% 0; width: max-content; max-width: 94%; padding: 6px 24px 8px; background: #fff; border: var(--line); border-radius: 20px; text-align: center; line-height: 1.1; visibility: hidden; pointer-events: none; } #call.on { visibility: visible; animation: grow .3s both; } #call strong { display: block; font-size: 34px; font-weight: 800; } #call small { font-size: 17px; font-weight: 700; }
 #crowd { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; gap: 2px; pointer-events: none; } #crowd > * { width: min(19%, 92px); height: auto; } #crowd.hop > * { animation: hop .4s 2; } #crowd.hop > :nth-child(2n) { animation-delay: .12s; }
 @media (max-height: 520px) { #call { left: 12px; translate: none; max-width: 34%; padding: 4px 14px 6px; } #call strong { font-size: 24px; } #call small { font-size: 14px; } #crowd { justify-content: flex-end; right: 10px; bottom: 2px; } #crowd > * { width: 60px; } }
+
+/* Röntgen düğmesi satırı doldurur; hastalık defteri */
+#tool-rontgen { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; font-size: 17px; letter-spacing: 0; } #tool-rontgen .icon { margin: 0; }
+.cases li { align-items: flex-start; } .cases small { display: block; line-height: 1.25; margin-top: 2px; } .cases .off { opacity: .6; align-items: center; }

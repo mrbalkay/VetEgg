@@ -100,3 +100,15 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Bakım:** "Tara" düğmesi "Bakım" oldu: tarama, diş fırçalama, tırnak kesme. Diş ve tırnak ihtiyacı balonda söylenir, yapılmaması hasta etmez. Tırmalama direği tırnağın uzamasını yarıya indirir.
 - **Öğrettiği:** kediye insan macunu sürülmez; tırnağın yalnızca şeffaf ucu kesilir; kedi bağırarak değil ödülle öğrenir.
 - **Kayıt:** `plaque`, `claws`, `tricks`, `showBest` kediye özeldir. Eski sürüm bir cihaz numaraları göndermezse sunucu aynı kedininkini korur.
+
+## Sürüm 8: Röntgen, elle tedavi, hastalık defteri, gerçekçi kum
+
+- **Röntgen:** ikinci seviyede açılan muayene aleti. Çerçeve kafa, karın ve kalça üstünde gezdirilir, içinden kedinin kendi iskeleti görünür. Işın bir oyun canlandırmasıdır.
+- **Yeni hastalıklar:** Kırık bacak (2. seviye, kedi topallar) ve Yuttuğu cisim (4. seviye, midede düğme görünür).
+- **Elle tedavi:** tedavi seçilince iş oyuncunun elinde yapılır: silme, damlatma, ilaç sürme, bandaj sarma, dikeni cımbızla çekme, düğmeyi kıskaçla çıkarma. Vazgeçilirse muayeneye dönülür, ceza yoktur.
+- **Hastalık defteri:** iyileştirilen her hastalık bir sayfa açar, ilk sayfa 5 deneyim verir. Henüz görülmemiş hastalıklar daha sık gelir. `vet.cases` içinde durur, eski bir cihaz göndermezse sunucu korur.
+- **Kum:** kum inip kalkan bir yüzeydir. Kedi kabın içine girer, koklar, sırayla iki patisiyle çukur açar, olduğu yerde dönüp çömelir. Çiş çukurdaki kumu yavaşça koyultur, kaka parça parça düşer. Sonra dönüp koklar, kenardaki kumu çukura çeker, tümsek kalır, patisini silkeler. Tırmık da aynı kumda iz bırakır.
+- **Yarıda kesilirse:** kum kayıttaki son duruma göre çizilir, hiçbir şey kaybolmaz.
+- **Yürüyüş:** kedi zıplayarak değil dört ayak üstünde yürür: sol arka, sol ön, sağ arka, sağ ön. Adım, gidilen yola bağlıdır, pati yerde kaymaz. Gövde yere paralel olur, kuyruk kalkar. Yalnızca kum kabına girip çıkarken atlar. Bacağı kırık kedi patisini havada tutar.
+- **Tırmalama:** her odada basit bir tırmalama tahtası vardır, satın alınan direk onun yerine geçer. Kedi 45-90 saniyede bir, boştaysa gidip tırmalar; tahtaya dokununca hemen gider. Tırnak hesabını değiştirmez, yalnızca davranıştır.
+- **Oda:** evde kamera daha geniş bakar, iş başlayınca kediye yaklaşır.
