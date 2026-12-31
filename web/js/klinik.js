@@ -133,5 +133,11 @@ export function endRain(s, score, paid = 0) {
   const v = s.vet, record = score > v.best, extra = Math.min(12, Math.floor(score / 4)); v.best = Math.max(v.best, score); s.coins += extra; count(s, 'catch', score);
   return { ok: true, score, record, coins: paid + extra, ...gain(s, Math.min(6, Math.floor(score / 6))) };
 }
+// Kedi gösterisi: bedeli (enerji) startShow'da ödenir. score: zamanında yapılan numara sayısı.
+export function endShow(s, score) {
+  score = Math.max(0, Math.min(E.SHOW, score));
+  const record = score > s.showBest, coins = score * 2; s.showBest = Math.max(s.showBest, score); s.coins += coins; if (score) count(s, 'play');
+  return { ok: true, score, record, coins, ...gain(s, score) };
+}
 // Kendi kedisine yaptığı, gerçekten gereken bakım da deneyim kazandırır.
-export function cared(s, kind, r) { if (!r.ok || (kind === 'brush' || kind === 'check' ? false : !r.coins)) return { xp: 0, up: 0 }; count(s, kind); return gain(s, r.coins ? 2 : 0); }
+export function cared(s, kind, r) { if (!r.ok || (kind === 'brush' || kind === 'check' ? false : !r.coins)) return { xp: 0, up: 0 }; if (own(TASKS, kind)) count(s, kind); return gain(s, r.coins ? 2 : 0); }

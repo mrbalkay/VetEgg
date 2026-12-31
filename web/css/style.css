@@ -173,3 +173,8 @@ summary { padding: 10px 0; font-weight: 700; cursor: pointer; }
   .g3 #care { inset: auto 8px max(8px, env(safe-area-inset-bottom)); padding: 8px 12px; border: var(--line); border-radius: 18px; }
 }
 @media (orientation: portrait) and (max-width: 350px) { #dock #desk button { width: 60px; min-height: 54px; font-size: 12px; } #dock #desk .icon { width: 26px; height: 26px; } #stats { gap: 5px; padding: 5px 6px; } .stat .icon { width: 18px; height: 18px; } }
+
+/* Gösteriyi izleyen, iyileştirilmiş hastalar */
+#call { position: absolute; top: 14px; left: 50%; translate: -50% 0; width: max-content; max-width: 94%; padding: 6px 24px 8px; background: #fff; border: var(--line); border-radius: 20px; text-align: center; line-height: 1.1; visibility: hidden; pointer-events: none; } #call.on { visibility: visible; animation: grow .3s both; } #call strong { display: block; font-size: 34px; font-weight: 800; } #call small { font-size: 17px; font-weight: 700; }
+#crowd { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; gap: 2px; pointer-events: none; } #crowd > * { width: min(19%, 92px); height: auto; } #crowd.hop > * { animation: hop .4s 2; } #crowd.hop > :nth-child(2n) { animation-delay: .12s; }
+@media (max-height: 520px) { #call { left: 12px; translate: none; max-width: 34%; padding: 4px 14px 6px; } #call strong { font-size: 24px; } #call small { font-size: 14px; } #crowd { justify-content: flex-end; right: 10px; bottom: 2px; } #crowd > * { width: 60px; } }

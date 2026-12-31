@@ -22,6 +22,13 @@ export const TOYS = {
   fare: { name: 'Oyuncak fare', mutlu: 26, price: 40 },
   olta: { name: 'Tüylü olta', mutlu: 34, price: 75 },
 };
+// Numaralar parmak hareketiyle öğretilir. stage: kedinin öğrenebildiği ilk yaş.
+export const TRICKS = {
+  pati: { name: 'Pati ver', how: 'Patisine dokun', stage: 'yavru' }, zipla: { name: 'Zıpla', how: 'Parmağını yukarı kaydır', stage: 'yavru' },
+  selam: { name: 'Selam ver', how: 'Parmağını sağa sola salla', stage: 'genc' }, yat: { name: 'Yat', how: 'Parmağını aşağı kaydır', stage: 'genc' },
+  don: { name: 'Dön', how: 'Parmağınla daire çiz', stage: 'yetiskin' },
+};
+export const LEARNED = 3, SHOW = 8;
 // home: odaya konan eşya, look: kedinin taktığı aksesuar. from: hangi veteriner seviyesinde açıldığı.
 export const EXTRAS = {
   tasma: { name: 'Çıngıraklı tasma', price: 60, look: true }, minder: { name: 'Yumuşak yatak', price: 60, home: true }, bayrak: { name: 'Renkli bayraklar', price: 80, home: true, from: 2 }, fular: { name: 'Puantiyeli fular', price: 90, look: true, from: 2 },
@@ -132,7 +139,7 @@ export function newGame(now, rnd = Math.random) {
     v: 1, phase: 'egg', warmth: 0, name: '', coat: COATS[Math.floor(rnd() * COATS.length)],
     stats: { tok: 60, temiz: 90, mutlu: 70, enerji: 85, saglik: 90 },
     clock: 0, seen: now, growth: 0, coins: 20, asleep: false,
-    poops: 0, pees: 0, bladder: 40, thirst: 20, bare: false, digest: [], filth: 0, overfed: 0, tired: 0, tangle: 0,
+    poops: 0, pees: 0, bladder: 40, thirst: 20, bare: false, plaque: 20, claws: 25, tricks: {}, showBest: 0, digest: [], filth: 0, overfed: 0, tired: 0, tangle: 0,
     ill: null, nextCase: 4 + rnd() * 2, exam: null, checkup: 0, cured: 0,
     pantry: { yas: 1, tavuk: 0, sut: 0 }, toys: ['top'], extras: [], vaccines: [],
     look: '', theme: 'sari', den: [], vet: null,
@@ -171,6 +178,7 @@ export function tick(s, now, rnd = Math.random) {
   add(s, 'enerji', (s.asleep ? 25 : -2.5) * min);
   if (s.asleep && s.stats.enerji >= 100) s.asleep = false;
 
+  s.plaque = clamp(s.plaque + 2.2 * min); s.claws = clamp(s.claws + (s.extras.includes('tirmalama') ? 1.5 : 3) * min); // tırmalama direği tırnakları törpüler
   // Kum kabı: uyurken gitmez. Kap doluysa çişini tutar ve huzursuz olur. Yavrular üstünü örtmeyi bazen unutur.
   s.thirst = clamp(s.thirst + (s.asleep ? 3 : 7) * min); s.bladder = clamp(s.bladder + (s.asleep ? 3 : 9) * min);
   if (!s.asleep) {
@@ -269,6 +277,48 @@ export function brush(s) {
   if (!due) return yes(`${s.name} zaten pırıl pırıl.`);
   add(s, 'temiz', 15); add(s, 'mutlu', 5); earn(s, 3);
   return yes('Tüyleri yumuşacık oldu.', { coins: 3 });
+}
+
+export function brushTeeth(s) {
+  const b = busy(s); if (b) return b;
+  if (s.plaque < 35) return no(`${s.name} için dişler tertemiz. Biraz sonra yine bak.`);
+  s.plaque = 0; add(s, 'saglik', 4); earn(s, 5);
+  return yes('Dişleri parladı! Kedilere özel macun kullanılır, insan macunu onlara zararlıdır.', { coins: 5 });
+}
+export function clipClaws(s) {
+  const b = busy(s); if (b) return b;
+  if (s.claws < 40) return no('Tırnakları kısa, kesmeye gerek yok.');
+  s.claws = 0; add(s, 'saglik', 4); earn(s, 5);
+  return yes('Tırnakları kısaldı! Yalnızca şeffaf ucu kesilir, pembe yer canını acıtır.', { coins: 5 });
+}
+
+export const canLearn = (s, id) => has(TRICKS, id) && STAGES.indexOf(stageOf(s)) >= STAGES.findIndex(x => x.id === TRICKS[id].stage);
+export const learned = s => Object.keys(TRICKS).filter(id => s.tricks[id] >= LEARNED);
+function fit(s) {
+  const b = busy(s); if (b) return b;
+  if (s.stats.enerji < 15) return no(`${s.name} çok yorgun. Uyuması gerek.`);
+  return s.ill ? no(`${s.name} kendini iyi hissetmiyor. Önce muayene et.`) : null;
+}
+export function teach(s, id) {
+  const b = fit(s); if (b) return b;
+  if (!canLearn(s, id)) return no('Bunu öğrenmek için biraz büyümeli.');
+  const was = s.tricks[id] ?? 0, name = TRICKS[id].name;
+  add(s, 'enerji', -8); add(s, 'tok', -2); add(s, 'mutlu', 6);
+  if (was >= LEARNED) return yes(`${name}: ${s.name} hiç unutmamış!`);
+  s.tricks[id] = was + 1; earn(s, 4);
+  return yes(was + 1 < LEARNED ? `Güzel ders! ${name} için ${LEARNED - was - 1} ders kaldı.` : `${s.name} artık biliyor: ${name}! Kediler bağırınca değil, ödülle öğrenir.`, { coins: 4 });
+}
+export function startShow(s) {
+  const b = fit(s); if (b) return b;
+  if (learned(s).length < 2) return no('Gösteri için iki numara öğrenmeli.');
+  add(s, 'enerji', -15); add(s, 'tok', -4); add(s, 'mutlu', 10);
+  return yes('');
+}
+// Arka arkaya aynı numara gelmez.
+export function program(s, rnd = Math.random) {
+  const all = learned(s), list = [];
+  while (list.length < SHOW) { const pool = all.filter(id => id !== list.at(-1)); list.push(pool[Math.floor(rnd() * pool.length)]); }
+  return list;
 }
 
 export function pet(s) {
@@ -402,6 +452,8 @@ function restore(d, top) {
   s.seen = num(d.seen, 0, 0, 1e15);
   s.warmth = num(d.warmth, 0, 0, 100); s.poops = Math.floor(num(d.poops, 0, 0, 3)); s.pees = Math.floor(num(d.pees, 0, 0, 3));
   s.bladder = num(d.bladder, s.bladder, 0, 100); s.thirst = num(d.thirst, s.thirst, 0, 100); s.bare = d.bare === true && dirt(s) > 0;
+  s.plaque = num(d.plaque, s.plaque, 0, 100); s.claws = num(d.claws, s.claws, 0, 100); s.showBest = Math.floor(num(d.showBest, 0, 0, SHOW));
+  for (const id in TRICKS) { const n = Math.floor(num(d.tricks?.[id], 0, 0, LEARNED)); if (n) s.tricks[id] = n; }
   s.digest = Array.isArray(d.digest) ? d.digest.filter(Number.isFinite).slice(0, 3) : [];
   for (const k in s.pantry) s.pantry[k] = Math.floor(num(d.pantry?.[k], 0, 0, 999));
   s.toys = [...new Set(['top', ...list(d.toys, TOYS)])];

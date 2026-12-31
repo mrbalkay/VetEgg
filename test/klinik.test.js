@@ -102,3 +102,12 @@ test('en dolu kayıt sunucu sınırının altında kalır', () => {
   const s = fresh(); s.vet.xp = 99999; for (const p of K.PATIENTS) s.vet.album[p.id] = 3; K.tick(s, T0 + 1e9, DAY); s.extras = Object.keys(E.EXTRAS); let t = s; for (let i = 0; i < 3; i++) { t = E.newEgg(t, T0, true, r).state; t.phase = 'naming'; E.nameCat(t, 'Pamukkkkkkkkk'); }
   assert.ok(JSON.stringify(t).length < 12000, JSON.stringify(t).length);
 });
+
+test('hiç numara yapılmadan bırakılan gösteri oyun görevine sayılmaz', () => {
+  const s = fresh(), n = s.vet.n.play; K.endShow(s, 0); assert.equal(s.vet.n.play, n); K.endShow(s, 1); assert.equal(s.vet.n.play, n + 1);
+});
+
+test('gösteri altın, deneyim ve rekor verir; diş bakımı görev sayacını bozmaz', () => {
+  const s = fresh(), c = s.coins, xp = s.vet.xp, r = K.endShow(s, 6); assert.equal(s.coins, c + 12); assert.equal(s.vet.xp, xp + 6); assert.ok(r.record); assert.equal(K.endShow(s, 5).record, false); assert.equal(s.showBest, 6); assert.equal(K.endShow(s, 9).score, 8);
+  s.plaque = 90; const n = JSON.stringify(s.vet.n); assert.equal(K.cared(s, 'teeth', E.brushTeeth(s)).xp, 2); assert.equal(JSON.stringify(s.vet.n), n);
+});

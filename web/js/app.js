@@ -13,9 +13,9 @@ const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const panel = $('panel'), scene = $('scene'), ui = $('ui');
 let G = null, care = null, hold = false; // 3B sahne, elde tutulan iş, muayene panelini açık say
 let s, code = '', accTab = 'register', open = null, note = '', result = null, sure = false, ask = null, said = '', saidUntil = 0, mood = '', moodUntil = 0, drawn = '', stage = '';
-let visit = null, game = null, last = null, risen = 0, late = null; // klinikteki hasta, süren mini oyun, son oyunun sonucu, yeni çıkılan seviye
+let visit = null, game = null, last = null, lastShow = null, risen = 0, late = null; // klinikteki hasta, süren mini oyun, son oyunun sonucu, yeni çıkılan seviye
 
-const DOCK = [['food', 'tok', 'Mama'], ['clean', 'scoop', 'Temizle'], ['toy', 'top', 'Oyna'], ['brush', 'comb', 'Tara'], ['sleep', 'moon', 'Uyku'], ['exam', 'stetoskop', 'Muayene']];
+const DOCK = [['food', 'tok', 'Mama'], ['clean', 'scoop', 'Temizle'], ['toy', 'top', 'Oyna'], ['care', 'comb', 'Bakım'], ['sleep', 'moon', 'Uyku'], ['exam', 'stetoskop', 'Muayene']];
 
 const DESK = [['clinic', 'klinik', 'Klinik'], ['tasks', 'hediye', 'Görev'], ['rain', 'balik', 'Mini oyun']];
 const who = () => visit?.cat ?? s; // sahnedeki kedi
@@ -44,10 +44,16 @@ function need() {
   if (t.enerji < 25) return [`${n} çok uykulu.`, 'Uyut', 'data-do="sleep"'];
   if (t.mutlu < 40) return [`${n} oyun istiyor.`, 'Oyna', 'data-do="toy"'];
   if (t.temiz < 45 || s.tangle > 7) return [`${n} taranmak istiyor.`, 'Tara', 'data-do="brush"'];
+  if (s.plaque >= 65) return ['Dişlerini fırçalama zamanı!', 'Fırçala', 'data-do="teeth"'];
+  if (s.claws >= 75) return [`${n} tırnaklarını uzatmış.`, 'Kes', 'data-do="claws"'];
   if (E.vaccineDue(s)) return ['Aşı günü geldi!', 'Sağlık kartı', 'data-open="card"'];
   if (K.claimable(s)) return ['Ödülün hazır!', 'Ödülü al', 'data-open="tasks"'];
   if (wait) return [Object.keys(v.album).length ? `Klinikte ${wait} hasta bekliyor.` : `İlk hastan geldi! ${K.patient(v.queue[0].id).name} seni bekliyor.`, 'Kliniğe git', 'data-open="clinic"'];
+  const fit = t.enerji >= 30, next = Object.keys(E.TRICKS).find(id => E.canLearn(s, id) && (s.tricks[id] ?? 0) < E.LEARNED), lesson = ['Yeni bir numara öğretelim mi?', 'Numaralar', 'data-open="tricks"'];
+  if (fit && next && !Object.keys(s.tricks).length) return lesson;
   const i = v.tasks.findIndex((_, k) => !v.got[k] && !K.waiting(s, k));
+  if (i < 0 && fit && next) return lesson;
+  if (i < 0 && G && fit && E.learned(s).length > 1 && s.showBest < E.SHOW) return ['Herkes gösteriyi bekliyor!', 'Numaralar', 'data-open="tricks"'];
   return i < 0 ? [`${n} halinden memnun.`] : [`${n} halinden memnun. Sıradaki görev: ${K.TASKS[v.tasks[i][0]].name.toLocaleLowerCase('tr')}.`, 'Görevler', 'data-open="tasks"'];
 }
 
@@ -104,7 +110,7 @@ function update() {
     $('shop').setAttribute('aria-label', `Dükkân, ${s.coins} altının var`);
   }
   $('card').classList.toggle('due', !!E.vaccineDue(s));
-  $('do-exam').classList.toggle('due', !!s.ill); $('do-clean').classList.toggle('due', E.smelly(s));
+  $('do-exam').classList.toggle('due', !!s.ill); $('do-clean').classList.toggle('due', E.smelly(s)); $('do-care').classList.toggle('due', s.plaque >= 65 || s.claws >= 75 || s.tangle > 7);
   for (const k in E.STATS) {
     const el = $('st-' + k), v = Math.round(s.stats[k]);
     el.className = `stat ${v < 30 ? 'low' : v < 60 ? 'mid' : ''}`;
@@ -146,7 +152,7 @@ function handle(kind, opt, hint, finish, quit) {
   G.start(kind, { ...opt, onDone: () => { if (care !== c) return; endCare(); finish(c.auto); } });
 }
 function endCare() {
-  if (!care) return; care = null; G?.cancel(); document.body.classList.remove('busy'); const box = $('care'); if (box) box.hidden = true;
+  if (!care) return; care = null; onCall = null; $('crowd')?.remove(); $('call')?.remove(); G?.cancel(); document.body.classList.remove('busy'); const box = $('care'); if (box) box.hidden = true;
   for (const b of bars()) b.disabled = false;
 }
 const POUR = { kuru: 'Mama kutusunu', yas: 'Konserveyi', tavuk: 'Tabağı', sut: 'Süt şişesini' };
@@ -181,6 +187,35 @@ function cleanUp() {
 function brushCat() {
   const t = dry(E.brush); if (!t.ok) return done(t);
   handle('brush', {}, 'Tarağı tüylerin üstünde gezdir', () => { const r = E.brush(s); if (r.ok) { if (!G) fx('brush', A.icon('comb')); cheer('happy', 2000); G?.sparkle(); snd.trill(); } done(r, 'brush'); });
+}
+function brushTeeth() {
+  const t = dry(E.brushTeeth); if (!t.ok) return done(t);
+  handle('dis', {}, 'Fırçayı dişlerinde sağa sola gezdir', () => { const r = E.brushTeeth(s); if (r.ok) { if (!G) fx('brush', A.icon('firca')); cheer('happy', 2000); G?.sparkle(); } done(r, 'teeth'); });
+}
+function clipClaws() {
+  const t = dry(E.clipClaws); if (!t.ok) return done(t);
+  handle('tirnak', {}, 'Makası halkadaki tırnakta tut', () => { const r = E.clipClaws(s); if (r.ok) { if (!G) fx('brush', A.icon('makas')); cheer('happy', 2000); G?.hearts(3); } done(r, 'claws'); });
+}
+// Numara dersi ve gösteri. onCall sahneden gelir: doğru, yanlış, süre doldu, sıradaki.
+let onCall = null;
+const tell = t => { const p = $('care')?.querySelector('p'); if (p) p.textContent = t; };
+function teach(id) {
+  const t = dry(k => E.teach(k, id)), k = E.TRICKS[id]; if (!t.ok) return done(t);
+  handle('egit', { trick: id, tool: 'odul' }, `${k.name}: ${k.how.toLocaleLowerCase('tr')}`, () => { const r = E.teach(s, id); if (r.ok) { cheer('happy', 2000); if (!G) petAnim('jump'); if (r.coins && s.tricks[id] === E.LEARNED) { snd.win(); G?.sparkle(); } } done(r, 'trick'); });
+  onCall = c => { if (c.good) { buzz(25); tell('Aferin! Bir daha.'); } else if (c.miss) { snd.pop(300); tell(`${k.how}. Halka gösteriyor.`); } };
+}
+function playShow() {
+  const t = E.startShow(s); if (!t.ok) return done(t); store.write(s);
+  const mine = s, fans = Object.keys(s.vet.album).slice(-5).map(K.patient), el = document.createElement('div'); let score = 0; el.id = 'crowd';
+  el.innerHTML = fans.map(f => picture({ coat: f.coat, stage: f.stage, mood: 'happy', ill: null, look: '' })).join(''); ui.append(el);
+  const sign = document.createElement('div'); sign.id = 'call'; sign.setAttribute('aria-hidden', 'true'); ui.append(sign);
+  const end = () => { onCall = null; if (s !== mine) return; lastShow = K.endShow(s, score); if (lastShow.up) risen = lastShow.up; store.write(s); update(); snd.win(); snd.clap(3); buzz([30, 50, 30]); show('showend'); };
+  handle('gosteri', { list: E.program(s), tool: 'odul' }, 'Gösteri başlıyor!', end, end); $('care').querySelector('[data-auto]').hidden = true; // rekor oyuncunun olsun
+  onCall = c => {
+    const k = E.TRICKS[c.trick]; score = c.score ?? score;
+    if (c.call) { tell(`${c.n + 1}/${E.SHOW}  ${k.name}! ${k.how}.`); sign.innerHTML = `<strong>${k.name}!</strong><small>${k.how}</small>`; sign.className = ''; void sign.offsetWidth; sign.className = 'on'; }
+    else if (c.good) { sign.innerHTML = '<strong>Harika!</strong>'; buzz(25); snd.clap(1); tell('Harika!'); el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); } else if (c.late) { sign.className = ''; tell('Olsun, sıradakine geçelim.'); }
+  };
 }
 const EXAM = { termometre: ['cheek', 'Termometreyi yanağına tut'], stetoskop: ['chest', 'Stetoskopu göğsüne koy ve kalbini dinle'], buyutec: ['back', 'Büyüteci tüylerine tut'], el: ['belly', 'Karnına yumuşakça dokun'] };
 // Panel kapanır ama muayene sürer; alet işini bitirince bulguyla geri açılır.
@@ -240,7 +275,14 @@ const VIEWS = {
   food: () => head('Ne yesin?') + noteHtml() + `<ul class="items">${row('su', E.WATER, E.WATER.note, '<button class="go" data-water id="feed-su">Ver</button>')}${Object.entries(E.FOODS).map(([id, f]) =>
     row(id, f, f.note + (f.price ? `. Kalan: ${s.pantry[id]}` : ''), f.price && !s.pantry[id] ? `<button class="go" data-open="shop">Dükkân</button>` : `<button class="go" data-feed="${id}" id="feed-${id}">Ver</button>`)).join('')}</ul>`,
   toy: () => head('Neyle oynasın?') + `<ul class="items">${Object.entries(E.TOYS).map(([id, t]) =>
-    row(id, t, `Mutluluk +${t.mutlu}`, s.toys.includes(id) ? `<button class="go" data-play="${id}">Oyna</button>` : `<button class="go" data-open="shop">Dükkân</button>`)).join('')}${row('balik', { name: 'Mama yağmuru' }, `Mini oyun. Rekorun: ${s.vet.best}`, '<button class="go" data-rain>Oyna</button>')}</ul>`,
+    row(id, t, `Mutluluk +${t.mutlu}`, s.toys.includes(id) ? `<button class="go" data-play="${id}">Oyna</button>` : `<button class="go" data-open="shop">Dükkân</button>`)).join('')}${row('odul', { name: 'Numaralar' }, `Öğret ve gösteri yap. Bildiği: ${E.learned(s).length} / ${Object.keys(E.TRICKS).length}`, '<button class="go" data-open="tricks">Aç</button>')}${row('balik', { name: 'Mama yağmuru' }, `Mini oyun. Rekorun: ${s.vet.best}`, '<button class="go" data-rain>Oyna</button>')}</ul>`,
+  care: () => head('Bakım') + `<ul class="items">${[['comb', 'Tüylerini tara', s.tangle > 7 ? 'Tüyleri dolaşmış' : s.tangle >= 2 ? 'Taranabilir' : 'Tüyleri düzgün', 'brush'], ['firca', 'Dişlerini fırçala', s.plaque >= 65 ? 'Zamanı geldi' : s.plaque >= 35 ? 'Fırçalanabilir' : 'Dişleri temiz', 'teeth'], ['makas', 'Tırnaklarını kes', s.claws >= 75 ? 'Çok uzamış' : s.claws >= 40 ? 'Kesilebilir' : 'Tırnakları kısa', 'claws']].map(([i, name, small, act]) => row(i, { name }, small, `<button class="go" data-do="${act}" id="do-${act}">Başla</button>`)).join('')}</ul>${s.extras.includes('tirmalama') ? '<p class="small">Tırmalama direği tırnaklarının daha yavaş uzamasını sağlıyor.</p>' : ''}`,
+  tricks: () => {
+    const n = E.learned(s).length, age = id => E.STAGES.find(x => x.id === E.TRICKS[id].stage).name.toLocaleLowerCase('tr');
+    return head('Numaralar') + `<div class="gift">${A.icon('sahne')}<div><strong>Kedi gösterisi</strong><small>${!G ? 'Gösteri için 3B oda gerekir' : n < 2 ? 'İki numara öğrenince açılır' : `İyileştirdiğin hastalar izler. Rekorun: ${s.showBest} / ${E.SHOW}`}</small></div><button class="go" data-show ${G && n > 1 ? '' : 'disabled'}>Başlat</button></div>
+      <ul class="items">${Object.entries(E.TRICKS).map(([id, t]) => { const v = s.tricks[id] ?? 0, ok = E.canLearn(s, id); return row(ok ? 'odul' : 'card', t, ok ? `${v >= E.LEARNED ? 'Biliyor' : `Ders ${v} / ${E.LEARNED}`}. ${t.how}` : `Kedin ${age(id)} olunca öğrenir`, `<button class="go ${v >= E.LEARNED ? 'plain-go' : ''}" data-teach="${id}" id="teach-${id}" ${ok ? '' : 'disabled'}>${v >= E.LEARNED ? 'Tekrar' : 'Öğret'}</button>`); }).join('')}</ul><p class="small">Kısa dersler ve ödül yeter. Kedi yorulunca dinlensin.</p>`;
+  },
+  showend: () => head('Gösteri bitti!') + `<div class="stars">${[1, 5, 8].map(k => `<i class="${lastShow.score >= k ? 'on' : ''}">${A.icon('yildiz')}</i>`).join('')}</div><p class="big">${lastShow.score} / ${E.SHOW}</p><p>${lastShow.record ? 'Yeni rekor! ' : ''}${lastShow.coins} altın ve ${lastShow.xp} deneyim kazandın.</p>${upHtml(lastShow.up)}<div class="pair"><button class="go" data-show>Bir daha</button><button class="go plain-go" data-close>Tamam</button></div>`,
   shop: () => {
     const n = K.levelOf(s).n, item = ([id, i]) => row(id, i, (i.from ?? 1) > n ? `${i.from}. seviyede açılır` : i.note ? `${i.note}. Sende: ${s.pantry[id]}` : i.mutlu ? `Mutluluk +${i.mutlu}` : i.look ? 'Kedin takar' : 'Odaya konur', s.toys.includes(id) || s.extras.includes(id) ? '<strong>Alındı</strong>' : `<button class="go" data-buy="${id}" id="buy-${id}" ${s.coins < i.price || (i.from ?? 1) > n ? 'disabled' : ''}>${i.price}${A.icon('coin')}</button>`);
     const part = (t, list) => `<h3>${t}</h3><ul class="items">${Object.entries(list).filter(([, i]) => i.price).map(item).join('')}</ul>`, only = k => Object.fromEntries(Object.entries(E.EXTRAS).filter(([, i]) => i[k]));
@@ -363,7 +405,8 @@ const DO = {
   food: () => s.asleep ? done(E.feed(s, 'kuru')) : show('food'),
   toy: () => s.asleep ? done(E.play(s, 'top')) : show('toy'),
   clean: cleanUp,
-  brush: brushCat,
+  brush: brushCat, teeth: brushTeeth, claws: clipClaws,
+  care: () => s.asleep ? done(E.brush(s)) : show('care'),
   sleep: () => { const r = E.toggleSleep(s); if (r.ok) s.asleep ? snd.lullaby() : snd.mew(); done(r); },
   exam: () => { result = null; const r = E.startExam(s); r.ok ? show('exam') : done(r); },
 };
@@ -388,6 +431,8 @@ document.addEventListener('click', e => {
   else if ('quit' in d) { const { quit } = care ?? {}; endCare(); quit?.(); }
   else if ('sound' in d) { snd.toggle(); snd.pop(); show('menu', true); }
   else if (d.do) { if (!G?.job) { close(); DO[d.do](); } }
+  else if (d.teach) { if (!G?.job) { close(); teach(d.teach); } }
+  else if ('show' in d) { if (!G?.job) { close(); playShow(); } }
   else if ('water' in d) { if (!G?.job) { close(); giveWater(); } }
   else if ('cover' in d) { if (!G?.job) { close(); coverUp(); } }
   else if ('rain' in d) playRain();
@@ -466,7 +511,8 @@ async function logout(btn) {
 // Muayene ya da panel açıkken kedi değiştirilmez.
 // Eski sürümlü cihaz klinik ilerlemesini bilmeden kaydetmişse buradakini korur.
 function keepVet(next) {
-  if (next.vet || !s.vet?.xp) return false;
+  let tricks = false; if (next.name === s.name && next.coat === s.coat && next.growth >= s.growth && !Object.keys(next.tricks).length && Object.keys(s.tricks).length) { next.tricks = s.tricks; next.showBest = s.showBest; tricks = true; }
+  if (next.vet || !s.vet?.xp) return tricks;
   next.vet = s.vet; next.extras = [...new Set([...next.extras, ...s.extras])]; return true;
 }
 async function sync() {
@@ -486,7 +532,8 @@ async function openWorld() {
   try {
     const { createStage } = await import('./stage3d.js');
     return createStage($('world'), {
-      onEgg: warmUp, onTray: () => { if (!G.job && !visit) s.bare && !G.loo ? coverUp() : cleanUp(); }, onLoo: () => { if (s.phase !== 'home' || visit) return; saidUntil = 0; update(); }, onPet: () => { buzz(15); if (!visit && E.pet(s).ok) update(); },
+      onEgg: warmUp, onTray: () => { if (!G.job && !visit) s.bare && !s.asleep && !G.loo ? coverUp() : cleanUp(); }, onLoo: () => { if (s.phase !== 'home' || visit) return; update(); }, onPet: () => { buzz(15); if (!visit && E.pet(s).ok) update(); },
+      onCall: c => onCall?.(c),
       onProgress: v => { const b = $('care')?.querySelector('b'); if (b) b.style.width = `${Math.round(v * 100)}%`; },
       onZ: ([x, y]) => { const z = fx('zz', 'z', 2400); z.style.left = `${x}px`; z.style.top = `${y}px`; },
     });

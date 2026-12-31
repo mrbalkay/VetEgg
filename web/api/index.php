@@ -56,8 +56,23 @@ function newPin(): string {
 function save(?string $old = null): string {
   global $in;
   $s = $in['save'] ?? null;
-  if ($old !== null && is_array($s) && !array_key_exists('vet', $s)) {
-    $o = json_decode($old, true); $ids = fn($v) => is_array($v) ? array_filter($v, 'is_string') : [];
+  $o = $old !== null && is_array($s) ? json_decode($old, true) : null;
+  if (is_array($o)) { // öğrenilen numaralar da, bekleyen kedilerinki dahil, ad ve renkle eşleşen kediye taşınır
+    $den = fn($c) => is_array($c['den'] ?? null) ? array_filter($c['den'], 'is_array') : [];
+    $pool = [$o, ...array_values($den($o))];
+    $keep = function (array $c) use (&$pool): array {
+      foreach ($pool as $i => $p) if (($p['name'] ?? '') === ($c['name'] ?? null) && ($p['coat'] ?? '') === ($c['coat'] ?? null)) {
+        unset($pool[$i]);
+        if (!array_key_exists('tricks', $c) && is_array($p['tricks'] ?? null)) { $c['tricks'] = (object) $p['tricks']; $c['showBest'] = $p['showBest'] ?? 0; }
+        break;
+      }
+      return $c;
+    };
+    $s = $keep($s);
+    foreach ($den($s) as $i => $c) $s['den'][$i] = $keep($c);
+  }
+  if (is_array($o) && !array_key_exists('vet', $s)) {
+    $ids = fn($v) => is_array($v) ? array_filter($v, 'is_string') : [];
     if (is_array($o['vet'] ?? null)) { $s['vet'] = $o['vet']; $s['extras'] = array_values(array_unique([...$ids($s['extras'] ?? null), ...$ids($o['extras'] ?? null)])); }
   }
   $t = is_array($s) && ($s['v'] ?? null) === 1 ? json_encode($s, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION) : false;

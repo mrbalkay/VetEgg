@@ -168,3 +168,20 @@ test('çişi bilmeyen eski ve bozuk kayıtlar açılır', () => {
   const a = E.load(JSON.stringify(o)); assert.equal(a.pees, 0); assert.ok(Number.isFinite(a.bladder + a.thirst)); assert.equal(a.bare, false);
   const b = E.load(JSON.stringify({ ...o, pees: 99, bladder: 'x', thirst: -4, bare: true })); assert.equal(b.pees, 3); assert.ok(Number.isFinite(b.bladder)); assert.equal(b.thirst, 0);
 });
+
+test('diş ve tırnak bakımı: gerekince altın verir, direk tırnağı törpüler', () => {
+  const s = cat(); s.nextCase = 999; s.plaque = s.claws = 0; run(s, 5); assert.ok(Math.abs(s.plaque - 11) < .5); assert.ok(Math.abs(s.claws - 15) < .5);
+  assert.equal(E.brushTeeth(s).ok, false); assert.equal(E.clipClaws(s).ok, false);
+  s.plaque = s.claws = 80; const c = s.coins; assert.ok(E.brushTeeth(s).ok); assert.ok(E.clipClaws(s).ok); assert.equal(s.coins, c + 10); assert.equal(s.plaque + s.claws, 0);
+  s.extras = ['tirmalama']; run(s, 5); assert.ok(Math.abs(s.claws - 7.5) < .5);
+});
+
+test('numaralar yaşla açılır, üç derste öğrenilir, gösteri iki numara ister', () => {
+  const s = cat(); s.stats.enerji = 100; assert.equal(E.teach(s, 'don').ok, false); assert.equal(E.teach(s, '__proto__').ok, false); assert.equal(E.startShow(s).ok, false);
+  for (let i = 0; i < 3; i++) assert.equal(E.teach(s, 'pati').coins, 4);
+  assert.deepEqual(E.learned(s), ['pati']); assert.equal(E.teach(s, 'pati').coins, undefined); s.stats.enerji = 100;
+  for (let i = 0; i < 3; i++) E.teach(s, 'zipla');
+  s.stats.enerji = 14; assert.equal(E.startShow(s).ok, false); s.stats.enerji = 50; assert.equal(E.startShow(s).ok, true); assert.equal(s.stats.enerji, 35);
+  const p = E.program(s); assert.equal(p.length, E.SHOW); p.forEach((t, i) => assert.ok(E.learned(s).includes(t) && t !== p[i - 1]));
+  const f = E.load(JSON.stringify({ ...s, tricks: { pati: 99, zipla: 'x', kötü: 3 }, showBest: 50, plaque: null })); assert.deepEqual(f.tricks, { pati: 3 }); assert.equal(f.showBest, 8); assert.ok(Number.isFinite(f.plaque));
+});

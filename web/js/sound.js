@@ -73,6 +73,10 @@ export const swish = play(() => hiss(.16, { f: 900, to: 3200, q: 1.2, vol: .24, 
 export const scoop = play(() => { hiss(.22, { f: 1500, to: 3600, q: .8, vol: .18, a: .05 }); tone(260, .12, { to: 420, vol: .1, at: .16 }); });
 export const pee = play(() => { hiss(.16, { f: r(1500, 2300), to: r(900, 1300), q: 3, vol: .13, a: .03 }); tone(r(700, 1100), .05, { to: r(500, 700), vol: .03 }); });
 export const dig = play(() => { hiss(.17, { f: 2600, to: 900, q: .7, vol: .24, a: .02 }); hiss(.1, { f: 4200, q: 1.5, vol: .08, at: .07 }); });
+export const scrub = play(() => { hiss(.09, { f: 3200, to: 2100, q: 1.4, vol: .2, a: .02 }); hiss(.08, { f: 2100, to: 3400, q: 1.4, vol: .16, at: .09, a: .02 }); });
+export const snip = play(() => { tone(2600, .04, { to: 1300, type: 'triangle', vol: .16, wet: .1 }); hiss(.03, { f: 5200, q: 3, vol: .3 }); hiss(.03, { f: 3000, q: 3, vol: .25, at: .05 }); });
+export const clicker = play(() => { hiss(.015, { f: 4200, q: 4, vol: .6 }); hiss(.015, { f: 3200, q: 4, vol: .45, at: .07 }); });
+export const clap = play((n = 1) => { for (let k = 0; k < 10 + n * 8; k++) hiss(.03, { f: r(900, 2200), q: 1.3, vol: r(.08, .2), at: r(0, .5 + n * .35) }); });
 export const plop = play(() => tone(240, .12, { to: 120, vol: .2 }));
 export const coin = play(() => { tone(988, .12, { type: 'triangle', vol: .12 }); tone(1319, .4, { type: 'triangle', vol: .12, at: .08 }); });
 export const win = play(() => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .55, { vol: .12, at: i * .09, type: 'triangle' })));

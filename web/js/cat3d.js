@@ -262,7 +262,14 @@ export class Cat {
   }
   hop(to, high = .35, time = .42) { this.hops.push({ to, high, time, t: 0 }); }
   goTo(x, z, y = 0) { const p = this.root.position, last = this.hops.at(-1)?.to ?? p, d = hypot(x - last.x, z - last.z); if (d < .08 && abs(p.y - y) < .01) return; const n = Math.max(1, Math.ceil(d / .8)); for (let i = 1; i <= n; i++) this.hop({ x: last.x + (x - last.x) * i / n, z: last.z + (z - last.z) * i / n, y: i === n ? y : 0 }, i === n && y ? .5 : .28, .34); }
-  get busy() { return this.hops.length > 0; }
+  get busy() { return this.hops.length > 0 || !!this.act; }
+  // Öğrenilmiş numara: kısa bir hareket, bitince kendiliğinden eski duruşuna döner
+  trick(name) { if (name === 'zipla') { const p = this.root.position; this.p.vs -= 2; return this.hop({ x: p.x, z: p.z }, 1.05, .7); } this.act = { name, t: 0, len: { pati: 1.1, selam: 1.7, yat: 1.7, don: 1 }[name] }; }
+  actTick(dt) {
+    const a = this.act, p = this.p; p.lie = 0; p.spin = 0; if (!a) return; a.t += dt; const k = min(1, a.t / a.len), e = min(1, sin(k * PI) * 2.2);
+    if (a.name === 'pati') p.paw[1] = .8 * e; else if (a.name === 'selam') p.paw[1] = (1.05 + .22 * sin(a.t * 17)) * e; else if (a.name === 'yat') p.lie = e; else p.spin = k * k * (3 - 2 * k) * PI * 2;
+    if (k >= 1) { this.act = null; p.lie = p.spin = 0; }
+  }
   boing(v = 1) { this.p.vs += v * 3.2; }
   swat(i, amount = 1) { this.p.paw[i] = amount; this.pawT = .22; }
   skins() { return this.furs.map(f => f.skin); }
@@ -298,11 +305,11 @@ export class Cat {
     p.jaw = ease(p.jaw, this.jaw ?? 0, 22, dt); p.lick = ease(p.lick, this.licking ? .5 + .5 * sin(t * 13) : 0, 18, dt);
     this.pawT = max(0, (this.pawT ?? 0) - dt); for (const i of [0, 1]) { if (!this.pawT) p.paw[i] = ease(p.paw[i], 0, 7, dt); p.ear[i] = ease(p.ear[i], 0, 7, dt); }
     p.squat = ease(p.squat, this.squat ?? 0, 5, dt); p.round = ease(p.round, this.ill === 'mide' || this.ill === 'parazit' ? 1 : 0, 3, dt); p.lean = ease(p.lean, this.leanTo ?? 0, 5, dt);
-    this.sync(air);
+    this.actTick(dt); this.sync(air);
   }
   sync(air) {
-    const p = this.p, t = this.t, b = p.bend, z = p.sleep, breath = sin(t * (z > .5 ? 1.5 : 2.6)) * (z > .5 ? .026 : .013), sq = p.squash - air * .06;
-    this.root.rotation.y = p.turn; this.pose.rotation.z = -p.lean * .12 + p.squat * sin(t * 38) * .006; const q = p.squat;
+    const p = this.p, t = this.t, b = p.bend, z = max(p.sleep, (p.lie ?? 0) * .85), breath = sin(t * (z > .5 ? 1.5 : 2.6)) * (z > .5 ? .026 : .013), sq = p.squash - air * .06;
+    this.root.rotation.y = p.turn + (p.spin ?? 0); this.pose.rotation.z = -p.lean * .12 + p.squat * sin(t * 38) * .006; const q = p.squat;
     this.pose.scale.set(this.size * (1 - sq * .5), this.size * (1 + sq), this.size * (1 - sq * .5));
     this.bodyG.rotation.x = b * .4 + z * .2; const fat = 1 + p.round * .12; this.bodyG.scale.set((1 + breath * .8 + z * .1) * fat, 1 + breath - z * .28 - q * .17, (1 + breath + z * .1) * fat); this.bodyG.position.y = .3 - z * .08;
     const chew = b * p.jaw * .05;

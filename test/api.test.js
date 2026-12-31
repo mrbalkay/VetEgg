@@ -104,6 +104,15 @@ test('eski sürüm cihazın kaydı klinik ilerlemesini ve eşyaları silmez', { 
   await a('save', { rev, save: { ...save(8), vet: null } }); m = (await a('me')).save; assert.equal(m.vet, null); // baştan başlayan yeni sürüm
 });
 
+test('eski sürüm cihazın kaydı öğrenilen numaraları silmez, başka kediye taşımaz', { skip }, async () => {
+  const a = client(), base = { ...save(1), coat: 'gri', vet: null }; let { rev } = await a('register', { nick: 'numaraci', pin: '482915', save: { ...base, tricks: { pati: 3 }, showBest: 6 } });
+  ({ rev } = await a('save', { rev, save: base })); let m = (await a('me')).save; assert.deepEqual(m.tricks, { pati: 3 }); assert.equal(m.showBest, 6);
+  ({ rev } = await a('save', { rev, save: { ...base, tricks: {} } })); m = (await a('me')).save; assert.equal(Object.keys(m.tricks).length, 0);
+  const kum = { name: 'Kum', coat: 'sari' }; ({ rev } = await a('save', { rev, save: { ...base, tricks: { pati: 1 }, den: [{ ...kum, tricks: { yat: 3 }, showBest: 4 }] } }));
+  ({ rev } = await a('save', { rev, save: { ...base, ...kum, den: [{ name: base.name, coat: base.coat }] } })); m = (await a('me')).save; assert.deepEqual([m.tricks, m.showBest, m.den[0].tricks], [{ yat: 3 }, 4, { pati: 1 }]); // eski cihazda kedi değiştirildi
+  ({ rev } = await a('save', { rev, save: { ...base, tricks: { pati: 2 } } })); await a('save', { rev, save: { ...base, name: 'Boncuk' } }); m = (await a('me')).save; assert.equal(m.tricks, undefined);
+});
+
 test('art arda ve aynı anda yanlış PIN hesabı kilitler', { skip }, async () => {
   await client()('register', { nick: 'kilit', pin: '482915', save: save(1) });
   const rs = await Promise.all(Array.from({ length: 12 }, () => client()('login', { nick: 'kilit', pin: '000001' })));

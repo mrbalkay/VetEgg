@@ -91,3 +91,12 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Klinik:** 3. seviyede "İdrar yolu sorunu". Öğrettiği: çiş yapamayan kedi beklemeden veterinere götürülür.
 - **Animasyon** `stage3d.js` içindedir, sayılar `engine.js`'te hemen işlenir. Oyuncu araya girerse animasyon biter, kayıt bozulmaz.
 - **Dik telefon:** oda üst ve alt düğmelerin arkasına uzanır, göstergeler tek satırdır (dokununca adı ve yüzdesi söylenir), Klinik, Görev ve Mini oyun sağda yüzer. Kamera daha geniş açıdan bakar, kum kabı bütün görünür. Yatay ve tablet düzeni aynı kaldı.
+
+## Sürüm 7: Numaralar, gösteri, diş ve tırnak bakımı
+
+- **Numaralar:** kedi beş numarayı parmak hareketiyle öğrenir. Pati ver (patiye dokun) ve Zıpla (yukarı kaydır) yavruyken, Selam ver (sağa sola) ve Yat (aşağı) gençken, Dön (daire) yetişkinken açılır; büyümenin bir amacı olur.
+- **Ders:** üç doğru tekrar bir derstir, üç ders numarayı öğretir. Ders 8 enerji harcar, 4 altın verir. Yanlış harekette ceza yoktur, halka doğru hareketi gösterir.
+- **Gösteri:** iki numara öğrenilince açılır. Sekiz numara azalan süreyle istenir (5 saniyeden 3'e), albümdeki son beş hasta izler. 15 enerji başta ödenir. Puan başına 2 altın ve 1 deneyim. "Kendiliğinden" gösteride yoktur, rekor oyuncunundur. 3B oda gerekir.
+- **Bakım:** "Tara" düğmesi "Bakım" oldu: tarama, diş fırçalama, tırnak kesme. Diş ve tırnak ihtiyacı balonda söylenir, yapılmaması hasta etmez. Tırmalama direği tırnağın uzamasını yarıya indirir.
+- **Öğrettiği:** kediye insan macunu sürülmez; tırnağın yalnızca şeffaf ucu kesilir; kedi bağırarak değil ödülle öğrenir.
+- **Kayıt:** `plaque`, `claws`, `tricks`, `showBest` kediye özeldir. Eski sürüm bir cihaz numaraları göndermezse sunucu aynı kedininkini korur.

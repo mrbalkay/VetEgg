@@ -138,6 +138,9 @@ export function createStage(host, hooks) {
     for (let i = 0; i < 13; i++) { const t = put(g, new T.CylinderGeometry(.015, .008, .24, 8), white, -.32 + i * .0533, -.03, .13); t.rotation.x = .55; } });
   tool('scoop', g => { const s = put(g, new T.LatheGeometry([[.001, 0], [.2, .02], [.25, .13], [.235, .13], [.19, .035], [.001, .015]].map(p => new T.Vector2(...p)), 28), red); s.scale.z = .85; const h = put(g, new T.CylinderGeometry(.035, .045, .7, 14), red, .42, .3, .12); h.rotation.z = -.95; });
   tool('cover', g => { const h = put(g, new T.CylinderGeometry(.03, .04, .75, 14), yolk, .12, .42, .16); h.rotation.set(.3, 0, -.3); put(g, box(.42, .07, .07, .03), red, 0, .1, 0); for (let i = 0; i < 6; i++) put(g, new T.CylinderGeometry(.016, .011, .13, 8), red, -.17 + i * .068, .03, 0); });
+  tool('dis', g => { put(g, box(.62, .06, .07, .03), std('#4aa3e0', .35), .36, 0, .2).rotation.z = -.12; put(g, box(.2, .05, .075, .02), white, 0, .045, .2); for (let i = 0; i < 5; i++) put(g, box(.022, .1, .06, .008), std(i % 2 ? '#8fdcf2' : '#ffffff', .6), -.07 + i * .035, .1, .2); });
+  tool('tirnak', g => { for (const d of [-1, 1]) { const b = put(g, box(.045, .24, .04, .015), steel, d * .035, .06, .16); b.rotation.z = d * .22; const h = put(g, new T.TorusGeometry(.085, .026, 10, 24), yolk, d * .11, -.2, .16); h.scale.y = 1.3; const s = put(g, box(.04, .16, .04, .015), yolk, d * .06, -.07, .16); s.rotation.z = d * -.35; } });
+  tool('odul', g => { const m = std('#e9a24a', .7); put(g, ball(.085, 18), m, 0, 0, .25).scale.set(1.4, .85, .5); const t = put(g, new T.ConeGeometry(.07, .12, 4), m, -.14, 0, .25); t.rotation.z = -PI / 2; t.scale.z = .5; put(g, ball(.014, 8), ink, .07, .02, .295); });
   tool('su', g => { put(g, new T.CylinderGeometry(.17, .15, .42, 24), new T.MeshStandardMaterial({ color: '#bfeefa', roughness: .12, transparent: true, opacity: .7 }), .15, .24, 0); put(g, new T.CylinderGeometry(.145, .135, .28, 24), std('#63c4e6', .2), .15, .18, 0); put(g, new T.TorusGeometry(.12, .028, 10, 26), white, .35, .25, 0); put(g, new T.CylinderGeometry(.176, .172, .04, 24), white, .15, .45, 0); });
   tool('stetoskop', g => { const d = put(g, new T.CylinderGeometry(.13, .13, .06, 30), steel, 0, 0, .06); d.rotation.x = PI / 2; const d2 = put(g, new T.CylinderGeometry(.09, .11, .05, 30), teal, 0, 0, .11); d2.rotation.x = PI / 2; put(g, new T.TubeGeometry(new T.CatmullRomCurve3([V(0, 0, .13), V(.1, -.12, .3), V(.4, -.5, .5), V(.6, -1.2, .7), V(.5, -2, .9)]), 30, .028, 10), teal); });
   tool('termometre', g => { const b = put(g, box(.13, .5, .1, .05), white, .12, -.24, .14); b.rotation.z = .45; const s = put(g, box(.08, .16, .02, .01), std('#9be0c3', .3), .15, -.29, .195); s.rotation.z = .45; const t = put(g, new T.CylinderGeometry(.028, .02, .16, 12), steel, -.01, .03, .12); t.rotation.z = .45; });
@@ -194,14 +197,48 @@ export function createStage(host, hooks) {
   }
   function away() { cat.stay = false; cat.look = null; cat.goTo(0, 0); step('leave'); }
 
-  const NEED = { cover: 3, brush: 7, pour: 1, exam: 1, scoop: 1, top: 3, fare: 4, olta: 5 };
+  /* ---------- Numaralar: parmağın çizdiği yol okunur ---------- */
+  // Yol, ekranın yarı boyunu 1 sayan noktalardır. done: parmak kalktı.
+  function reads(trick, path, up) {
+    const a = path[0], b = path.at(-1); if (!a) return false; const dx = b[0] - a[0], dy = b[1] - a[1]; let len = 0, turn = 0, swings = 0, edge = a[0], dir = 0, last = null, lo = a[1], hi = a[1], x0 = a[0], x1 = a[0];
+    for (let i = 1; i < path.length; i++) {
+      const [x, y] = path[i], ux = x - path[i - 1][0], uy = y - path[i - 1][1]; len += hypot(ux, uy); lo = min(lo, y); hi = max(hi, y); x0 = min(x0, x); x1 = max(x1, x); const ang = Math.atan2(uy, ux); if (last !== null) turn += Math.atan2(sin(ang - last), cos(ang - last)); last = ang;
+      if (dir >= 0 ? x > edge : x < edge) edge = x; if (abs(x - edge) > .09) { if (dir) swings++; dir = Math.sign(x - edge); edge = x; } else if (!dir && abs(x - a[0]) > .09) dir = Math.sign(x - a[0]);
+    }
+    if (trick === 'pati') return up && len < .07 && path.paw; if (trick === 'zipla') return dy > .26 && abs(dx) < dy * .8; if (trick === 'yat') return dy < -.26 && abs(dx) < -dy * .8;
+    return trick === 'don' ? abs(turn) > 4.9 && len > .5 : swings >= 2 && hi - lo < max(.3, .6 * (x1 - x0));
+  }
+  // Yol gösterici: halka, yapılacak hareketi çizer
+  function guide(trick, t) { const s = size(), k = t % 1.5 / 1.5, c = V(0, 1.05 * s, .95 * s); if (trick === 'pati') return c.add(V(.22 * s, -.72 * s, .1)); const e = min(1, k * 1.5); return c.add(trick === 'zipla' ? V(.75 * s, -.6 + e * 1.3, 0) : trick === 'yat' ? V(.75 * s, .7 - e * 1.3, 0) : trick === 'selam' ? V(sin(k * PI * 4) * .6, -.1, .1) : V(cos(k * PI * 2) * .75, sin(k * PI * 2) * .75, .1)); }
+  const calls = kind => kind === 'egit' || kind === 'gosteri', wants = j => j.list ? j.list[j.i] : j.trick;
+  function trace(x, y, first) { const j = job; if (!j || !calls(j.kind) || j.over) return; const p = [x * w / full, y]; if (first) { aim(x, y); const h = hitCat(), f = h?.object.userData.fur; j.path = [p]; j.path.paw = !!h && ![cat.head, cat.earL, cat.earR].includes(f); return; } if (!j.path) { if (j.wait2 <= 0 && !j.next) { j.path = [p]; j.path.more = true; } return; } if (hypot(p[0] - j.path.at(-1)[0], p[1] - j.path.at(-1)[1]) > .018) { j.path.push(p); if (j.wait2 <= 0 && reads(wants(j), j.path, false)) { j.path = null; good(); } } }
+  function lift() { const j = job; if (!j || !calls(j.kind) || !j.path) return; const ok = j.wait2 <= 0 && reads(wants(j), j.path, true), tried = j.path.length > 4 || (ok === false && !j.path.more); j.path = null; if (ok) good(); else if (tried && j.wait2 <= 0 && !j.over) { cat.p.ear[random() * 2 | 0] = 1.4; cat.tilt = .3; j.tilt = .7; hooks.onCall?.({ miss: true, trick: wants(j) }); } }
+  function good() {
+    const j = job, id = wants(j); if (j.over || j.next || !id) return; cat.tilt = 0; cat.hops = []; cat.root.position.y = 0; cat.trick(id); snd.clicker(); moodHold('happy', 1.6, true); sparkle(headPos(), 10); j.wait2 = { zipla: 1, don: 1.25 }[id] ?? 1.7; j.idle = 0; if (id === 'zipla') snd.swish(); else snd.trill();
+    if (j.kind === 'egit') { hooks.onCall?.({ good: true, trick: id }); progress(1); if (j.over) j.g.visible = false; return; }
+    j.score++; hooks.onCall?.({ good: true, trick: id, score: j.score }); j.next = true;
+  }
+  function turnTick(dt) { // gösteri: sıradaki numara söylenir, süre dolarsa geçilir
+    const j = job; j.wait2 -= dt; j.idle += dt; if (j.tilt > 0 && (j.tilt -= dt) <= 0) cat.tilt = 0;
+    if (j.kind === 'gosteri' && !j.over) {
+      if (j.next) { if (j.wait2 > 0) return; j.next = false; j.i++; if (j.i >= j.list.length) { j.over = true; hooks.onProgress(0); setTimeout(() => { if (job !== j) return; const { onDone } = j; cancel(); onDone?.(); }, 500); return; } j.path = null; j.left = j.time = max(3, 5 - j.i * .25); j.idle = 0; hooks.onCall?.({ call: true, trick: wants(j), n: j.i, score: j.score }); }
+      j.left -= dt; hooks.onProgress(max(0, j.left / j.time)); if (j.left <= 0) { j.next = true; j.wait2 = .6; cat.tilt = .3; j.tilt = .5; snd.pop(260); hooks.onCall?.({ late: true, trick: wants(j), score: j.score }); return; }
+    }
+    if (auto && j.wait2 <= 0 && j.idle > .9 && !cat.busy) return good();
+    const show = j.wait2 <= 0 && !j.path && j.idle > (j.kind === 'egit' ? .5 : 1.8); ring.visible = show; if (show) { ring.position.copy(guide(wants(j), j.idle)); ring.lookAt(cam.position); ring.scale.setScalar(wants(j) === 'pati' ? .9 + sin(j.t * 6) * .25 : .7); }
+    if (!j.path) j.to = V(-.85 * size(), 1.35 * size() + sin(j.t * 2) * .05, .9); if (!cat.act) cat.look = j.pos;
+  }
+  const pawTip = i => { const a = cat.p.paw[i] * 1.75, s = cat.size; return cat.root.position.clone().add(V((i ? .19 : -.19) * s, (.77 - cos(a) * .7) * s, (.42 + sin(a) * .7) * s)); };
+  const mouth = () => headPos().add(V(0, -.2, .58).multiplyScalar(cat.size * cat.headSize));
+
+  const NEED = { egit: 3, gosteri: 99, dis: 3.2, tirnak: 6, cover: 3, brush: 7, pour: 1, exam: 1, scoop: 1, top: 3, fare: 4, olta: 5 };
   function start(kind, opt = {}) {
-    endLoo(); shown = { poops: state.poops, pees: state.pees }; drawDirt(); cancel(); job = { kind, n: 0, need: opt.need ?? NEED[kind], tool: opt.tool ?? opt.food ?? kind, spot: opt.spot, at: null, vel: V(), last: null, t: 0, cool: .4, ...opt };
+    endLoo(); shown = { poops: state.poops, pees: state.pees }; drawDirt(); cancel(); job = { kind, n: 0, need: opt.need ?? NEED[kind], tool: opt.tool ?? opt.food ?? kind, spot: opt.spot, at: null, wait2: .5, idle: 0, i: -1, score: 0, wait: kind === 'egit' ? 1300 : undefined, next: kind === 'gosteri', tilt: 0, path: null, vel: V(), last: null, t: 0, cool: .4, ...opt };
     const g = TOOL[job.tool]; g.visible = true; job.g = g; g.rotation.set(0, 0, 0); job.pos = kind === 'top' ? V(.75, .3, 1.35) : kind === 'pour' ? V(.95, 1.1, 1.15) : kind === 'scoop' || kind === 'cover' ? tray.position.clone().add(V(.55, .9, .4))   : V(min(.95, span * .72), 1, 1.35); g.position.copy(job.pos);
     if (kind === 'pour') { fillBowl(job.food); setFood(0); bowl.visible = true; cat.look = null; } if (kind === 'brush') { cat.mess = .9; for (const f of cat.furs) f.setMess(.9); } if (kind === 'top') { job.ball = { v: V(), held: false, idle: 0 }; }
     ring.visible = !!job.spot || kind === 'pour'; hooks.onProgress(0); snd.pop(420);
   }
-  function cancel() { if (!job) return; job.g.visible = false; ring.visible = false; if (job.kind === 'pour' && !eating) bowl.visible = false; job = auto = null; if (cat) { cat.look = null; cat.stay = false; cat.jaw = 0; cat.goTo(0, 0); } }
+  function cancel() { if (!job) return; job.g.visible = false; ring.visible = false; if (job.kind === 'pour' && !eating) bowl.visible = false; job = auto = null; if (cat) { cat.look = null; cat.stay = false; cat.jaw = 0; cat.tilt = 0; cat.goTo(0, 0); } }
   function progress(d) { const j = job; j.n = min(j.need, j.n + d); hooks.onProgress(j.n / j.need); if (j.n >= j.need - 1e-6 && !j.over) { j.over = true; setTimeout(() => { if (job !== j) return; const { onDone } = j; cancel(); onDone?.(); }, j.wait ?? 250); } }
 
   const ray = new T.Raycaster(), ndc = new T.Vector2(), plane = new T.Plane(), hitP = V();
@@ -218,7 +255,9 @@ export function createStage(host, hooks) {
   function move(x, y, down) {
     aim(x, y); const h = hitCat();
     if (job && !job.over) {
-      const j = job, k = j.kind; j.active = down; if (!j.active) { j.last = null; if (k === 'top' && j.ball.held) { j.ball.held = false; j.ball.v.copy(j.vel).multiplyScalar(.85).clampLength(0, 7); snd.swish(); } return; }
+      const j = job, k = j.kind; if (calls(k)) { if (down && j.path) { const p = onPlane(Z, 1.15 * size()); if (p) j.to = p; } return; }
+      // Diş ve tırnakta hedef tüyün önünde durur, parmak onun düzleminde izlenir
+      if (k === 'tirnak' || k === 'dis') { const p = onPlane(Z, (k === 'dis' ? mouth() : pawTip(j.n % 2)).z); if (p) { j.to = p; j.active = down; } return; } j.active = down; if (!j.active) { j.last = null; if (k === 'top' && j.ball.held) { j.ball.held = false; j.ball.v.copy(j.vel).multiplyScalar(.85).clampLength(0, 7); snd.swish(); } return; }
       if (k === 'top') { const p = onPlane(Z, 1.1); if (p) { p.y = max(.2, p.y); if (j.ball.held) j.to = p; } return; }
       if (k === 'fare') { const p = onPlane(Y, .1); if (p) j.to = V(clamp(p.x, -span, span), .08, clamp(p.z, .7, 1.9)); return; }
       if (k === 'scoop') { const p = onPlane(Z, tray.position.z + .05); if (p) j.to = p.setY(max(.33, p.y)); return; }
@@ -234,18 +273,19 @@ export function createStage(host, hooks) {
   let joy = 0, touchP = null, touchHead = false, orbit = 0, wantOrbit = 0, tip = 0, wantTip = 0, near = 0; // near: kamera yakınlığı
   const local = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; };
   canvas.addEventListener('pointerdown', e => {
-    snd.unlock(); if (e.button) return; try { canvas.setPointerCapture(e.pointerId); } catch { /* yapay olay */ } auto = null; const [x, y] = local(e); Object.assign(ptr, { down: true, x, y, sx: x, sy: y, moved: 0, last: null, stroke: 0, on: null }); aim(x, y);
-    if (job) { if (job.kind === 'top') { const p = onPlane(Z, 1.1); if (p && p.distanceTo(job.g.position) < .75) { job.ball.held = true; job.to = p; } } ptr.on = 'job'; move(x, y, true); return; }
+    snd.unlock(); if (e.button) return; try { canvas.setPointerCapture(e.pointerId); } catch { /* yapay olay */ } auto = null; const [x, y] = local(e); Object.assign(ptr, { down: true, id: e.pointerId, x, y, sx: x, sy: y, moved: 0, last: null, stroke: 0, on: null }); aim(x, y);
+    if (job) { if (job.kind === 'top') { const p = onPlane(Z, 1.1); if (p && p.distanceTo(job.g.position) < .75) { job.ball.held = true; job.to = p; } } ptr.on = 'job'; trace(x, y, true); move(x, y, true); return; }
     if (phase === 'egg') { if (ray.intersectObject(eggIn, true).length) { ptr.on = 'egg'; hooks.onEgg(); } else ptr.on = 'orbit'; return; }
     if (phase === 'home' && tray.visible && ray.intersectObject(tray, true).length) { ptr.on = 'tray'; return; }
     ptr.on = hitCat() ? 'cat' : 'orbit'; if (ptr.on === 'cat') { cat.boing(.25); move(x, y, true); }
   });
   canvas.addEventListener('pointermove', e => {
-    const [x, y] = local(e); if (e.pointerType === 'mouse' || ptr.down) { hover = [x, y]; hoverT = 1.2; } if (!ptr.down) return; ptr.moved = max(ptr.moved, hypot(x - ptr.sx, y - ptr.sy));
-    if (ptr.on === 'orbit') { wantOrbit = clamp(wantOrbit - (x - ptr.x) * .55, -.6, .6); wantTip = clamp(wantTip - (y - ptr.y) * .18, -.06, .22); } else move(x, y, true); ptr.x = x; ptr.y = y;
+    if (ptr.down && e.pointerId !== ptr.id) return; const [x, y] = local(e); if (e.pointerType === 'mouse' || ptr.down) { hover = [x, y]; hoverT = 1.2; } if (!ptr.down) return; ptr.moved = max(ptr.moved, hypot(x - ptr.sx, y - ptr.sy));
+    if (ptr.on === 'orbit') { wantOrbit = clamp(wantOrbit - (x - ptr.x) * .55, -.6, .6); wantTip = clamp(wantTip - (y - ptr.y) * .18, -.06, .22); } else { trace(x, y); move(x, y, true); } ptr.x = x; ptr.y = y;
   });
-  const up = () => {
-    if (!ptr.down) return; ptr.down = false; if (job) move(ptr.x, ptr.y, false); touchP = null;
+  const up = e => {
+    if (!ptr.down || e.pointerId !== ptr.id) return; // yalnızca son dokunan parmak izlenir
+    ptr.down = false; lift(); if (job) move(ptr.x, ptr.y, false); touchP = null;
     if (ptr.moved < .05 && ptr.on === 'tray') hooks.onTray();
     if (ptr.moved < .05 && ptr.on === 'cat' && phase === 'home') poke();
   };
@@ -263,8 +303,8 @@ export function createStage(host, hooks) {
 
   // Kendiliğinden yap: parmağın gideceği yolu oyun çizer
   function drive(dt) {
-    const j = job; if (!auto || !j) return; auto.t += dt; const t = auto.t; let p;
-    if (j.kind === 'brush') { const k = t * 1.1 % 2; p = headPos().add(V(sin(t * 1.9) * .5, .45 - (k % 1) * 1.5, .5)); } else if (j.kind === 'cover') p = tray.position.clone().add(V(sin(t * 5) * .28, .25, cos(t * 2.3) * .12)); else if (j.kind === 'scoop') { const q = dirt.findLast(o => o.visible); p = (q ? q.getWorldPosition(V()) : tray.position.clone()).add(V(0, .05 + max(0, .8 - t), .1)); }
+    const j = job; if (!auto || !j || calls(j.kind)) return; auto.t += dt; const t = auto.t; let p;
+    if (j.kind === 'dis') p = mouth().add(V(sin(t * 9) * .2, 0, 0)); else if (j.kind === 'tirnak') p = pawTip(j.n % 2); else if (j.kind === 'brush') { const k = t * 1.1 % 2; p = headPos().add(V(sin(t * 1.9) * .5, .45 - (k % 1) * 1.5, .5)); } else if (j.kind === 'cover') p = tray.position.clone().add(V(sin(t * 5) * .28, .25, cos(t * 2.3) * .12)); else if (j.kind === 'scoop') { const q = dirt.findLast(o => o.visible); p = (q ? q.getWorldPosition(V()) : tray.position.clone()).add(V(0, .05 + max(0, .8 - t), .1)); }
     else if (j.kind === 'pour') p = bowl.position.clone().add(V(0, .75, 0)); else if (j.spot) p = at(j.spot); else if (j.kind === 'top') { if (!j.ball.held && j.ball.idle > .8 && !cat.busy) { j.ball.v.set((random() - .5) * 3, 3.4, .4); j.ball.idle = 0; snd.swish(); } return; } else p = j.kind === 'fare' ? V(sin(t * 1.7) * .9, .1, 1.3 + sin(t * 2.3) * .3) : V(sin(t * 2.1) * .7, .9 + sin(t * 3.1) * .4, 1.25);
     p.project(cam); move(p.x, p.y, true);
   }
@@ -272,7 +312,17 @@ export function createStage(host, hooks) {
     const j = job; if (!j) return; j.t += dt; j.cool -= dt; drive(dt); if (!job) return; const g = j.g;
     if (j.kind === 'top') return playBall(j, dt);
     if (j.to) { const b = j.pos.clone(); j.pos.lerp(j.to, 1 - Math.exp(-dt * 22)); j.vel.lerp(j.pos.clone().sub(b).divideScalar(max(dt, .001)), .3); }
+    if (calls(j.kind)) turnTick(dt); if (job !== j) return;
     g.position.copy(j.pos);
+    if (calls(j.kind)) { g.rotation.z = sin(j.t * 3) * .15; return; }
+    if (j.kind === 'dis') {
+      const m = mouth(), near = j.active && j.pos.distanceTo(m) < .42; cat.look = null; cat.glance = [0, 0]; cat.jaw = .55; ring.visible = !near; ring.position.copy(m); ring.lookAt(cam.position); ring.scale.setScalar(1.1 + sin(j.t * 5) * .14); g.rotation.z = ease(g.rotation.z, clamp(j.vel.x * .05, -.2, .2), 10, dt);
+      if (near) { const l = min(.12, j.vel.length() * dt); if (l > .002) { progress(l); if (job !== j) return; if (j.cool <= 0) { j.cool = .2; snd.scrub(); bit('dot', '#ffffff', m.clone().add(V((random() - .5) * .22, -.02, .08)), V((random() - .5) * .5, .25, .3), { life: .9, grav: -1.4, scale: .8 + random() }); } } } return;
+    }
+    if (j.kind === 'tirnak') {
+      const i = j.n % 2; if (!j.over) cat.swat(i, .5); const m = pawTip(i), near = j.active && !j.over && j.pos.distanceTo(m) < .38; cat.look = m; ring.visible = !near && !j.over; ring.position.copy(m); ring.lookAt(cam.position); ring.scale.setScalar(.95 + sin(j.t * 5) * .12); j.hold = near ? (j.hold ?? 0) + dt : 0; g.scale.x = near ? 1 - .3 * abs(sin(j.hold * 7)) : 1;
+      if (j.hold > .42 && j.cool <= 0) { j.hold = 0; j.cool = .5; snd.snip(); cat.boing(.25); for (let k = 0; k < 3; k++) bit('dot', '#fff3d0', m.clone(), V((random() - .5) * 1.4, 1 + random(), .6), { life: .7, scale: .6, floor: .05 }); progress(1); } return;
+    }
     if (j.kind === 'brush') { if (j.dir) g.rotation.z = ease(g.rotation.z, clamp(j.dir.x * .5, -.5, .5), 8, dt); if (j.norm) { g.rotation.y = ease(g.rotation.y, clamp(j.norm.x * .8, -.8, .8), 8, dt); g.rotation.x = ease(g.rotation.x, clamp(-j.norm.y * .6, -.25, .5), 8, dt); g.position.addScaledVector(j.norm, .1); } g.position.z += .16; cat.look = null; moodHold('happy', .3, j.active && j.n > .5); cat.leanTo = j.active && j.hit ? clamp(j.pos.x, -1, 1) : 0; return; }
     if (j.kind === 'pour') {
       const near = hypot(j.pos.x - bowl.position.x, j.pos.z - bowl.position.z) < .5 && j.active; g.rotation.z = ease(g.rotation.z, near ? 2 : .12, 9, dt); ring.visible = !near; ring.position.copy(bowl.position).add(V(0, .3, 0)); ring.rotation.x = -PI / 2; ring.scale.setScalar(1.7 + sin(j.t * 5) * .15); cat.look = j.pos;
@@ -329,7 +379,7 @@ export function createStage(host, hooks) {
     if (!paused && raw < .3) { slow = slow * .96 + raw * .04; if (++frames > 70 && slow > .027) { frames = 0; if (QUALITY.shells > 12) { QUALITY.shells -= 4; cat?.furs.forEach(f => f.quality()); rug.quality(); } else if (dpr > 1) { dpr = max(1, dpr - .35); layout(); } else if (gl.shadowMap.enabled && sun.castShadow) sun.castShadow = false; else if (QUALITY.shells > 7) { QUALITY.shells = 7; cat?.furs.forEach(f => f.quality()); } } }
     const portrait = w / h < .95, k = size() * .55 + .45, fit = tanFit(3.5), m = portrait ? k : 1; tray.position.set(portrait ? -1.16 * m : -1.75, .02, portrait ? .72 : .85); tray.rotation.y = .25; tray.scale.setScalar(portrait ? .94 * m : 1.05); bowl.position.set(0, .1, (cat?.size ?? .8) * .98 + .16); bowl.scale.setScalar(.25 + .75 * (cat?.size ?? 1)); span = portrait ? 1.05 : 1.8;
     const atTray = job?.kind === 'scoop' || job?.kind === 'cover' || (loo && loo.step !== 'leave');
-    if (!ptr.down || ptr.on !== 'orbit') { wantOrbit *= 1 - dt * .5; wantTip *= 1 - dt * .5; } orbit = ease(orbit, wantOrbit, 7, dt); near = ease(near, eating ? 1 : job?.kind === 'brush' || job?.spot ? .6 : atTray ? 1.5 : 0, 2.5, dt); pan = ease(pan, atTray ? tray.position.x * .7 : 0, 2.5, dt); tip = ease(tip, wantTip + (atTray ? .13 : 0), atTray ? 3 : 7, dt);
+    if (!ptr.down || ptr.on !== 'orbit') { wantOrbit *= 1 - dt * .5; wantTip *= 1 - dt * .5; } orbit = ease(orbit, wantOrbit, 7, dt); near = ease(near, eating ? 1 : job?.kind === 'dis' ? 1.7 : job?.kind === 'tirnak' ? 1 : job?.kind === 'brush' || job?.spot ? .6 : atTray ? 1.5 : 0, 2.5, dt); pan = ease(pan, atTray ? tray.position.x * .7 : 0, 2.5, dt); tip = ease(tip, wantTip + (atTray ? .13 : 0), atTray ? 3 : 7, dt);
     const dist = fit * (phase === 'home' ? k : .98) * (1 - near * .16), ty = (phase === 'egg' ? 1.2 : 1.22 * k) - near * .22 * k + (h < 330 ? -.08 : 0), a = orbit + (calm ? 0 : sin(clock * .25) * .02); cam.position.set(pan + sin(a) * dist, ty + dist * (.13 + tip + near * .06), cos(a) * dist + .3); cam.lookAt(pan, ty, 0);
     const view = `${w}x${h}x${full}${stage}`; if (HOME.fener && view !== hung && abs(orbit) < .05 && near < .02) { hung = view; cam.updateMatrixWorld(); aim(0, .97 - 2 * pad / full); const p = onPlane(Z, -1.7); if (p) HOME.fener.position.y = min(2.5, p.y - .3); }
     night = ease(night, wantNight, 2.2, dt); hemi.intensity = 2.1 - night * 1.45; hemi.color.set('#fffaf0').lerp(C1, night); sun.intensity = 2.6 - night * 2.1; sun.color.set('#fff3dc').lerp(C2, night); skyMat.color.set('#ffffff').lerp(C3, night); LIGHT.uKey.value.setRGB(1.15, 1.05, .92).lerp(C4, night); LIGHT.uSky.value.setRGB(.8, .84, .92).lerp(C5, night); LIGHT.uGround.value.setRGB(.52, .43, .36).lerp(C6, night);
