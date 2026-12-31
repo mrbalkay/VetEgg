@@ -64,6 +64,7 @@ function save(?string $old = null): string {
       foreach ($pool as $i => $p) if (($p['name'] ?? '') === ($c['name'] ?? null) && ($p['coat'] ?? '') === ($c['coat'] ?? null)) {
         unset($pool[$i]);
         if (!array_key_exists('tricks', $c) && is_array($p['tricks'] ?? null)) { $c['tricks'] = (object) $p['tricks']; $c['showBest'] = $p['showBest'] ?? 0; }
+        if (!array_key_exists('fav', $c) && ($p['fav'] ?? false) === true) $c['fav'] = true;
         break;
       }
       return $c;

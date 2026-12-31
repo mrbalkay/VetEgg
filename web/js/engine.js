@@ -155,7 +155,7 @@ export function newGame(now, rnd = Math.random) {
     poops: 0, pees: 0, bladder: 40, thirst: 20, bare: false, plaque: 20, claws: 25, tricks: {}, showBest: 0, digest: [], filth: 0, overfed: 0, tired: 0, tangle: 0,
     ill: null, nextCase: 4 + rnd() * 2, exam: null, checkup: 0, cured: 0,
     pantry: { yas: 1, tavuk: 0, sut: 0 }, toys: ['top'], extras: [], vaccines: [],
-    look: '', theme: 'sari', den: [], vet: null,
+    look: '', theme: 'sari', fav: false, den: [], vet: null,
   };
 }
 
@@ -334,6 +334,15 @@ export function program(s, rnd = Math.random) {
   return list;
 }
 
+// Her kedinin en çok sevdiği bir okşanma yeri vardır. Adından ve renginden çıkar, hiç değişmez.
+export const SPOTS = { cene: 'çenesinin altı', yanak: 'yanakları', kulak: 'kulaklarının arası', sirt: 'omuzları' };
+export const favOf = s => Object.keys(SPOTS)[([...s.name + s.coat].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7) >>> 6) % 4];
+export function sweet(s) {
+  if (busy(s) || s.fav) return no('');
+  s.fav = true; add(s, 'mutlu', 10);
+  return yes(`Buldun! ${s.name} için en güzel yer ${SPOTS[favOf(s)]}.`);
+}
+
 export function pet(s) {
   if (busy(s)) return no('');
   add(s, 'mutlu', 0.5);
@@ -464,6 +473,7 @@ function restore(d, top) {
   for (const k of ['clock', 'growth', 'coins', 'filth', 'overfed', 'tired', 'tangle', 'checkup', 'cured', 'nextCase']) s[k] = num(d[k], s[k]);
   s.seen = num(d.seen, 0, 0, 1e15);
   s.warmth = num(d.warmth, 0, 0, 100); s.poops = Math.floor(num(d.poops, 0, 0, 3)); s.pees = Math.floor(num(d.pees, 0, 0, 3));
+  s.fav = d.fav === true;
   s.bladder = num(d.bladder, s.bladder, 0, 100); s.thirst = num(d.thirst, s.thirst, 0, 100); s.bare = d.bare === true && dirt(s) > 0;
   s.plaque = num(d.plaque, s.plaque, 0, 100); s.claws = num(d.claws, s.claws, 0, 100); s.showBest = Math.floor(num(d.showBest, 0, 0, SHOW));
   for (const id in TRICKS) { const n = Math.floor(num(d.tricks?.[id], 0, 0, LEARNED)); if (n) s.tricks[id] = n; }

@@ -24,9 +24,15 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 const tick = () => { E.tick(s, Date.now()); if (s.vet) { K.tick(s, Date.now(), today()); settled(); } };
 function settled() { if (!s.vet.late) return; say(`Dünkü ödüllerin eklendi: ${s.vet.late} altın!`, 6000); delete s.vet.late; store.write(s); }
 // Titreşim: telefonda dokunuşu hissettirir. Desteklemeyen cihazda sessizce geçer.
-const canBuzz = 'vibrate' in navigator && matchMedia('(pointer: coarse)').matches;
+// Titreşim: uygulamada telefonun kendi dokunuş motoru, tarayıcıda titreşim. Eski uygulamada eklenti yoksa sessizce atlanır.
+const H = store.inApp && window.Capacitor.isPluginAvailable?.('Haptics') ? window.Capacitor.registerPlugin('Haptics') : null;
+const canBuzz = !!H || ('vibrate' in navigator && matchMedia('(pointer: coarse)').matches);
 let buzzOn = true; try { buzzOn = localStorage.getItem('vetegg.titresim') !== '0'; } catch { /* özel pencere */ }
-const buzz = p => { if (canBuzz && buzzOn && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(p); };
+const buzz = p => {
+  if (!canBuzz || !buzzOn) return;
+  if (H) { const err = Array.isArray(p) && p[0] === 30 && p[1] === 40; (Array.isArray(p) ? H.notification({ type: err ? 'WARNING' : 'SUCCESS' }) : H.impact({ style: p < 18 ? 'LIGHT' : p < 40 ? 'MEDIUM' : 'HEAVY' })).catch(() => {}); return; }
+  if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate(p);
+};
 
 function say(text, ms = 3500) { if (text) { said = text; saidUntil = Date.now() + ms; } }
 
@@ -58,6 +64,7 @@ function need() {
   const i = v.tasks.findIndex((_, k) => !v.got[k] && !K.waiting(s, k));
   if (i < 0 && fit && next) return lesson;
   if (i < 0 && G && fit && E.learned(s).length > 1 && s.showBest < E.SHOW) return ['Herkes gösteriyi bekliyor!', 'Numaralar', 'data-open="tricks"'];
+  const tip = G ? Math.floor(Date.now() / 12000) % 4 : 0; if (tip === 1) return [s.fav ? `${n} ${E.SPOTS[E.favOf(s)]} okşanınca çok mutlu olur.` : `${n} en çok nerede okşanmayı seviyor? Yavaşça okşa, bul!`]; if (tip === 3) return ['Yere dokun, yanına gelsin. Odadaki eşyalara da dokunabilirsin.'];
   return i < 0 ? [`${n} halinden memnun.`] : [`${n} halinden memnun. Sıradaki görev: ${K.TASKS[v.tasks[i][0]].name.toLocaleLowerCase('tr')}.`, 'Görevler', 'data-open="tasks"'];
 }
 
@@ -70,7 +77,7 @@ function face() {
 }
 const picture = o => G ? `<img src="${G.portrait(o)}" alt="">` : A.cat(o);
 const catArt = (m, c = who()) => picture({ coat: c.coat, stage: E.stageOf(c).id, mood: m, ill: c.ill, look: E.lookOf(c, store.isPro()) });
-const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit, signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', home: s.extras }); };
+const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', home: s.extras }); };
 
 const loginBtn = () => store.cloud.ready && !store.cloud.nick ? '<button class="go" data-acc="login">Hesabım var, kedimi getir</button>' : '';
 
@@ -352,7 +359,7 @@ const VIEWS = {
     return head('Unvanlar') + rank() + `<ul class="items career">${K.LEVELS.map(l => { const list = K.unlocks(l.n); return `<li class="${l.n > n ? 'off' : l.n === n ? 'now' : ''}"><b>${l.n}</b><div><strong>${l.name}</strong><small>${list.length ? list.join(', ') : l.n === 1 ? 'Yolculuk burada başladı' : 'Yeni unvan'}</small></div>${l.n < n ? '<strong>✓</strong>' : l.n === n ? '<strong>Şu an</strong>' : `<small>${l.xp} puan</small>`}</li>`; }).join('')}</ul>`;
   },
   rain: () => { const r = last; risen = r.up ? 0 : risen; return head(r.ok && r.record ? 'Yeni rekor!' : r.dead ? 'Midesi bulandı!' : 'Süre bitti!') + `<div class="patient">${catArt('happy')}</div><p class="big">${r.score} puan</p>${r.ok ? `<p>${r.coins} altın kazandın. Rekorun: ${s.vet.best}</p>` : `<p class="note">${esc(r.msg)}</p>`}${upHtml(r.up)}${r.learned ? `<p class="note">Biliyor musun? ${BAD[r.learned]}</p>` : ''}<div class="pair"><button class="go" data-rain>Tekrar oyna</button><button class="go plain-go" data-close>Eve dön</button></div>`; },
-  card: () => head('Sağlık kartı') + `<p><strong>${esc(s.name)}</strong>, ${E.stageOf(s).name.toLocaleLowerCase('tr')} kedi. ${E.dayOf(s)} günlük, ${s.cured} hastalık atlattı.</p>${noteHtml()}<h3>Aşı takvimi</h3><ul class="items">${Object.entries(E.VACCINES).map(([id, v]) => {
+  card: () => head('Sağlık kartı') + `<p><strong>${esc(s.name)}</strong>, ${E.stageOf(s).name.toLocaleLowerCase('tr')} kedi. ${E.dayOf(s)} günlük, ${s.cured} hastalık atlattı.</p>${G || s.fav ? `<p>En sevdiği okşanma yeri: <strong>${s.fav ? E.SPOTS[E.favOf(s)] : 'henüz bulmadın'}</strong></p>` : ''}${noteHtml()}<h3>Aşı takvimi</h3><ul class="items">${Object.entries(E.VACCINES).map(([id, v]) => {
     const ok = s.vaccines.includes(id), due = E.dayOf(s) >= v.day;
     return row('asi', v, ok ? 'Yapıldı' : due ? 'Günü geldi' : `${v.day}. gün yapılacak`, ok ? '<strong>Tamam</strong>' : `<button class="go" data-vax="${id}" id="vax-${id}" ${due ? '' : 'disabled'}>Aşıla</button>`);
   }).join('')}</ul><p class="small">VetEgg bir oyundur. Gerçek bir hayvan hastaysa onu mutlaka bir veterinere götürün.</p>`,
@@ -442,7 +449,7 @@ function proChanged() { if (s.phase === 'home') { document.body.dataset.theme = 
 const close = () => panel.open && panel.close();
 panel.addEventListener('close', () => { if (panel.open) return; G?.pause(game ? 'dur' : false); open = null; result = null; code = ''; if (hold) { hold = false; return; } if (visit) return goHome(); E.endExam(s); store.write(s, false); update(); });
 // Kediye dokunan parmağın tıklaması yeni açılan soruya düşmesin.
-panel.addEventListener('click', e => { if (open === 'sign' && !asked?.won && performance.now() - askedAt < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+panel.addEventListener('click', e => { if ((open === 'clinic' || (open === 'sign' && !asked?.won)) && performance.now() - askedAt < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 panel.addEventListener('click', e => { if (performance.now() - askedAt < 400) return; if (e.target === panel) { const r = panel.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) close(); } });
 
 const DO = {
@@ -579,7 +586,10 @@ async function openWorld() {
     const { createStage } = await import('./stage3d.js');
     return createStage($('world'), {
       onEgg: warmUp, onTray: () => { if (!G.job && !visit) s.bare && !s.asleep && !G.loo ? coverUp() : cleanUp(); }, onLoo: () => { if (s.phase !== 'home' || visit) return; update(); }, onPet: () => { buzz(15); if (!visit && E.pet(s).ok) update(); },
-      onCall: c => onCall?.(c), onMoment: moment, onPoke: askSign,
+      onCall: c => onCall?.(c), onMoment: moment, onPoke: askSign, onTouch: () => buzz(10), onPurr: () => buzz(6),
+      onBoard: () => { if (s.phase !== 'home' || visit || open || game || care) return; show('clinic'); askedAt = performance.now(); },
+      onGrab: () => { if (visit) return; sign = null; buzz(45); say(`${s.name} elini yakaladı! Göbeği yerine başını okşa.`, 4500); update(); },
+      onSweet: yes => { if (visit) return; if (!yes) { if (!s.fav) { say(`${s.name} bunu sevdi. Ama daha çok sevdiği bir yer var!`, 3500); update(); } return; } const r = E.sweet(s); buzz([20, 40, 40]); if (r.ok) { snd.win(); say(r.msg, 6000); store.write(s); } update(); },
       onProgress: v => { const b = $('care')?.querySelector('b'); if (b) b.style.width = `${Math.round(v * 100)}%`; },
       onZ: ([x, y]) => { const z = fx('zz', 'z', 2400); z.style.left = `${x}px`; z.style.top = `${y}px`; },
     });

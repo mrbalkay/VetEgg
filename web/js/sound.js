@@ -76,6 +76,8 @@ export const scratch = play(() => { for (let i = 0; i < 5; i++) hiss(.05, { f: r
 // Kuşu gören kedinin kesik kesik çatırdaması
 export const chatter = play(() => { for (let i = 0; i < 6; i++) { tone(r(620, 760) * size, .035, { to: 520 * size, vol: .06, at: i * .075, type: 'triangle' }); hiss(.025, { f: 2600, q: 2.5, vol: .07, at: i * .075 }); } });
 export const tweet = play(() => { for (let i = 0; i < 3; i++) tone(r(2300, 2700), .07, { to: r(3000, 3400), vol: .045, at: i * .12 }); });
+export const bubble = play(() => { for (let i = 0; i < 5; i++) tone(r(420, 760), .07, { to: r(900, 1300), vol: .07, at: i * r(.05, .08) }); });
+export const rustle = play(() => { for (let i = 0; i < 3; i++) hiss(.09, { f: r(2600, 4200), q: .8, vol: .1, at: i * .07, a: .02 }); });
 export const sniff = play(() => { hiss(.09, { f: 1800, to: 2600, q: 1.6, vol: .1, a: .03 }); hiss(.08, { f: 2400, to: 1700, q: 1.6, vol: .07, at: .13, a: .02 }); });
 export const pee = play(() => { hiss(.16, { f: r(1500, 2300), to: r(900, 1300), q: 3, vol: .13, a: .03 }); tone(r(700, 1100), .05, { to: r(500, 700), vol: .03 }); });
 export const dig = play(() => { hiss(.17, { f: 2600, to: 900, q: .7, vol: .24, a: .02 }); hiss(.1, { f: 4200, q: 1.5, vol: .08, at: .07 }); });

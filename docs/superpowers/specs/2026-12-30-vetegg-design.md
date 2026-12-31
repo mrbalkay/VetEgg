@@ -120,3 +120,12 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Kayıt:** `vet.signs` içinde durur. Eski bir cihaz göndermezse sunucu `vet.cases` ile aynı koşulda korur.
 - **Av:** oyuncak uzaktaysa kedi koşar, yaklaşınca yere siner, kalçasını sallar, sonra atılır.
 - **2B oda:** hareket çizilmez, balonda anlatılır; soru ve sayfalar aynıdır.
+
+## Sürüm 10: Dokunuşa cevap veren kedi ve oda
+
+- **Okşama:** kedi elin nerede olduğunu bilir. Çenesi okşanınca başını kaldırır, yanağını ele dayar, kulakları okşanınca gevşer, omuzları ve yanları okşanınca kuyruğunu kaldırır. El durursa kedi kendisi yaslanır. Hızlı el sevilmez, "yeter" işaretini çabuklaştırır.
+- **Sevdiği yer:** her kedinin adından ve renginden çıkan, hiç değişmeyen bir sevdiği yer vardır (`favOf`). Bulununca bir kez mutluluk +10 verir, `s.fav` olarak kedinin kaydında durur ve sağlık kartında yazar.
+- **Göbek:** kedi göbeğini açtığında göbeğine dokunulursa eli yakalar. Kedi dili sayfasındaki bilgi böylece yaşanır, ceza yoktur.
+- **Çağırma:** yere dokununca kedi oraya yürür, koklar, oyuncuya bakar, sonra yerine döner. Bacağı ya da patisi ağrıyan kedi yürümez.
+- **Oda:** saksı, pencere (kuş gelir), klinik panosu (klinik açılır), akvaryum, fener (söner, yanar), minder (kedi üstüne çıkıp uyuklar) ve kedi ağacının topu dokunuşa cevap verir.
+- **Titreşim:** uygulamada `@capacitor/haptics` ile telefonun dokunuş motoru kullanılır; mırıltı elde hissedilir. Eklenti eklendiği için kabuk izi değişir, yeni mağaza derlemesi gerekir. Menüdeki titreşim düğmesi iPhone'da da görünür.

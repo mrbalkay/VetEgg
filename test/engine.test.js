@@ -185,3 +185,10 @@ test('numaralar yaşla açılır, üç derste öğrenilir, gösteri iki numara i
   const p = E.program(s); assert.equal(p.length, E.SHOW); p.forEach((t, i) => assert.ok(E.learned(s).includes(t) && t !== p[i - 1]));
   const f = E.load(JSON.stringify({ ...s, tricks: { pati: 99, zipla: 'x', kötü: 3 }, showBest: 50, plaque: null })); assert.deepEqual(f.tricks, { pati: 3 }); assert.equal(f.showBest, 8); assert.ok(Number.isFinite(f.plaque));
 });
+
+test('her kedinin değişmeyen bir sevdiği yer vardır, bir kez bulunur ve kayıtta kalır', () => {
+  const s = cat(), f = E.favOf(s); assert.ok(f in E.SPOTS); assert.equal(E.favOf(E.load(JSON.stringify(s))), f);
+  assert.equal(new Set('Boncuk Pamuk Mırnav Tekir Duman Limon Zeytin Karamel Şeker Paşa'.split(' ').map(name => E.favOf({ name, coat: 'sari' }))).size, 4);
+  s.stats.mutlu = 50; assert.equal(E.sweet(s).ok, true); assert.equal(s.stats.mutlu, 60); assert.equal(E.sweet(s).ok, false); assert.equal(s.stats.mutlu, 60); assert.equal(E.load(JSON.stringify(s)).fav, true);
+  const u = cat(); u.asleep = true; assert.equal(E.sweet(u).ok, false); assert.equal(u.fav, false);
+});

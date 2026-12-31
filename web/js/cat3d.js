@@ -334,7 +334,7 @@ export class Cat {
     if (n.glance < 0) { n.glance = 1.5 + random() * 3; this.glance = random() < .45 ? [0, 0] : [(random() - .5) * 1.1, (random() - .5) * .5]; }
     let yaw = this.glance[0], pitch = -this.glance[1], gx = 0, gy = 0;
     if (this.look) { const o = this.neck.getWorldPosition(V1), dx = this.look.x - o.x, dy = this.look.y - o.y, dz = max(.35, this.look.z - o.z); yaw = clamp(Math.atan2(dx, dz) - p.turn, -.62, .62); pitch = clamp(-Math.atan2(dy, hypot(dx, dz)), -.45, .22); gx = clamp(dx * .3, -.2, .2); gy = clamp(dy * .25, -.16, .16); }
-    if (sad) pitch += .22;
+    if (sad) pitch += .22; pitch -= (this.lift ?? 0) * .4;
     p.bend = ease(p.bend, eat ? this.dip ?? 1 : this.nod ?? 0, 6, dt); p.sleep = ease(p.sleep, sleep ? 1 : 0, 2.6, dt);
     const awake = 1 - p.sleep, calm = 1 - p.bend;
     p.yaw = ease(p.yaw, yaw * awake * calm, this.look ? 9 : 4, dt); p.pitch = ease(p.pitch, pitch * awake * calm, this.look ? 9 : 4, dt); p.roll = ease(p.roll, (this.tilt ?? 0) * awake, 5, dt);
