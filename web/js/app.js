@@ -11,6 +11,7 @@ import * as ota from './ota.js';
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const panel = $('panel'), scene = $('scene'), ui = $('ui');
+let sign = null, signEnd = 0, asked = null, askedAt = 0, calmT = 12; // kedinin o an yaptığı hareket, sorulan soru
 let G = null, care = null, hold = false; // 3B sahne, elde tutulan iş, muayene panelini açık say
 let s, code = '', accTab = 'register', open = null, note = '', result = null, sure = false, ask = null, said = '', saidUntil = 0, mood = '', moodUntil = 0, drawn = '', stage = '';
 let visit = null, game = null, last = null, lastShow = null, risen = 0, late = null; // klinikteki hasta, süren mini oyun, son oyunun sonucu, yeni çıkılan seviye
@@ -36,6 +37,8 @@ function need() {
   if (risen) return [`Yeni unvanın: ${K.LEVELS[risen - 1].name}!`, 'Neler açıldı?', 'data-open="career"'];
   if (s.asleep) return wait ? [`${n} uyuyor. Bu arada kliniğe bakalım mı?`, 'Kliniğe git', 'data-open="clinic"'] : ['Mır mır mır…'];
   const loo = G?.loo; if (loo) return [{ go: `${n} kum kabına gidiyor.`, sniff: 'Kumu kokluyor, yer seçiyor.', dig: 'Patisiyle kumu eşeliyor, çukur açıyor.', turn: 'Çukurun üstüne geçiyor.', back: 'Dönüp bakıyor.', check: 'Dönüp kokluyor.', shake: 'Patisindeki kumu silkeliyor.', squat: loo.kind === 'pees' ? 'Çişini yapıyor. Şşş…' : 'Kakasını yapıyor. Şşş…', cover: 'Şimdi üstünü kumla örtüyor.', leave: 'Oh, rahatladı!' }[loo.step]];
+  if (sign && Date.now() > signEnd) sign = null;
+  if (sign && !open && !G?.job) return [`${n} ${K.SIGNS[sign].sees}.`, v.signs[sign] ? 'Karşılık ver' : 'Ne anlatıyor?', 'data-sign'];
   if (G?.scratch && !visit) return [{ go: `${n} tırnaklarını törpülemeye gidiyor.`, turn: `${n} tırnaklarını törpülemeye gidiyor.`, scratch: 'Hart hart! Kediler tırmalayarak tırnaklarına bakar.', leave: 'Oh, iyi geldi!' }[G.scratch]];
   if (s.ill) return [`${n} ${E.ILLNESSES[s.ill].sign}.`, 'Muayene et', 'data-do="exam"'];
   if (s.bare) return [`${n} üstünü örtmeyi unuttu.`, 'Kumu ört', 'data-cover'];
@@ -67,15 +70,15 @@ function face() {
 }
 const picture = o => G ? `<img src="${G.portrait(o)}" alt="">` : A.cat(o);
 const catArt = (m, c = who()) => picture({ coat: c.coat, stage: E.stageOf(c).id, mood: m, ill: c.ill, look: E.lookOf(c, store.isPro()) });
-const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit, who: visit?.id ?? '', home: s.extras }); };
+const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit, signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', home: s.extras }); };
 
 const loginBtn = () => store.cloud.ready && !store.cloud.nick ? '<button class="go" data-acc="login">Hesabım var, kedimi getir</button>' : '';
 
 function build() {
   K.ready(s, Date.now(), today()); settled(); visit = null; risen = 0; document.body.classList.remove('clinic');
+  sign = asked = null; drawn = ''; stage = s.phase === 'home' ? E.stageOf(s).id : ''; // sahne toplanırken ekran yeni kediye göre tazelenir
   endCare(); G?.fresh(); document.body.classList.toggle('g3', !!G);
   document.body.dataset.theme = E.themeOf(s, store.isPro());
-  drawn = ''; stage = s.phase === 'home' ? E.stageOf(s).id : '';
   $('top').hidden = $('dock').hidden = s.phase !== 'home';
   scene.className = '';
   if (s.phase === 'egg') {
@@ -263,6 +266,17 @@ async function playRain() {
   } });
 }
 function love() { if (visit) return snd.trill(); if (E.pet(s).ok) { buzz(15); if (G) G.hearts(1); else fx('love', A.icon('mutlu'), 1000); snd.trill(); if (!s.ill) cheer('happy', 1200); update(); } }
+// Kedi dili: hareket başlayınca balonda söylenir, bitince cevap için biraz daha beklenir.
+function moment(id) { if (id) { if (visit || game || s.phase !== 'home') return; sign = id; signEnd = Infinity; saidUntil = 0; } else { if (!sign) return; signEnd = Date.now() + 5000; } update(); }
+function askSign() {
+  const id = sign; if (!id || visit) return false; const g = K.SIGNS[id]; sign = null;
+  if (s.vet.signs[id]) { K.caught(s, id); say(g.reply, 4000); love(); store.write(s); update(); return true; }
+  asked = { id, off: [], list: [g.means, ...g.wrong].map(t => [Math.random(), t]).sort((a, b) => a[0] - b[0]).map(x => x[1]) }; snd.pop(); show('sign'); askedAt = performance.now(); return true;
+}
+function answer(i) {
+  const a = asked; if (!a || a.won) return; if (a.list[i] !== K.SIGNS[a.id].means) { a.off.push(i); snd.oops(); return show('sign', true); }
+  a.won = K.caught(s, a.id); if (a.won.up) risen = a.won.up; store.write(s); snd.win(); buzz([30, 50, 30]); update(); if (G) showWorld(); show('sign', true);
+}
 function warmUp() {
   E.warmEgg(s); store.write(s);
   if (s.phase !== 'egg') { if (!G) snd.crack(); return build(); }
@@ -325,6 +339,14 @@ const VIEWS = {
     return head('Hastalık defteri') + `<p>${Object.keys(c).length} / ${all.length} sayfa açıldı. İyileştirdiğin her hastalık yeni bir sayfa açar.</p><ul class="items cases">${all.map(([id, i]) => c[id]
       ? `<li>${A.icon('defter')}<div><strong>${i.name}</strong><small><b>Belirtisi:</b> ${i.sign}.</small><small><b>Tedavisi:</b> ${i.cure[0].toLocaleLowerCase('tr') + i.cure.slice(1)}.</small><small>${i.learn}</small></div></li>` : `<li class="off">${A.icon('defter')}<div><strong>?</strong><small>${(i.from ?? 1) > n ? `${i.from}. seviyede karşına çıkar` : 'Henüz iyileştirmedin'}</small></div></li>`).join('')}</ul>`;
   },
+  sign: () => {
+    const a = asked, g = K.SIGNS[a.id], w = a.won, n = Object.keys(s.vet.signs).length; if (!w) return head('Kedin ne anlatıyor?') + `<div class="patient">${catArt('normal')}</div><p><strong>${esc(s.name)}</strong> ${g.sees}. Sence ne demek istiyor?</p>${a.off.length ? '<p class="note" role="status">Bu değil. Bir daha düşün!</p>' : ''}<div class="means">${a.list.map((t, i) => `<button class="go plain-go" data-mean="${i}" ${a.off.includes(i) ? 'disabled' : ''}>${t}</button>`).join('')}</div>`;
+    return head(g.name) + `<div class="patient">${catArt('happy')}</div><p class="big">Doğru!</p><p>"${g.means}"</p><p class="note">${g.tip}</p>${w.all ? '<p><strong>Kedi dilinin on sayfasını da açtın!</strong></p>' : ''}<p>${w.coins} altın ve ${w.xp} deneyim kazandın. Kedi dili: ${n} / ${Object.keys(K.SIGNS).length}</p>${upHtml(w.up)}<div class="pair"><button class="go" data-close>Tamam</button><button class="go plain-go" data-open="signs">Sayfalar</button></div>`;
+  },
+  signs: () => {
+    const c = s.vet.signs, all = Object.entries(K.SIGNS).sort((a, b) => !!c[b[0]] - !!c[a[0]]);
+    return head('Kedi dili') + `<p>${Object.keys(c).length} / ${all.length} sayfa açıldı. Kedini izle. Bir hareket yapınca ne anlattığını bul.</p><ul class="items cases">${all.map(([id, g]) => c[id] ? `<li>${A.icon('mutlu')}<div><strong>${g.name}</strong><small><b>Diyor ki:</b> ${g.means}</small><small>${g.tip}</small></div></li>` : `<li class="off">${A.icon('mutlu')}<div><strong>?</strong><small>${id === 'yeter' ? 'İpucu: uzun uzun okşayınca ne yapıyor?' : id === 'tirmala' ? 'İpucu: tırmalama yerine dokun' : 'Henüz görmedin'}</small></div></li>`).join('')}</ul>`;
+  },
   career: () => {
     const n = K.levelOf(s).n; risen = 0;
     return head('Unvanlar') + rank() + `<ul class="items career">${K.LEVELS.map(l => { const list = K.unlocks(l.n); return `<li class="${l.n > n ? 'off' : l.n === n ? 'now' : ''}"><b>${l.n}</b><div><strong>${l.name}</strong><small>${list.length ? list.join(', ') : l.n === 1 ? 'Yolculuk burada başladı' : 'Yeni unvan'}</small></div>${l.n < n ? '<strong>✓</strong>' : l.n === n ? '<strong>Şu an</strong>' : `<small>${l.xp} puan</small>`}</li>`; }).join('')}</ul>`;
@@ -336,7 +358,7 @@ const VIEWS = {
   }).join('')}</ul><p class="small">VetEgg bir oyundur. Gerçek bir hayvan hastaysa onu mutlaka bir veterinere götürün.</p>`,
   menu: () => {
     const c = store.cloud, pro = store.isPro(), item = (i, t, d, a) => `<li>${A.icon(i)}<div><strong>${t}</strong><small>${d}</small></div><button class="go" ${a}>Aç</button></li>`;
-    return head('Menü') + `<ul class="items">${item('egg', 'Kedilerim', `${s.den.length + 1} kedi`, 'data-open="cats"')}${item('papyon', 'Görünüm', 'Oda ve aksesuar', 'data-open="look"')}
+    return head('Menü') + `<ul class="items">${item('egg', 'Kedilerim', `${s.den.length + 1} kedi`, 'data-open="cats"')}${item('mutlu', 'Kedi dili', `${Object.keys(s.vet.signs).length} / ${Object.keys(K.SIGNS).length} sayfa`, 'data-open="signs"')}${item('papyon', 'Görünüm', 'Oda ve aksesuar', 'data-open="look"')}
       ${c.nick ? item('card', 'Hesabım', esc(c.nick), 'data-acc="home"') : c.ready ? item('card', 'Hesap aç', 'Kedin her cihazda seninle gelsin', 'data-acc="register"') : ''}
       ${c.ready || pro ? item('mutlu', 'VetEgg Pro', pro ? 'Etkin' : 'Daha çok kedi, yeni odalar', 'data-open="pro"') : ''}${pwa.canInstall() ? item('phone', 'Uygulamayı kur', 'Ana ekrandan tek dokunuşla aç', 'data-open="install"') : ''}
       <li>${A.icon('ses')}<div><strong>Sesler</strong><small>${snd.enabled() ? 'Açık' : 'Kapalı'}</small></div><button class="go" id="sound" data-sound aria-pressed="${snd.enabled()}">${snd.enabled() ? 'Kapat' : 'Aç'}</button></li>
@@ -419,7 +441,9 @@ async function trade(work, wait) {
 function proChanged() { if (s.phase === 'home') { document.body.dataset.theme = E.themeOf(s, store.isPro()); update(); } if (open === 'pro') show('pro', true); }
 const close = () => panel.open && panel.close();
 panel.addEventListener('close', () => { if (panel.open) return; G?.pause(game ? 'dur' : false); open = null; result = null; code = ''; if (hold) { hold = false; return; } if (visit) return goHome(); E.endExam(s); store.write(s, false); update(); });
-panel.addEventListener('click', e => { if (e.target === panel) { const r = panel.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) close(); } });
+// Kediye dokunan parmağın tıklaması yeni açılan soruya düşmesin.
+panel.addEventListener('click', e => { if (open === 'sign' && !asked?.won && performance.now() - askedAt < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+panel.addEventListener('click', e => { if (performance.now() - askedAt < 400) return; if (e.target === panel) { const r = panel.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) close(); } });
 
 const DO = {
   food: () => s.asleep ? done(E.feed(s, 'kuru')) : show('food'),
@@ -455,6 +479,8 @@ document.addEventListener('click', e => {
   else if ('show' in d) { if (!G?.job) { close(); playShow(); } }
   else if ('water' in d) { if (!G?.job) { close(); giveWater(); } }
   else if ('cover' in d) { if (!G?.job) { close(); coverUp(); } }
+  else if ('sign' in d) askSign();
+  else if (d.mean) answer(+d.mean);
   else if ('rain' in d) playRain();
   else if (d.patient) receive(+d.patient);
   else if (d.claim || 'gift' in d) { const r = d.claim ? K.claim(s, +d.claim) : K.openGift(s); if (!r.ok) return; r.coins > 10 ? snd.win() : snd.pop(); snd.coin(); buzz([20, 40, 40]); if (r.up) risen = r.up; note = r.msg + (r.up ? ` Yeni unvanın: ${K.LEVELS[r.up - 1].name}!` : ''); store.write(s); update(); show('tasks', true); }
@@ -553,7 +579,7 @@ async function openWorld() {
     const { createStage } = await import('./stage3d.js');
     return createStage($('world'), {
       onEgg: warmUp, onTray: () => { if (!G.job && !visit) s.bare && !s.asleep && !G.loo ? coverUp() : cleanUp(); }, onLoo: () => { if (s.phase !== 'home' || visit) return; update(); }, onPet: () => { buzz(15); if (!visit && E.pet(s).ok) update(); },
-      onCall: c => onCall?.(c),
+      onCall: c => onCall?.(c), onMoment: moment, onPoke: askSign,
       onProgress: v => { const b = $('care')?.querySelector('b'); if (b) b.style.width = `${Math.round(v * 100)}%`; },
       onZ: ([x, y]) => { const z = fx('zz', 'z', 2400); z.style.left = `${x}px`; z.style.top = `${y}px`; },
     });
@@ -578,7 +604,7 @@ async function start(saved) {
   // Telefonda oda üst ve alt düğmelerin arkasına uzanır; ne kadar uzanacağını düğmelerin boyu belirler.
   const grow = new ResizeObserver(() => { scene.style.setProperty('--up', $('top').offsetHeight + 'px'); scene.style.setProperty('--down', $('dock').offsetHeight + 'px'); }); grow.observe($('top')); grow.observe($('dock'));
   let n = 0;
-  setInterval(() => { const q = s.vet?.queue.length, day = s.vet?.day; tick(); enter(); update(); if ((open === 'clinic' && q !== s.vet.queue.length) || (open === 'tasks' && day !== s.vet.day)) show(open, true); if (++n % 5 === 0) store.write(s, false); }, 1000);
+  setInterval(() => { const q = s.vet?.queue.length, day = s.vet?.day; tick(); enter(); if (!G && --calmT < 0) { calmT = 35 + Math.random() * 20 | 0; if (s.phase === 'home' && !sign && !open && !visit && !game && !s.asleep && !s.ill) { const all = Object.keys(K.SIGNS), left = all.filter(id => !s.vet.signs[id]), from = left.length ? left : all; moment(from[Math.random() * from.length | 0]); moment(null); signEnd += 4000; } } update(); if ((open === 'clinic' && q !== s.vet.queue.length) || (open === 'tasks' && day !== s.vet.day)) show(open, true); if (++n % 5 === 0) store.write(s, false); }, 1000);
   addEventListener('pagehide', () => { store.write(s, false); leave(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { store.write(s, false); leave(); } else { sync(); market.check().then(proChanged); } });
   setInterval(sync, 15000);

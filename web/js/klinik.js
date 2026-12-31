@@ -28,10 +28,23 @@ export const TASKS = {
   clean: { name: 'Kum kabını temizle', icon: 'scoop', do: 'clean' }, check: { name: 'Kendi kedini muayene et', icon: 'stetoskop', do: 'exam' },
   catch: { name: 'Mama yağmurunda puan topla', icon: 'balik', open: 'rain' },
 };
+// Kedi dili: kedinin kendiliğinden yaptığı hareketler. Çocuk hareketi görür, anlamını bulur, sayfası açılır.
+export const SIGNS = {
+  kirp: { name: 'Yavaş göz kırpma', sees: 'sana bakıp gözlerini yavaşça kırpıyor', means: 'Sana güveniyorum, seni seviyorum.', wrong: ['Gözüme toz kaçtı.', 'Sana kızdım.'], tip: 'Sen de yavaşça göz kırparsan onun dilinde "ben de seni" demiş olursun.', reply: 'Sen de yavaşça göz kırptın. Çok sevindi!' },
+  kuyruk: { name: 'Dik kuyruk', sees: 'kuyruğunu havaya dikmiş geliyor', means: 'Merhaba! Seni gördüğüme sevindim.', wrong: ['Korkuyorum, uzak dur.', 'Kuyruğum ağrıyor.'], tip: 'Yavru kediler annelerini de kuyruklarını dikerek karşılar.', reply: 'Ona merhaba dedin!' },
+  yala: { name: 'Yalanma', sees: 'patisini yalayıp yüzünü siliyor', means: 'Temizleniyorum, keyfim yerinde.', wrong: ['Patim çok lezzetli.', 'Bana banyo yaptır.'], tip: 'Kediler günün büyük bölümünü tüylerine bakarak geçirir. Bir yerini hiç durmadan yalıyorsa veterinere gösterilir.', reply: 'Temizliği bitene kadar bekledin. Aferin!' },
+  gerin: { name: 'Gerinme', sees: 'ön patilerini uzatıp geriniyor', means: 'Rahatım, kaslarımı açıyorum.', wrong: ['Kavga etmek istiyorum.', 'Karnım ağrıyor.'], tip: 'Kediler uyuduktan sonra kaslarını uyandırmak için gerinir.', reply: 'Sen de gerindin. Oh!' },
+  yogur: { name: 'Yoğurma', sees: 'patileriyle sırayla yeri yoğuruyor', means: 'Çok mutluyum, kendimi güvende hissediyorum.', wrong: ['Hamur açmak istiyorum.', 'Burası çok pis.'], tip: 'Yavruyken süt gelsin diye annelerinin karnını böyle iterlerdi. Büyüyünce de mutluyken yaparlar.', reply: 'Mırıltısını dinledin.' },
+  somun: { name: 'Somun oturuşu', sees: 'patilerini altına topladı', means: 'Dinleniyorum, birazdan kalkabilirim.', wrong: ['Patilerimi kaybettim.', 'Oyun oynayalım!'], tip: 'Patilerini altına alan kedi hem ısınır hem dinlenir.', reply: 'Sessizce yanında oturdun.' },
+  gobek: { name: 'Göbeğini açma', sees: 'yan yatıp göbeğini gösterdi', means: 'Sana güveniyorum. Ama göbeğime dokunma!', wrong: ['Göbeğimi gıdıkla.', 'Hastayım, beni kaldır.'], tip: 'Göbeği en korunmasız yeridir. Güvendiği için gösterir, dokunulunca çoğu kedi irkilir. Başını okşa.', reply: 'Göbeğine değil, başına dokundun. Doğru olan bu!' },
+  pencere: { name: 'Kuş izleme', sees: 'kuşu gördü, çenesi titriyor', means: 'Bir av gördüm, çok heyecanlıyım!', wrong: ['Üşüdüm, titriyorum.', 'Dişlerimi fırçala.'], tip: 'Bu sese çatırdama denir. Evde oltayla oynamak avcılık isteğini giderir.', reply: 'Kuşu birlikte izlediniz.' },
+  tirmala: { name: 'Tırmalama', sees: 'tırmalama yerini tırmalıyor', means: 'Tırnaklarıma bakıyorum, kokumu bırakıyorum.', wrong: ['Eşyaları bozmak istiyorum.', 'Buradan çıkmak istiyorum.'], tip: 'Patilerinin altında koku bezleri vardır. Tırmalayan kediye kızılmaz, tırmalama yeri verilir.', reply: 'Tırmalama yerini kullandığı için onu övdün.' },
+  yeter: { name: 'Geriye yatan kulaklar', sees: 'kulaklarını yatırdı, kuyruğunu sallıyor', means: 'Bu kadar sevme yeter, biraz ara ver.', wrong: ['Daha hızlı okşa!', 'Çok neşeliyim.'], tip: 'Bu işareti görünce elini çek. Kediler tırmalamadan önce çoğu zaman böyle uyarır.', reply: 'Elini çektin. Seni anladığın için rahatladı.' },
+};
 const POOL = [['feed', 2], ['brush', 1], ['play', 2], ['clean', 2], ['check', 1], ['catch', 15]];
 const WAIT = 3 * 60e3, SOON = 60e3, ROOM = 3;
 
-const blank = () => ({ xp: 0, album: {}, queue: [], next: 0, day: '', tasks: [], n: {}, got: [], gift: false, stamps: 0, best: 0, cases: {} });
+const blank = () => ({ xp: 0, album: {}, queue: [], next: 0, day: '', tasks: [], n: {}, got: [], gift: false, stamps: 0, best: 0, cases: {}, signs: {} });
 const int = (v, hi = 1e9) => Number.isFinite(v) ? Math.floor(Math.min(hi, Math.max(0, v))) : 0;
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 
@@ -49,6 +62,7 @@ export function ready(s, now, today, rnd = Math.random) {
   for (const k of ['xp', 'stamps', 'best']) v[k] = int(d[k]);
   for (const p of PATIENTS) if (own(d.album ?? {}, p.id)) v.album[p.id] = Math.max(1, int(d.album[p.id], 3));
   for (const id in E.ILLNESSES) if (own(d.cases ?? {}, id) && int(d.cases[id])) v.cases[id] = int(d.cases[id], 9999);
+  for (const id in SIGNS) if (own(d.signs ?? {}, id) && int(d.signs[id])) v.signs[id] = int(d.signs[id], 9999);
   if (Array.isArray(d.queue)) for (const q of d.queue) if (patient(q?.id) && (q.ill === null || own(E.ILLNESSES, q.ill)) && !v.queue.some(x => x.id === q.id) && v.queue.length < ROOM) v.queue.push({ id: q.id, ill: q.ill });
   v.next = Number.isFinite(d.next) ? d.next : 0;
   if (Array.isArray(d.tasks)) v.tasks = d.tasks.filter(t => Array.isArray(t) && own(TASKS, t[0]) && int(t[1]) > 0).slice(0, 3).map(([k, n]) => [k, int(n, 99)]);
@@ -103,6 +117,12 @@ export function heal(s, id, wrong, now) {
 }
 // Hastalık defteri: iyileştirilen her hastalık bir sayfa açar. Yeni sayfaysa true döner.
 export function noted(s, ill) { if (!own(E.ILLNESSES, ill)) return false; const c = s.vet.cases, is = !c[ill]; c[ill] = (c[ill] ?? 0) + 1; return is; }
+
+// Hareketin anlamı bulundu. İlk seferde sayfa açılır, on sayfa tamamlanınca bir kez ödül gelir.
+export function caught(s, id) {
+  if (!own(SIGNS, id)) return null; const c = s.vet.signs, page = !c[id]; c[id] = (c[id] ?? 0) + 1; if (!page) return { page, all: false, coins: 0, xp: 0, up: 0 };
+  const all = Object.keys(c).length === Object.keys(SIGNS).length, coins = all ? 55 : 5; s.coins += coins; return { page, all, coins, ...gain(s, 5) };
+}
 
 export function gain(s, n) { const was = levelOf(s).n; s.vet.xp += n; const lv = levelOf(s).n; return { xp: n, up: lv > was ? lv : 0 }; }
 export function count(s, kind, n = 1) { s.vet.n[kind] = kind === 'catch' ? Math.max(s.vet.n[kind], n) : s.vet.n[kind] + n; }

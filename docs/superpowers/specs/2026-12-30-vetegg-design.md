@@ -112,3 +112,11 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Yürüyüş:** kedi zıplayarak değil dört ayak üstünde yürür: sol arka, sol ön, sağ arka, sağ ön. Adım, gidilen yola bağlıdır, pati yerde kaymaz. Gövde yere paralel olur, kuyruk kalkar. Yalnızca kum kabına girip çıkarken atlar. Bacağı kırık kedi patisini havada tutar.
 - **Tırmalama:** her odada basit bir tırmalama tahtası vardır, satın alınan direk onun yerine geçer. Kedi 45-90 saniyede bir, boştaysa gidip tırmalar; tahtaya dokununca hemen gider. Tırnak hesabını değiştirmez, yalnızca davranıştır.
 - **Oda:** evde kamera daha geniş bakar, iş başlayınca kediye yaklaşır.
+
+## Sürüm 9: Kendi başına yaşayan kedi ve kedi dili
+
+- **Kendiliğinden hareketler:** boş kalan kedi 20-40 saniyede bir bir şey yapar: yalanır, gerinir, yoğurur, somun gibi oturur, göbeğini açar, yavaşça göz kırpar, kuyruğunu dikip gelir, penceredeki kuşu izler. Uyanınca önce gerinir. Uzun okşanınca kulaklarını yatırıp "yeter" der. Hasta, uyuyan ya da işi olan kedi yapmaz; oyuncu bir işe başlayınca hareket hemen biter.
+- **Kedi dili:** hareket sırasında "Ne anlatıyor?" düğmesine ya da kediye dokunulunca üç seçenek çıkar. Yanlış seçenek yalnızca kapanır, ceza yoktur. Doğru cevap sayfayı açar: 5 altın, 5 deneyim. On sayfa tamamlanınca bir kez 50 altın daha verilir. Açılmış sayfada aynı düğme kediye karşılık verir, ödülü yoktur.
+- **Kayıt:** `vet.signs` içinde durur. Eski bir cihaz göndermezse sunucu `vet.cases` ile aynı koşulda korur.
+- **Av:** oyuncak uzaktaysa kedi koşar, yaklaşınca yere siner, kalçasını sallar, sonra atılır.
+- **2B oda:** hareket çizilmez, balonda anlatılır; soru ve sayfalar aynıdır.

@@ -128,3 +128,10 @@ test('röntgen ve yeni hastalıklar seviyeyle açılır; röntgen ikisini de gö
   assert.equal(E.TOOLS.rontgen.from, 2); assert.equal(E.ILLNESSES.kirik.from, 2); assert.equal(E.ILLNESSES.yutma.from, 4); assert.ok(K.unlocks(2).some(x => x.includes(E.TOOLS.rontgen.name)));
   for (const id of ['kirik', 'yutma']) assert.notEqual(E.finding({ ill: id }, 'rontgen'), E.TOOLS.rontgen.normal, id);
 });
+
+test('kedi dili: ilk doğru cevap sayfa açar, on sayfa bir kez ödül verir', () => {
+  const s = fresh(), c = s.coins, a = K.caught(s, 'kirp'), b = K.caught(s, 'kirp'); assert.deepEqual([a.page, a.coins, a.xp, b.page, b.coins, b.xp], [true, 5, 5, false, 0, 0]); assert.equal(s.coins, c + 5);
+  assert.equal(K.caught(s, 'constructor'), null); const ids = Object.keys(K.SIGNS).filter(id => id !== 'kirp'), all = ids.map(id => K.caught(s, id)); assert.equal(ids.length, 9); assert.deepEqual(all.map(x => x.all), [...Array(8).fill(false), true]); assert.equal(all.at(-1).coins, 55);
+  assert.equal(K.caught(s, ids[0]).all, false); for (const g of Object.values(K.SIGNS)) assert.ok(g.wrong.length === 2 && !g.wrong.includes(g.means));
+  s.vet.signs = { kirp: 'x', yala: 2, yok: 3 }; K.ready(s, T0, DAY, r); assert.deepEqual(s.vet.signs, { yala: 2 });
+});

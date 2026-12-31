@@ -244,7 +244,7 @@ export class Cat {
     const wm = new T.MeshBasicMaterial({ color: k.tuxedo ? '#ffffff' : '#fffdf6', transparent: true, opacity: .85 });
     for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const a = onFace(d * .17, -.17 - i * .04); this.headG.add(tube([a, new T.Vector3(d * .42, a.y + .05 - i * .035, a.z - .02), new T.Vector3(d * .72, a.y + .05 - i * .09, a.z - .2)], .004, wm, 10)); }
 
-    this.look = null; this.mode = 'idle'; this.mood = 'normal'; this.p = { yaw: 0, pitch: 0, roll: 0, squat: 0, walk: 0, gait: 0, rear: 0, lid: 0, happy: 0, bend: 0, sleep: 0, jaw: 0, lick: 0, squash: 0, vs: 0, paw: [0, 0], ear: [0, 0], curl: 0, round: 0, turn: 0, lean: 0 };
+    this.look = null; this.mode = 'idle'; this.mood = 'normal'; this.p = { yaw: 0, pitch: 0, roll: 0, squat: 0, walk: 0, gait: 0, rear: 0, loaf: 0, bow: 0, flop: 0, flat: 0, tu: 0, flick: 0, lid: 0, happy: 0, bend: 0, sleep: 0, jaw: 0, lick: 0, squash: 0, vs: 0, paw: [0, 0], ear: [0, 0], curl: 0, round: 0, turn: 0, lean: 0 };
     this.t = random() * 9; this.next = { blink: 2, ear: 3, glance: 2 }; this.glance = [0, 0]; this.hops = []; this.heading = 0; this.mess = 0;
     this.sync(0);
   }
@@ -322,7 +322,7 @@ export class Cat {
       if (h.t === 1) { this.hops.shift(); this.p.vs -= 2.6; this.onLand?.(); if (!this.hops.length) this.root.position.y = h.to.y ?? 0; }
     } else if (!this.stay) this.heading = ease(this.heading, 0, 3, dt);
     p.turn = wrap(p.turn + wrap(this.heading - p.turn) * (1 - Math.exp(-(h?.walk || abs(wrap(this.heading - p.turn)) > .9 ? 5.5 : 9) * dt))); const spun = abs(wrap(p.turn - was));
-    p.walk = ease(p.walk, h?.walk || this.up ? 1 : 0, h?.walk ? 9 : 6, dt); if (p.walk > .05) this.stride(spun * .16); p.rear = ease(p.rear, this.rear ?? 0, 6, dt);
+    p.walk = ease(p.walk, h?.walk || this.up ? 1 : 0, h?.walk ? 9 : 6, dt); if (p.walk > .05) this.stride(spun * .16); p.rear = ease(p.rear, this.rear ?? 0, 6, dt); for (const [k, v] of [['loaf', this.stalk || this.hops.length ? 12 : 3], ['bow', 4], ['flop', 4], ['flat', 9], ['tu', 5], ['flick', 6]]) p[k] = ease(p[k], this[k] ?? 0, v, dt);
     // Yaylanma
     p.vs += (-p.squash * 170 - p.vs * 11) * dt; p.squash = clamp(p.squash + p.vs * dt, -.25, .25);
 
@@ -338,8 +338,8 @@ export class Cat {
     p.bend = ease(p.bend, eat ? this.dip ?? 1 : this.nod ?? 0, 6, dt); p.sleep = ease(p.sleep, sleep ? 1 : 0, 2.6, dt);
     const awake = 1 - p.sleep, calm = 1 - p.bend;
     p.yaw = ease(p.yaw, yaw * awake * calm, this.look ? 9 : 4, dt); p.pitch = ease(p.pitch, pitch * awake * calm, this.look ? 9 : 4, dt); p.roll = ease(p.roll, (this.tilt ?? 0) * awake, 5, dt);
-    p.happy = ease(p.happy, this.mood === 'happy' || eat ? 1 : 0, 12, dt); const shut = sleep ? 1 : this.mood === 'happy' || (eat && this.chewing) ? 1 : this.blink > 0 ? 1 : sad ? .28 : 0;
-    p.lid = ease(p.lid, shut, this.blink > 0 ? 40 : 16, dt); this.eyeU.uLid.value = p.lid; this.eyeU.uHappy.value = sleep ? 0 : p.happy * (shut === 1 && this.blink <= 0 ? 1 : 0); this.eyeU.uPupil.value = ease(this.eyeU.uPupil.value, night || this.look ? 1 : .55, 4, dt);
+    p.happy = ease(p.happy, this.mood === 'happy' || eat ? 1 : 0, 12, dt); const slow = this.lidTo != null && !sleep, shut = slow ? this.lidTo : sleep ? 1 : this.mood === 'happy' || (eat && this.chewing) ? 1 : this.blink > 0 ? 1 : sad ? .28 : 0;
+    p.lid = ease(p.lid, shut, slow ? 4 : this.blink > 0 ? 40 : 16, dt); this.eyeU.uLid.value = p.lid; this.eyeU.uHappy.value = sleep ? 0 : p.happy * (shut === 1 && this.blink <= 0 ? 1 : 0); this.eyeU.uPupil.value = ease(this.eyeU.uPupil.value, night || this.look ? 1 : .55, 4, dt);
     this.eyeU.uGaze.value.set(ease(this.eyeU.uGaze.value.x, gx || yaw * .12, 10, dt), ease(this.eyeU.uGaze.value.y, gy || -pitch * .1, 10, dt));
     p.jaw = ease(p.jaw, this.jaw ?? 0, 22, dt); p.lick = ease(p.lick, this.licking ? .5 + .5 * sin(t * 13) : 0, 18, dt);
     this.pawT = max(0, (this.pawT ?? 0) - dt); for (const i of [0, 1]) { if (!this.pawT) p.paw[i] = ease(p.paw[i], 0, 7, dt); p.ear[i] = ease(p.ear[i], 0, 7, dt); }
@@ -347,22 +347,22 @@ export class Cat {
     if (this.ill === 'kirik') p.paw[1] = max(p.paw[1], .2); this.actTick(dt); this.sync(air);
   }
   sync(air) {
-    const p = this.p, t = this.t, b = p.bend, z = max(p.sleep, (p.lie ?? 0) * .85), breath = sin(t * (z > .5 ? 1.5 : 2.6)) * (z > .5 ? .026 : .013), sq = p.squash - air * .06;
-    this.root.rotation.y = p.turn + (p.spin ?? 0); this.pose.rotation.z = -p.lean * .12 + p.squat * sin(t * 38) * .006; const q = p.squat; this.pose.rotation.x = -q * .13 + p.rear * .1;
+    const p = this.p, t = this.t, b = p.bend, z = max(p.sleep, (p.lie ?? 0) * .85, p.loaf * .7), bo = p.bow, breath = sin(t * (z > .5 ? 1.5 : 2.6)) * (z > .5 ? .026 : .013), sq = p.squash - air * .06;
+    this.root.rotation.y = p.turn + (p.spin ?? 0); this.pose.rotation.z = -p.lean * .12 + p.squat * sin(t * 38) * .006 + (this.stalk ? p.loaf * sin(t * 17) * .05 : 0); const q = p.squat; this.pose.rotation.x = -q * .13 + p.rear * .1;
     // Kedi yürüyüşü: sol arka, sol ön, sağ arka, sağ ön. Pati yolun çoğunda yerdedir, sonra kalkıp öne geçer.
     const w = p.walk * (1 - z) * (1 - b), beat = p.gait * PI * 2, foot = o => { const u = ((p.gait + o) % 1 + 1) % 1; if (u < .68) return [.44 - .88 * u / .68, 0]; const v = (u - .68) / .32; return [-.44 + .88 * (v * v * (3 - 2 * v)), sin(v * PI)]; };
-    this.pose.rotation.z += w * sin(beat) * .028; this.pose.position.y = w * (cos(beat * 2) * .014);
+    this.pose.rotation.z += w * sin(beat) * .028; this.pose.position.y = w * (cos(beat * 2) * .014) + p.flop * .44 * this.size; this.pose.position.x = -p.flop * 1.05 * this.size; this.pose.rotation.z -= p.flop * (1.42 + sin(t * 2.2) * .05);
     this.pose.scale.set(this.size * (1 - sq * .5), this.size * (1 + sq), this.size * (1 - sq * .5));
-    this.bodyG.rotation.x = b * .4 + z * .2; const fat = 1 + p.round * .12; this.bodyG.scale.set((1 + breath * .8 + z * .1) * fat, 1 + breath - z * .28 - q * .17, (1 + breath + z * .1) * fat); this.bodyG.position.y = .3 - z * .08; if (w > .001) { this.bodyG.rotation.x += w * 1.2; this.bodyG.rotation.y = w * sin(beat) * .06; this.bodyG.position.y += w * .43; this.bodyG.scale.x *= 1 - w * .2; this.bodyG.scale.z *= 1 - w * .2; } else this.bodyG.rotation.y = 0; this.bodyG.position.z = -.1 - w * .22;
+    this.bodyG.rotation.x = b * .4 + z * .2; const fat = 1 + p.round * .12; this.bodyG.scale.set((1 + breath * .8 + z * .1) * fat, 1 + breath - z * .28 - q * .17, (1 + breath + z * .1) * fat); this.bodyG.position.y = .3 - z * .08; if (w > .001) { this.bodyG.rotation.x += w * (1.2 + bo * .34); this.bodyG.rotation.y = w * sin(beat) * .06; this.bodyG.position.y += w * .43; this.bodyG.scale.x *= 1 - w * .2; this.bodyG.scale.z *= 1 - w * .2; } else this.bodyG.rotation.y = 0; this.bodyG.position.z = -.1 - w * .22;
     const chew = b * p.jaw * .05;
-    this.neck.position.set(p.lean * .05, 1.52 + breath * .8 - b * .8 - z * .96 - q * .2 - chew + this.headSize * .06 - .06 - w * (.17 - cos(beat * 2 + .8) * .012) + p.rear * .06, 0.17 + b * .5 + z * .52 + w * .46);
+    this.neck.position.set(p.lean * .05, 1.52 + breath * .8 - b * .8 - z * .96 - q * .2 - chew + this.headSize * .06 - .06 - w * (.17 + bo * .56 - cos(beat * 2 + .8) * .012) + p.rear * .06, 0.17 + b * .5 + z * .52 + w * (.46 + bo * .14));
     this.headG.rotation.set(p.pitch + b * .34 + z * .12, p.yaw + z * .25, p.roll - p.lean * .2 + z * .22);
     this.legs.forEach((g, i) => { const lift = p.paw[i]; g.rotation.set(-lift * 1.75 - z * 1.25 - b * .1, 0, (i ? -1 : 1) * lift * .25); g.position.y = .77 - z * .5 - q * .06; g.position.z = .4 + z * .12 + lift * .08;
-      if (w > .001) { const lame = i === 1 && this.ill === 'kirik', [a, up] = lame ? [.5 + sin(beat) * .08, .5] : foot(i ? .25 : .75); g.rotation.x = g.rotation.x * (1 - w) - a * w; g.rotation.z *= 1 - w; g.position.y = g.position.y * (1 - w) + (.75 - (1 - cos(a)) * .3 + up * .13) * w; g.position.z += w * .04; } });
-    this.hind.forEach((g, i) => { g.visible = w > .03; if (!g.visible) return; const [a, up] = foot(i ? .5 : 0); g.rotation.x = -a * .95; g.position.set((i ? 1 : -1) * (.36 - w * .15), .73 - (1 - cos(a)) * .3 + up * .11, -.5 + (1 - w) * .4); g.scale.set(1.08, .3 + .7 * w, 1.15); });
+      if (w > .001) { const lame = i === 1 && this.ill === 'kirik', [a, up] = lame ? [.5 + sin(beat) * .08, .5] : foot(i ? .25 : .75).map((v, k) => v + ((k ? 0 : 1.2) - v) * bo); g.rotation.x = g.rotation.x * (1 - w) - a * w; g.rotation.z *= 1 - w; g.position.y = g.position.y * (1 - w) + (.75 - (1 - cos(a)) * .3 + up * .13 - bo * .3) * w; g.position.z += w * .04; } });
+    this.hind.forEach((g, i) => { g.visible = w > .03; if (!g.visible) return; const [a, up] = foot(i ? .5 : 0).map(v => v * (1 - bo)); g.rotation.x = -a * .95; g.position.set((i ? 1 : -1) * (.36 - w * .15), .73 - (1 - cos(a)) * .3 + up * .11, -.5 + (1 - w) * .4); g.scale.set(1.08, .3 + .7 * w, 1.15); });
     [this.pawL, this.pawR].forEach((f, i) => { f.group.visible = w < .85; f.group.position.set((i ? 1 : -1) * (.47 - w * .26), .1, .36 - w * .8); f.group.scale.setScalar(1 - w * .6); });
     this.tail.group.position.set(0, .16 + w * .62, -.5 - w * .22);
-    this.ears.forEach((g, i) => { g.rotation.z = g.userData.z + (i ? -1 : 1) * (p.ear[i] * sin(t * 34) * .16 + (this.mood === 'sad' || this.mood === 'sick' ? .38 : 0) * (1 - z)); });
+    this.ears.forEach((g, i) => { g.rotation.z = g.userData.z + (i ? -1 : 1) * (p.ear[i] * sin(t * 34) * .16 + (this.mood === 'sad' || this.mood === 'sick' ? .38 : 0) * (1 - z) + p.flat * .62); g.rotation.x = -.08 - p.flat * .45; });
     this.open.scale.set(.06 + p.jaw * .012, .004 + p.jaw * .055, .03); this.open.visible = p.jaw > .04; this.mouth.position.y = p.jaw * .008; this.tongue.visible = p.lick > .05; this.tongue.rotation.x = 1.1 - p.lick * 1.8;
     if (this.drip) { const k = t * .45 % 1; this.drip.position.set(.02, -.15 - k * .14, this.nose.position.z + .03 - k * .02); this.drip.scale.setScalar(max(.001, (.6 + k * .8 - step(.85, 1, k)) * (this.wet ?? 1))); }
     this.fleas?.children.forEach(f => { const [o, x, y] = f.userData.p, k = (t * 1.7 + o) % 1, j = Math.floor(t * 1.7 + o); const fx = clamp(x + sin(j * 7.1 + o) * .3, -.5, .5); f.position.set(fx, y + sin(k * PI) * .28 + sin(j * 3.3) * .15, .62 - abs(fx) * .45 + (y < .7 ? .02 : -.12)); });
@@ -373,8 +373,8 @@ export class Cat {
     const f = this.tail, P = f.pos.array, N = f.nor.array, R = f.geo.attributes.rest.array, RN = shapes.tail.attributes.normal.array, m = 14, n = 26, t = this.t, happy = this.mood === 'happy' ? 1.6 : 1;
     let x = 0, y = 0, zz = 0, az = 0, up = -.35; const ds = 1.25 / n;
     for (let i = 0; i <= n; i++) {
-      const v = i / n, sway = sin(t * 1.5 * happy - v * 2.6) * .5 * v * (1 - z * .8);
-      up = -.15 + v * 2.1 * (1 - z) - z * .1 + this.p.squat * .7 + this.p.walk * (.75 - v * .55); az = .9 + v * 1.5 + z * v * 1.9 + sway;
+      const v = i / n, sway = sin(t * 1.5 * happy - v * 2.6) * .5 * v * (1 - z * .8) + sin(t * 9 - v * 2.4) * .75 * v * this.p.flick;
+      up = -.15 + v * 2.1 * (1 - z) - z * .1 + this.p.squat * .7 + max(this.p.walk, this.p.tu) * (.75 - v * .55); az = .9 + v * 1.5 + z * v * 1.9 + sway;
       const cu = cos(up), dir = [sin(az) * cu, sin(up), -cos(az) * cu]; if (y < .02 && dir[1] < 0) dir[1] = 0;
       const sx = [cos(az), 0, sin(az)], sy = [dir[2] * sx[1] - dir[1] * sx[2], dir[0] * sx[2] - dir[2] * sx[0], dir[1] * sx[0] - dir[0] * sx[1]];
       for (let j = 0; j < m; j++) { const k = (i * m + j) * 3, a = R[k], c = R[k + 2], na = RN[k], nb = RN[k + 1], nc = RN[k + 2]; for (let q = 0; q < 3; q++) { P[k + q] = [x, y, zz][q] + sx[q] * a + sy[q] * c; N[k + q] = sx[q] * na + sy[q] * nc + dir[q] * nb; } }
