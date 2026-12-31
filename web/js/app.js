@@ -53,6 +53,7 @@ function need() {
   if (s.thirst >= 55) return [`${n} susadı.`, 'Su ver', 'data-water'];
   if (t.enerji < 25) return [`${n} çok uykulu.`, 'Uyut', 'data-do="sleep"'];
   if (t.mutlu < 40) return [`${n} oyun istiyor.`, 'Oyna', 'data-do="toy"'];
+  if (s.mud >= E.MUDDY && !s.ill) return [`${n} saksının toprağıyla oynamış, çamur olmuş!`, 'Yıka', 'data-do="bath"'];
   if (t.temiz < 45 || s.tangle > 7) return [`${n} taranmak istiyor.`, 'Tara', 'data-do="brush"'];
   if (s.plaque >= 65) return ['Dişlerini fırçalama zamanı!', 'Fırçala', 'data-do="teeth"'];
   if (s.claws >= 75) return [`${n} tırnaklarını uzatmış.`, 'Kes', 'data-do="claws"'];
@@ -77,7 +78,7 @@ function face() {
 }
 const picture = o => G ? `<img src="${G.portrait(o)}" alt="">` : A.cat(o);
 const catArt = (m, c = who()) => picture({ coat: c.coat, stage: E.stageOf(c).id, mood: m, ill: c.ill, look: E.lookOf(c, store.isPro()) });
-const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', home: s.extras, place: s.place }); };
+const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, mud: visit ? 0 : c.mud, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', home: s.extras, place: s.place }); };
 
 const loginBtn = () => store.cloud.ready && !store.cloud.nick ? '<button class="go" data-acc="login">Hesabım var, kedimi getir</button>' : '';
 
@@ -121,7 +122,7 @@ function update() {
     $('shop').setAttribute('aria-label', `Dükkân, ${s.coins} altının var`);
   }
   $('card').classList.toggle('due', !!E.vaccineDue(s));
-  $('do-exam').classList.toggle('due', !!s.ill); $('do-clean').classList.toggle('due', E.smelly(s)); $('do-care').classList.toggle('due', s.plaque >= 65 || s.claws >= 75 || s.tangle > 7);
+  $('do-exam').classList.toggle('due', !!s.ill); $('do-clean').classList.toggle('due', E.smelly(s)); $('do-care').classList.toggle('due', s.plaque >= 65 || s.claws >= 75 || s.tangle > 7 || (s.mud >= E.MUDDY && !s.ill));
   for (const k in E.STATS) {
     const el = $('st-' + k), v = Math.round(s.stats[k]);
     el.className = `stat ${v < 30 ? 'low' : v < 60 ? 'mid' : ''}`;
@@ -131,7 +132,7 @@ function update() {
   if ($('say').dataset.key !== key0) { $('say').dataset.key = key0; $('said').textContent = text; const h = document.createElement('div'); h.innerHTML = `<button id="hint" ${act ?? ''} ${label ? '' : 'hidden'}>${label ?? ''}</button>`; $('hint').replaceWith(h.firstChild); }
   scene.classList.remove('yavru', 'genc', 'yetiskin'); scene.classList.add(E.stageOf(who()).id);
   scene.classList.toggle('night', who().asleep);
-  const f = face(), key = [f, st.id, visit?.id, who().ill, s.poops, s.pees, s.bare, s.asleep, E.lookOf(s, store.isPro()), E.themeOf(s, store.isPro()), Math.floor(s.tangle), s.extras.length].join();
+  const f = face(), key = [f, st.id, visit?.id, who().ill, s.poops, s.pees, s.bare, s.asleep, E.lookOf(s, store.isPro()), E.themeOf(s, store.isPro()), Math.floor(s.tangle), Math.floor(s.mud / 5), s.extras.length].join();
   if (key !== drawn) {
     drawn = key; if (G) showWorld(); else { $('pet').innerHTML = catArt(f); $('tray').innerHTML = A.tray(s.poops, s.pees, s.bare); $('home2').innerHTML = s.extras.filter(id => E.EXTRAS[id].home).map(id => `<i class="${id}">${A.icon(id)}</i>`).join(''); }
     $('do-sleep').innerHTML = A.icon(s.asleep ? 'sun' : 'moon') + `<span>${s.asleep ? 'Uyandır' : 'Uyku'}</span>`;
@@ -205,6 +206,16 @@ function cleanUp() {
 function brushCat() {
   const t = dry(E.brush); if (!t.ok) return done(t);
   handle('brush', {}, 'Tarağı tüylerin üstünde gezdir', () => { const r = E.brush(s); if (r.ok) { if (!G) fx('brush', A.icon('comb')); cheer('happy', 2000); G?.sparkle(); snd.trill(); } done(r, 'brush'); });
+}
+const WASH = ['Süngerle her yerini köpürt', 'Duşu tut, köpüğü durula', 'Havluyla ovarak kurula'];
+function batheCat() {
+  const t = dry(E.bathe); if (!t.ok) return done(t);
+  handle('banyo', { tool: 'sunger' }, WASH[0], () => { const r = E.bathe(s, true); if (r.ok) { if (!G) fx('brush', A.icon('banyo')); cheer('happy', 3000); G?.sparkle(); snd.trill(); } done(r, 'bath'); });
+}
+// Silkelenince ekrana su sıçrar
+function washed(n) {
+  if (n !== 'silkele') { if (n) buzz(25); return tell(WASH[n]); }
+  tell(`${s.name} silkeleniyor!`); buzz([20, 30, 20, 30, 20, 30, 20]); const d = document.createElement('div'); d.className = 'drops'; d.setAttribute('aria-hidden', 'true'); d.innerHTML = Array.from({ length: 11 }, () => `<i style="left:${4 + Math.random() * 90}%;top:${6 + Math.random() * 66}%;--s:${(.5 + Math.random()).toFixed(2)};animation-delay:${(.1 + Math.random() * .7).toFixed(2)}s"></i>`).join(''); ui.append(d); setTimeout(() => d.remove(), 3600);
 }
 function brushTeeth() {
   const t = dry(E.brushTeeth); if (!t.ok) return done(t);
@@ -319,7 +330,7 @@ const VIEWS = {
     row(id, f, f.note + (f.price ? `. Kalan: ${s.pantry[id]}` : ''), f.price && !s.pantry[id] ? `<button class="go" data-open="shop">Dükkân</button>` : `<button class="go" data-feed="${id}" id="feed-${id}">Ver</button>`)).join('')}</ul>`,
   toy: () => head('Neyle oynasın?') + `<ul class="items">${Object.entries(E.TOYS).map(([id, t]) =>
     row(id, t, `Mutluluk +${t.mutlu}`, s.toys.includes(id) ? `<button class="go" data-play="${id}">Oyna</button>` : `<button class="go" data-open="shop">Dükkân</button>`)).join('')}${row('odul', { name: 'Numaralar' }, `Öğret ve gösteri yap. Bildiği: ${E.learned(s).length} / ${Object.keys(E.TRICKS).length}`, '<button class="go" data-open="tricks">Aç</button>')}${row('balik', { name: 'Mama yağmuru' }, `Mini oyun. Rekorun: ${s.vet.best}`, '<button class="go" data-rain>Oyna</button>')}</ul>`,
-  care: () => head('Bakım') + `<ul class="items">${[['comb', 'Tüylerini tara', s.tangle > 7 ? 'Tüyleri dolaşmış' : s.tangle >= 2 ? 'Taranabilir' : 'Tüyleri düzgün', 'brush'], ['firca', 'Dişlerini fırçala', s.plaque >= 65 ? 'Zamanı geldi' : s.plaque >= 35 ? 'Fırçalanabilir' : 'Dişleri temiz', 'teeth'], ['makas', 'Tırnaklarını kes', s.claws >= 75 ? 'Çok uzamış' : s.claws >= 40 ? 'Kesilebilir' : 'Tırnakları kısa', 'claws']].map(([i, name, small, act]) => row(i, { name }, small, `<button class="go" data-do="${act}" id="do-${act}">Başla</button>`)).join('')}</ul>${s.extras.includes('tirmalama') ? '<p class="small">Tırmalama direği tırnaklarının daha yavaş uzamasını sağlıyor.</p>' : ''}`,
+  care: () => head('Bakım') + `<ul class="items">${[['banyo', 'Yıka', s.ill ? 'Önce iyileşsin' : s.mud >= E.MUDDY ? 'Çamur olmuş' : s.mud >= 40 ? 'Yıkanabilir' : 'Tertemiz', 'bath'], ['comb', 'Tüylerini tara', s.tangle > 7 ? 'Tüyleri dolaşmış' : s.tangle >= 2 ? 'Taranabilir' : 'Tüyleri düzgün', 'brush'], ['firca', 'Dişlerini fırçala', s.plaque >= 65 ? 'Zamanı geldi' : s.plaque >= 35 ? 'Fırçalanabilir' : 'Dişleri temiz', 'teeth'], ['makas', 'Tırnaklarını kes', s.claws >= 75 ? 'Çok uzamış' : s.claws >= 40 ? 'Kesilebilir' : 'Tırnakları kısa', 'claws']].map(([i, name, small, act]) => row(i, { name }, small, `<button class="go" data-do="${act}" id="do-${act}">Başla</button>`)).join('')}</ul>${s.extras.includes('tirmalama') ? '<p class="small">Tırmalama direği tırnaklarının daha yavaş uzamasını sağlıyor.</p>' : ''}`,
   tricks: () => {
     const n = E.learned(s).length, age = id => E.STAGES.find(x => x.id === E.TRICKS[id].stage).name.toLocaleLowerCase('tr');
     return head('Numaralar') + `<div class="gift">${A.icon('sahne')}<div><strong>Kedi gösterisi</strong><small>${!G ? 'Gösteri için 3B oda gerekir' : n < 2 ? 'İki numara öğrenince açılır' : `İyileştirdiğin hastalar izler. Rekorun: ${s.showBest} / ${E.SHOW}`}</small></div><button class="go" data-show ${G && n > 1 ? '' : 'disabled'}>Başlat</button></div>
@@ -463,7 +474,7 @@ const DO = {
   food: () => s.asleep ? done(E.feed(s, 'kuru')) : show('food'),
   toy: () => s.asleep ? done(E.play(s, 'top')) : show('toy'),
   clean: cleanUp,
-  brush: brushCat, teeth: brushTeeth, claws: clipClaws,
+  bath: batheCat, brush: brushCat, teeth: brushTeeth, claws: clipClaws,
   care: () => s.asleep ? done(E.brush(s)) : show('care'),
   sleep: () => { const r = E.toggleSleep(s); if (r.ok) s.asleep ? snd.lullaby() : snd.mew(); done(r); },
   exam: () => { result = null; const r = E.startExam(s); r.ok ? show('exam') : done(r); },
@@ -596,7 +607,7 @@ async function openWorld() {
     const { createStage } = await import('./stage3d.js');
     return createStage($('world'), {
       onEgg: warmUp, onTray: () => { if (!G.job && !visit) s.bare && !s.asleep && !G.loo ? coverUp() : cleanUp(); }, onLoo: () => { if (s.phase !== 'home' || visit) return; update(); }, onPet: () => { buzz(15); if (!visit && E.pet(s).ok) update(); },
-      onCall: c => onCall?.(c), onMoment: moment, onPlace: placed, onTurn: () => { if (care?.arrange) arrangeRoom(); }, onPoke: askSign, onTouch: () => buzz(10), onPurr: () => buzz(6),
+      onCall: c => onCall?.(c), onMoment: moment, onWash: washed, onPlace: placed, onTurn: () => { if (care?.arrange) arrangeRoom(); }, onPoke: askSign, onTouch: () => buzz(10), onPurr: () => buzz(6),
       onBoard: () => { if (s.phase !== 'home' || visit || open || game || care) return; show('clinic'); askedAt = performance.now(); },
       onGrab: () => { if (visit) return; sign = null; buzz(45); say(`${s.name} elini yakaladı! Göbeği yerine başını okşa.`, 4500); update(); },
       onSweet: yes => { if (visit) return; if (!yes) { if (!s.fav) { say(`${s.name} bunu sevdi. Ama daha çok sevdiği bir yer var!`, 3500); update(); } return; } const r = E.sweet(s); buzz([20, 40, 40]); if (r.ok) { snd.win(); say(r.msg, 6000); store.write(s); } update(); },

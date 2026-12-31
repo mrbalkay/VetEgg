@@ -153,7 +153,7 @@ export function newGame(now, rnd = Math.random) {
     v: 1, phase: 'egg', warmth: 0, name: '', coat: COATS[Math.floor(rnd() * COATS.length)],
     stats: { tok: 60, temiz: 90, mutlu: 70, enerji: 85, saglik: 90 },
     clock: 0, seen: now, growth: 0, coins: 20, asleep: false,
-    poops: 0, pees: 0, bladder: 40, thirst: 20, bare: false, plaque: 20, claws: 25, tricks: {}, showBest: 0, digest: [], filth: 0, overfed: 0, tired: 0, tangle: 0,
+    poops: 0, pees: 0, bladder: 40, thirst: 20, bare: false, plaque: 20, claws: 25, mud: 15, tricks: {}, showBest: 0, digest: [], filth: 0, overfed: 0, tired: 0, tangle: 0,
     ill: null, nextCase: 4 + rnd() * 2, exam: null, checkup: 0, cured: 0,
     pantry: { yas: 1, tavuk: 0, sut: 0 }, toys: ['top'], extras: [], place: { dik: {}, yatay: {} }, vaccines: [],
     look: '', theme: 'sari', fav: false, den: [], vet: null,
@@ -192,7 +192,7 @@ export function tick(s, now, rnd = Math.random) {
   add(s, 'enerji', (s.asleep ? 25 : -2.5) * min);
   if (s.asleep && s.stats.enerji >= 100) s.asleep = false;
 
-  s.plaque = clamp(s.plaque + 2.2 * min); s.claws = clamp(s.claws + (s.extras.includes('tirmalama') ? 1.5 : 3) * min); // tırmalama direği tırnakları törpüler
+  if (!s.asleep) s.mud = clamp(s.mud + 2 * min); s.plaque = clamp(s.plaque + 2.2 * min); s.claws = clamp(s.claws + (s.extras.includes('tirmalama') ? 1.5 : 3) * min); // tırmalama direği tırnakları törpüler
   // Kum kabı: uyurken gitmez. Kap doluysa çişini tutar ve huzursuz olur. Yavrular üstünü örtmeyi bazen unutur.
   s.thirst = clamp(s.thirst + (s.asleep ? 3 : 7) * min); s.bladder = clamp(s.bladder + (s.asleep ? 3 : 9) * min);
   if (!s.asleep) {
@@ -293,6 +293,15 @@ export function brush(s) {
   return yes('Tüyleri yumuşacık oldu.', { coins: 3 });
 }
 
+// Banyo: kedi kendini temizler, yalnızca iyice kirlenince yıkanır. Hasta kedi yıkanmaz.
+export const MUDDY = 70;
+export function bathe(s, washed = false) { // washed: yıkanmış kedi araya hastalık girse de temizdir
+  const b = busy(s); if (b) return b;
+  if (s.ill && !washed) return no(`${s.name} hasta. Hasta kedi yıkanmaz, önce iyileşsin.`);
+  if (s.mud < 40 && !washed) return no(`${s.name} tertemiz. Kediler kendini yalayarak temizler, sık yıkanmaz.`);
+  s.mud = 0; s.stats.temiz = 100; add(s, 'mutlu', 5); earn(s, 8);
+  return yes('Mis gibi oldu! Suyu ılık olmalı, kulağına su kaçmamalı.', { coins: 8 });
+}
 export function brushTeeth(s) {
   const b = busy(s); if (b) return b;
   if (s.plaque < 35) return no(`${s.name} için dişler tertemiz. Biraz sonra yine bak.`);
@@ -477,7 +486,7 @@ function restore(d, top) {
   s.fav = d.fav === true;
   for (const o of ['dik', 'yatay']) for (const id of PLACES) { const p = d.place?.[o]?.[id]; if (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) s.place[o][id] = [clamp(p[0], -5, 5), clamp(p[1], -3, 2)]; }
   s.bladder = num(d.bladder, s.bladder, 0, 100); s.thirst = num(d.thirst, s.thirst, 0, 100); s.bare = d.bare === true && dirt(s) > 0;
-  s.plaque = num(d.plaque, s.plaque, 0, 100); s.claws = num(d.claws, s.claws, 0, 100); s.showBest = Math.floor(num(d.showBest, 0, 0, SHOW));
+  s.mud = num(d.mud, s.mud, 0, 100); s.plaque = num(d.plaque, s.plaque, 0, 100); s.claws = num(d.claws, s.claws, 0, 100); s.showBest = Math.floor(num(d.showBest, 0, 0, SHOW));
   for (const id in TRICKS) { const n = Math.floor(num(d.tricks?.[id], 0, 0, LEARNED)); if (n) s.tricks[id] = n; }
   s.digest = Array.isArray(d.digest) ? d.digest.filter(Number.isFinite).slice(0, 3) : [];
   for (const k in s.pantry) s.pantry[k] = Math.floor(num(d.pantry?.[k], 0, 0, 999));

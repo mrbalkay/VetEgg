@@ -186,3 +186,5 @@ summary { padding: 10px 0; font-weight: 700; cursor: pointer; }
 .cases li { align-items: flex-start; } .cases small { display: block; line-height: 1.25; margin-top: 2px; } .cases .off { opacity: .6; align-items: center; }
 #care .row { grid-column: 1 / -1; display: flex; gap: 8px; } #care .row button { flex: 1 1 auto; min-width: 0; } #care .ok { background: var(--yolk); }
 @media (max-height: 520px) { #care .row { grid-column: 2 / -1; } }
+.drops { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; } .drops i { position: absolute; width: 26px; height: 30px; border-radius: 50% 50% 48% 48%; background: radial-gradient(circle at 35% 28%, #fff 0 12%, rgba(255,255,255,.25) 26%, rgba(150,215,240,.38) 70%, rgba(70,150,190,.5)); opacity: 0; transform: scale(var(--s)); animation: drip 2.7s both ease-in; } @keyframes drip { 0% { opacity: 0; transform: scale(.1); } 6% { opacity: 1; transform: scale(calc(var(--s) * 1.25)); } 12%, 45% { opacity: 1; transform: scale(var(--s)); } 100% { opacity: 0; transform: translateY(150px) scale(calc(var(--s) * .7), var(--s)); } }
+@media (prefers-reduced-motion: reduce) { .drops { display: none; } }

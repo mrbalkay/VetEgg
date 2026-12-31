@@ -65,6 +65,7 @@ function save(?string $old = null): string {
         unset($pool[$i]);
         if (!array_key_exists('tricks', $c) && is_array($p['tricks'] ?? null)) { $c['tricks'] = (object) $p['tricks']; $c['showBest'] = $p['showBest'] ?? 0; }
         if (!array_key_exists('fav', $c) && ($p['fav'] ?? false) === true) $c['fav'] = true;
+        if (!array_key_exists('mud', $c) && is_numeric($p['mud'] ?? null)) $c['mud'] = $p['mud'];
         break;
       }
       return $c;

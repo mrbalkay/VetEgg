@@ -74,6 +74,7 @@ const ICON = {
   saglik: P('M15 5h10v10h10v10H25v10H15V25H5V15h10z', '#3bb58a'),
   scoop: P('M5 20h20v10q-10 8-20 0z', '#6fd0ea') + P('M25 22L36 8') + P('M10 25v5M15 25v6M20 25v5'),
   top: '<circle cx="20" cy="20" r="15" fill="#ef5a45"/>' + P('M8 12q14 4 20 20M7 22q10 2 14 12M16 6q14 6 18 18'),
+  banyo: P('M4 20h32c0 9-5 14-11 14H15C9 34 4 29 4 20z', '#6fcbe6') + '<circle cx="13" cy="16" r="5" fill="#fff"/><circle cx="21" cy="13" r="6" fill="#fff"/><circle cx="29" cy="17" r="4" fill="#fff"/>',
   comb: P('M4 10h32v9H4z', '#ffc53d') + P('M8 19v13M14 19v13M20 19v13M26 19v13M32 19v13'),
   moon: P('M26 5a16 16 0 1 0 9 22A14 14 0 0 1 26 5z', '#ffc53d'),
   sun: '<circle cx="20" cy="20" r="8" fill="#ffc53d"/>' + P('M20 3v5M20 32v5M3 20h5M32 20h5M8 8l3 3M29 29l3 3M32 8l-3 3M11 29l-3 3'),

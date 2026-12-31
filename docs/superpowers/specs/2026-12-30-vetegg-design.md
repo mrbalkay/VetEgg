@@ -138,3 +138,10 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Kayıt:** `place = { dik: {id: [x, z]}, yatay: {…} }`. Dik ve yatay ekranın düzeni ayrıdır, kediler arasında ortaktır. Dik ekranda x, kediyle büyüyen oda ölçüsüne bölünerek yazılır. Sunucu, bu alanı bilmeyen eski uygulamanın kaydında önceki düzeni korur.
 - **Kurallar:** Kedinin oturduğu yer, mama kabının yeri ve tırmalarken duracağı yer boş kalır. Kedi, yolundaki eşyanın yanından dolaşır. Oyun alanı eşyalara göre daralır.
 - 2B sürümde eşyalar taşınmaz.
+
+## Sürüm 12: banyo
+
+- **Çamur:** `mud` (0-100) kedi uyanıkken dakikada 2 artar; patilerden yukarı doğru tüyde görünür. 70'te oyun yıkamayı önerir, 40'ın altında kedi yıkanmaz ("kediler kendini temizler"). Hasta kedi yıkanmaz. Çamur hastalık yapmaz, ceza vermez.
+- **Dört adım, tek iş (`banyo`):** Süngerle köpürt, duşla durula, kedi silkelenir (ekrana su sıçrar), havluyla kurula. İlerleme dokunulan yüzeyden hesaplanır, kalan yerler adım sonunda kendiliğinden tamamlanır. "Kendiliğinden" ve "Vazgeç" burada da vardır; vazgeçince çamur geri gelir.
+- **Tüy:** Her tüy köşesinde `bath = (çamur, köpük, ıslaklık)` tutulur. Göz, burun ve ağız çevresi köpüklenmez. Banyo süresince yakındaki eşyalar gizlenir.
+- 2B sürümde banyo tek dokunuşla yapılır.

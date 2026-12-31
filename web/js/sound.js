@@ -82,6 +82,11 @@ export const sniff = play(() => { hiss(.09, { f: 1800, to: 2600, q: 1.6, vol: .1
 export const pee = play(() => { hiss(.16, { f: r(1500, 2300), to: r(900, 1300), q: 3, vol: .13, a: .03 }); tone(r(700, 1100), .05, { to: r(500, 700), vol: .03 }); });
 export const dig = play(() => { hiss(.17, { f: 2600, to: 900, q: .7, vol: .24, a: .02 }); hiss(.1, { f: 4200, q: 1.5, vol: .08, at: .07 }); });
 export const scrub = play(() => { hiss(.09, { f: 3200, to: 2100, q: 1.4, vol: .2, a: .02 }); hiss(.08, { f: 2100, to: 3400, q: 1.4, vol: .16, at: .09, a: .02 }); });
+export const lather = play(() => { for (let i = 0; i < 4; i++) tone(r(300, 900), .035, { to: r(700, 1500), vol: .045, at: i * .022, wet: .1 }); hiss(.1, { f: r(1500, 2300), to: 3000, q: 1.2, vol: .09, a: .03 }); });
+export const shower = play(() => { hiss(.24, { f: r(3000, 4200), q: .5, vol: .12, a: .07 }); if (Math.random() < .4) tone(r(600, 1100), .05, { to: r(900, 1500), vol: .04 }); });
+export const splash = play(() => { hiss(.4, { f: 900, to: 2600, q: .7, vol: .3, a: .03, at: .35 }); for (let i = 0; i < 5; i++) tone(r(400, 800), .08, { to: r(800, 1300), vol: .06, at: .4 + i * .06 }); });
+export const towel = play(() => { hiss(.14, { f: r(900, 1300), to: 700, q: .7, vol: .16, a: .05 }); });
+export const shake = play(() => { for (let i = 0; i < 11; i++) hiss(.07, { f: i % 2 ? 1500 : 2300, q: .9, vol: .2 * (1 - i / 14), at: i * .1, a: .02 }); });
 export const snip = play(() => { tone(2600, .04, { to: 1300, type: 'triangle', vol: .16, wet: .1 }); hiss(.03, { f: 5200, q: 3, vol: .3 }); hiss(.03, { f: 3000, q: 3, vol: .25, at: .05 }); });
 export const clicker = play(() => { hiss(.015, { f: 4200, q: 4, vol: .6 }); hiss(.015, { f: 3200, q: 4, vol: .45, at: .07 }); });
 export const clap = play((n = 1) => { for (let k = 0; k < 10 + n * 8; k++) hiss(.03, { f: r(900, 2200), q: 1.3, vol: r(.08, .2), at: r(0, .5 + n * .35) }); });

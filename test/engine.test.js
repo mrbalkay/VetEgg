@@ -176,6 +176,15 @@ test('diş ve tırnak bakımı: gerekince altın verir, direk tırnağı törpü
   s.extras = ['tirmalama']; run(s, 5); assert.ok(Math.abs(s.claws - 7.5) < .5);
 });
 
+test('banyo: yalnızca çamurluyken, hasta kedi yıkanmaz, uyurken kirlenmez', () => {
+  const s = cat(); s.nextCase = 999; s.mud = 0; run(s, 5); assert.ok(Math.abs(s.mud - 10) < .5); assert.equal(E.bathe(s).ok, false);
+  s.mud = 80; s.ill = 'pire'; assert.equal(E.bathe(s).ok, false); assert.equal(s.mud, 80);
+  s.ill = null; s.stats.temiz = 20; const c = s.coins, r = E.bathe(s); assert.ok(r.ok); assert.equal(s.coins, c + 8); assert.deepEqual([s.mud, s.stats.temiz], [0, 100]); assert.equal(E.bathe(s).ok, false);
+  s.ill = 'tuy'; s.mud = 90; assert.ok(E.bathe(s, true).ok); assert.equal(s.mud, 0); s.ill = null;
+  s.asleep = true; s.stats.enerji = 10; run(s, 1); assert.equal(s.mud, 0);
+  const o = JSON.parse(JSON.stringify(s)); delete o.mud; assert.equal(E.load(JSON.stringify(o)).mud, 15); assert.equal(E.load(JSON.stringify({ ...o, mud: 'x' })).mud, 15); assert.equal(E.load(JSON.stringify({ ...o, mud: 999 })).mud, 100);
+});
+
 test('numaralar yaşla açılır, üç derste öğrenilir, gösteri iki numara ister', () => {
   const s = cat(); s.stats.enerji = 100; assert.equal(E.teach(s, 'don').ok, false); assert.equal(E.teach(s, '__proto__').ok, false); assert.equal(E.startShow(s).ok, false);
   for (let i = 0; i < 3; i++) assert.equal(E.teach(s, 'pati').coins, 4);

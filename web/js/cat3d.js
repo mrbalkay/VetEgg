@@ -83,37 +83,40 @@ function onFace(x, y, lift = 0) { let z = 1; for (let k = 0; k < 40; k++) z -= h
 export const LIGHT = { uKey: { value: new T.Color(1.15, 1.05, .92) }, uSky: { value: new T.Color(.78, .82, .9) }, uGround: { value: new T.Color(.5, .42, .36) }, uDir: { value: new T.Vector3(.45, .75, .6).normalize() }, uTime: { value: 0 } };
 export const QUALITY = { shells: 22 };
 const furVert = `
-attribute vec3 rest, tint, comb; attribute vec2 fur; uniform float uShells, uTime; uniform vec4 uTouch;
-varying vec3 vRest, vTint, vN, vV, vT; varying float vH, vMess, vSkin;
+attribute vec3 rest, tint, comb, bath; attribute vec2 fur; uniform float uShells, uTime; uniform vec4 uTouch;
+varying vec3 vRest, vTint, vN, vV, vT, vBath; varying float vH, vMess, vSkin;
 void main() {
   float h = float(gl_InstanceID) / max(1., uShells - 1.); vec3 n = normalize(normal);
   float press = 1. - .7 * smoothstep(uTouch.w, 0., distance(position, uTouch.xyz));
   vec3 mess = sin(rest.yzx * 17. + sin(rest.zxy * 11.) * 2.2) * fur.y;
   vec3 wind = vec3(sin(uTime * 1.3 + rest.y * 4.), 0., cos(uTime * 1.1 + rest.x * 4.)) * .05;
-  vec3 bend = comb * 1.15 + mess * 2.1 + wind + vec3(0., -.22, 0.);
-  vec3 p = position + fur.x * press * h * normalize(n + bend * h) * (1. + fur.y * .35);
+  vec3 bend = comb * 1.15 + mess * 2.1 + wind * (1. - bath.z) + vec3(0., -.22 - bath.z * .9, 0.); vBath = bath;
+  float foam = smoothstep(.2, .7, bath.y);
+  vec3 p = position + fur.x * press * h * normalize(n + bend * h * (1. - foam)) * (1. + fur.y * .35) * (1. - bath.z * (1. - foam) * .5) + n * foam * h * (.03 + .03 * sin(rest.x * 38. + rest.z * 23.) * sin(rest.y * 41.));
   vRest = rest; vTint = tint; vH = h; vMess = fur.y; vSkin = mix(.96, .7, smoothstep(.01, .06, fur.x)); vT = normalize(mat3(modelMatrix) * normalize(n * .5 + bend + 1e-4)); vN = normalize(mat3(modelMatrix) * n);
   vec4 w = modelMatrix * vec4(p, 1.); vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const furFrag = `
 uniform vec3 uKey, uSky, uGround, uDir; uniform float uDense;
-varying vec3 vRest, vTint, vN, vV, vT; varying float vH, vMess, vSkin;
+varying vec3 vRest, vTint, vN, vV, vT, vBath; varying float vH, vMess, vSkin;
 vec3 hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 void main() {
-  vec3 q = mat3(.72, .52, -.46, -.36, .85, .39, .59, -.11, .8) * vRest * uDense + .13 * sin(vRest.zxy * uDense * .7), c = floor(q), rnd = hash(c + 40.); float a = 1.;
+  vec3 q = mat3(.72, .52, -.46, -.36, .85, .39, .59, -.11, .8) * vRest * uDense + .13 * sin(vRest.zxy * uDense * .7), c = floor(q), rnd = hash(c + 40.); float a = 1., foam = smoothstep(.25, .5, vBath.y + (rnd.x - .5) * .2), bub = 1.;
   if (vH > .001) {
     float d = 9., tip = 1.;
     for (int i = 0; i < 2; i++) { vec3 o = float(i) * vec3(.5), k = floor(q + o), s = hash(k + 40. + float(i) * 17.); float e = length(fract(q + o) - .5 - (s - .5) * .3) / max(.05, .46 * sqrt(max(0., 1. - vH / (.45 + .55 * s.x)))); if (e < d) { d = e; rnd = s; } }
     float r = 1.;
-    float w = fwidth(d) + .02; a = 1. - smoothstep(r - w, r + w, d); if (a < .35) discard;
+    float w = fwidth(d) + .02; a = max(foam, 1. - smoothstep(r - w, r + w, d)); if (a < .35) discard; bub = .84 + .16 * smoothstep(1.4, .2, d);
   }
   vec3 N = normalize(vN), V = normalize(vV), H = normalize(uDir + V);
   float wrap = dot(N, uDir) * .5 + .5, th = dot(normalize(vT), H);
   vec3 light = mix(uGround, uSky, N.y * .5 + .5) * .64 + uKey * wrap * wrap * .66;
-  vec3 col = vTint * light * mix(vSkin * .9, 1.1, vH) * (.82 + .36 * rnd.y);
+  float mud = vBath.x * (.7 + .3 * rnd.z), wet = vBath.z; vec3 base = mix(vTint, vec3(.17, .085, .035), mud) * (1. - wet * .42);
+  vec3 col = base * light * mix(vSkin * .9, 1.1, vH) * (.82 + .36 * rnd.y);
   col *= 1. - vMess * .24; // dolaşık tüy mat, taranmış tüy parlaktır
-  col += vTint * uKey * pow(sqrt(max(0., 1. - th * th)), 22.) * .3 * vH * (1. - vMess * .8);
+  col += (base + wet * .12) * uKey * pow(sqrt(max(0., 1. - th * th)), 22. + wet * 40.) * (.3 + wet * .6) * vH * (1. - vMess * .8) * (1. - mud * .8);
   col += (vTint * .5 + .07) * uSky * pow(1. - max(0., dot(N, V)), 3.) * .45 * vH;
+  col = mix(col, vec3(.96, .985, 1.) * (light * .55 + .45) * bub, foam);
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
 }`;
@@ -133,7 +136,8 @@ export class Fur {
       o.c.toArray(tint, i * 3); comb.set([(x - nx * k) * .55, (y - ny * k) * .55, (z - nz * k) * .55], i * 3); fur[i * 2] = o.len;
     }
     g.setAttribute('position', this.pos); g.setAttribute('normal', this.nor); g.setAttribute('rest', P); g.setAttribute('tint', new T.BufferAttribute(tint, 3));
-    this.comb = new T.BufferAttribute(comb, 3); this.fur = new T.BufferAttribute(fur, 2); g.setAttribute('comb', this.comb); g.setAttribute('fur', this.fur);
+    this.comb = new T.BufferAttribute(comb, 3); this.fur = new T.BufferAttribute(fur, 2); this.bath = new T.BufferAttribute(new Float32Array(n * 3), 3); g.setAttribute('bath', this.bath); // çamur, köpük, ıslaklık
+     g.setAttribute('comb', this.comb); g.setAttribute('fur', this.fur);
     this.share = shells; this.touch = new T.Vector3().copy(FAR);
     this.mat = new T.ShaderMaterial({ vertexShader: furVert, fragmentShader: furFrag, alphaToCoverage: true, ...OPAQUE, uniforms: { ...LIGHT, uShells: { value: 1 }, uDense: { value: dense }, uTouch: { value: new T.Vector4(0, -99, 0, .001) } } });
     this.group = new T.Group(); this.mesh = new T.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.group.add(this.mesh);
@@ -154,6 +158,18 @@ export class Fur {
       const m = f[i * 2 + 1] * w * .5; f[i * 2 + 1] -= m; freed += m;
     }
     this.comb.needsUpdate = this.fur.needsUpdate = true; return freed;
+  }
+  // Banyo: 0 köpürtür, 1 durular, 2 kurular. Değişen miktarı döndürür. pt yoksa bütün yüzeye uygular.
+  wash(pt, radius, mode, power) {
+    const p = this.geo.attributes.position.array, b = this.bath.array, f = this.fur.array; let sum = 0, any = !pt;
+    for (let k = 0; k < p.length; k += 3) {
+      let w = power; if (pt) { const d = hypot(p[k] - pt.x, p[k + 1] - pt.y, p[k + 2] - pt.z); if (d > radius) continue; w = min(1, power * (1 - d / radius) ** .5); any = true; }
+      if (mode === 0) { const d = max(0, clamp((f[k / 3 * 2] - .02) / .04) - b[k + 1]) * w; // göz, burun ve ağız çevresi köpüksüz kalır
+        b[k + 1] += d; b[k + 2] += (1 - b[k + 2]) * w; sum += d; }
+      else if (mode === 1) { const d = b[k + 1] * w; b[k + 1] -= d; b[k] -= b[k] * w; b[k + 2] += (1 - b[k + 2]) * w; sum += d; }
+      else { const d = b[k + 2] * w; b[k + 2] -= d; f[k / 3 * 2 + 1] += (.3 - f[k / 3 * 2 + 1]) * w * .5; sum += d; }
+    }
+    if (any) { this.bath.needsUpdate = true; if (mode === 2) this.fur.needsUpdate = true; } return sum;
   }
   press(world, radius) { const u = this.mat.uniforms.uTouch.value; if (!world) { u.w = max(.001, u.w * .8); return; } this.group.worldToLocal(this.touch.copy(world)); u.x = this.touch.x; u.y = this.touch.y; u.z = this.touch.z; u.w = radius; }
   dispose() { this.geo.dispose(); this.mat.dispose(); this.skin.geometry.dispose(); this.skin.material.dispose(); }
@@ -253,7 +269,8 @@ export class Cat {
     this.sync(0);
   }
   // Durum: hastalık ve aksesuar
-  dress({ ill = null, look = '', mess = 0 }) {
+  dress({ ill = null, look = '', mess = 0, mud = 0 }) {
+    if (!this.bathing && (abs(mud - (this.mud ?? 0)) >= 5 || (!mud && this.mud))) this.setMud(mud);
     if (look !== this.lookId) {
       this.lookId = look; if (this.wear) this.wear.parent.remove(this.wear); this.wear = null;
       const g = new T.Group(), gold = shiny('#ffc53d', .25);
@@ -275,6 +292,12 @@ export class Cat {
     this.fault(); if (ill === 'tuy') mess = max(mess, .85);
     if (mess > this.mess + .12 || mess < this.mess - .4) { this.mess = mess; for (const f of this.furs) f.setMess(mess); }
   }
+  // Çamur patilerden yukarı doğru, benek benek yayılır
+  setMud(v) {
+    this.mud = v; const m = clamp(v / 100), low = { pawL: .5, pawR: .5, legL: .15, legR: .15, hindL: .15, hindR: .15, body: 0, tail: -.1, head: -.42, earL: -.6, earR: -.6 };
+    for (const n in low) { const f = this[n], p = f.geo.attributes.rest, b = f.bath.array; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), up = n === 'body' ? .45 - y : n.startsWith('leg') || n.startsWith('hind') ? -y * .9 - .25 : n === 'head' ? -y * .5 : 0; b[i * 3] = m < .25 ? 0 : step(.1, .42, low[n] + up + (m - .55) * .9 + noise(x * 2.3 + 1.7, y * 2.1, z * 2.4) * .42) * min(1, m * 1.3); b[i * 3 + 1] = b[i * 3 + 2] = 0; } f.bath.needsUpdate = true; }
+  }
+  wash(at, radius, mode, power) { let sum = 0, all = 0; for (const f of this.furs) { if (at && !f.group.visible) continue; all += f.pos.count; sum += f.wash(at && f.group.worldToLocal(at.clone()), radius / this.size, mode, power); } return sum / all; }
   // İskelet yalnızca röntgen kamerasında (1. katman) görünür. Kemikler kedinin parçalarına bağlıdır, onunla kıpırdar.
   bones() {
     if (this.xr) return; this.xr = {}; const S = getShapes(), B = BONES ??= boneKit(), bone = (g, geo, x = 0, y = 0, z = 0, m = B.bone) => { const o = mesh(geo, m, x, y, z); o.layers.set(1); g.add(o); return o; };
@@ -349,7 +372,7 @@ export class Cat {
     p.jaw = ease(p.jaw, this.jaw ?? 0, 22, dt); p.lick = ease(p.lick, this.licking ? .5 + .5 * sin(t * 13) : 0, 18, dt);
     this.pawT = max(0, (this.pawT ?? 0) - dt); for (const i of [0, 1]) { if (!this.pawT) p.paw[i] = ease(p.paw[i], 0, 7, dt); p.ear[i] = ease(p.ear[i], 0, 7, dt); }
     p.squat = ease(p.squat, this.squat ?? 0, 5, dt); p.round = ease(p.round, this.ill === 'mide' || this.ill === 'parazit' ? 1 : 0, 3, dt); p.lean = ease(p.lean, this.leanTo ?? 0, 5, dt);
-    if (this.ill === 'kirik') p.paw[1] = max(p.paw[1], .2); this.actTick(dt); this.sync(air);
+    if (this.ill === 'kirik') p.paw[1] = max(p.paw[1], .2); this.shake = max(0, (this.shake ?? 0) - dt); this.actTick(dt); this.sync(air);
   }
   sync(air) {
     const p = this.p, t = this.t, b = p.bend, z = max(p.sleep, (p.lie ?? 0) * .85, p.loaf * .7), bo = p.bow, breath = sin(t * (z > .5 ? 1.5 : 2.6)) * (z > .5 ? .026 : .013), sq = p.squash - air * .06;
@@ -362,6 +385,7 @@ export class Cat {
     const chew = b * p.jaw * .05;
     this.neck.position.set(p.lean * .05, 1.52 + breath * .8 - b * .8 - z * .96 - q * .2 - chew + this.headSize * .06 - .06 - w * (.17 + bo * .56 - cos(beat * 2 + .8) * .012) + p.rear * .06, 0.17 + b * .5 + z * .52 + w * (.46 + bo * .14));
     this.headG.rotation.set(p.pitch + b * .34 + z * .12, p.yaw + z * .25, p.roll - p.lean * .2 + z * .22);
+    if (this.shake) { const a = min(1, this.shake * 2.5), s = sin(t * 27); this.headG.rotation.z += s * .34 * a; this.headG.rotation.y += sin(t * 27 + .8) * .25 * a; this.bodyG.rotation.y += sin(t * 27 - 1.1) * .22 * a; this.pose.rotation.z += sin(t * 27 - .6) * .05 * a; }
     this.legs.forEach((g, i) => { const lift = p.paw[i]; g.rotation.set(-lift * 1.75 - z * 1.25 - b * .1, 0, (i ? -1 : 1) * lift * .25); g.position.y = .77 - z * .5 - q * .06; g.position.z = .36 + z * .14 + lift * .12;
       if (w > .001) { const lame = i === 1 && this.ill === 'kirik', [a, up] = lame ? [.5 + sin(beat) * .08, .5] : foot(i ? .25 : .75).map((v, k) => v + ((k ? 0 : 1.2) - v) * bo); g.rotation.x = g.rotation.x * (1 - w) - a * w; g.rotation.z *= 1 - w; g.position.y = g.position.y * (1 - w) + (.75 - (1 - cos(a)) * .3 + up * .13 - bo * .3) * w; g.position.z += w * .04; } });
     this.hind.forEach((g, i) => { g.visible = w > .03; if (!g.visible) return; const [a, up] = foot(i ? .5 : 0).map(v => v * (1 - bo)); g.rotation.x = -a * .95; g.position.set((i ? 1 : -1) * (.36 - w * .15), .73 - (1 - cos(a)) * .3 + up * .11, -.5 + (1 - w) * .4); g.scale.set(1.08, .3 + .7 * w, 1.15); });
