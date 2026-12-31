@@ -95,6 +95,15 @@ test('eski kayıt yeni kaydın üzerine yazamaz', { skip }, async () => {
   assert.equal(c.status, 409); assert.equal(c.ok, false); assert.equal(c.save.coins, 2); assert.equal(c.rev, rev + 1);
 });
 
+test('eski sürüm cihazın kaydı klinik ilerlemesini ve eşyaları silmez', { skip }, async () => {
+  const a = client(), vet = { xp: 300, album: { tekir: 2 }, stamps: 4 };
+  let { rev } = await a('register', { nick: 'eskisurum', pin: '482915', save: { ...save(1), vet, extras: ['tasma', 'akvaryum'] } });
+  const old = { ...save(7), extras: ['tasma'] }; delete old.vet;
+  ({ rev } = await a('save', { rev, save: old })); let m = (await a('me')).save;
+  assert.equal(m.coins, 7); assert.deepEqual(m.vet, vet); assert.deepEqual(m.extras, ['tasma', 'akvaryum']);
+  await a('save', { rev, save: { ...save(8), vet: null } }); m = (await a('me')).save; assert.equal(m.vet, null); // baştan başlayan yeni sürüm
+});
+
 test('art arda ve aynı anda yanlış PIN hesabı kilitler', { skip }, async () => {
   await client()('register', { nick: 'kilit', pin: '482915', save: save(1) });
   const rs = await Promise.all(Array.from({ length: 12 }, () => client()('login', { nick: 'kilit', pin: '000001' })));

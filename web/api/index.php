@@ -52,9 +52,14 @@ function newPin(): string {
   if (preg_match('/^(\d)\1{5}$/', $p) || str_contains('0123456789', $p) || str_contains('9876543210', $p)) fail(400, 'Bu PIN çok kolay tahmin edilir. Başka bir PIN seç.');
   return $p;
 }
-function save(): string {
+// $old: sunucudaki kayıt. Eski sürüm uygulama klinik ilerlemesini (vet) bilmez ve göndermez; silinmesin diye eskisinden taşınır.
+function save(?string $old = null): string {
   global $in;
   $s = $in['save'] ?? null;
+  if ($old !== null && is_array($s) && !array_key_exists('vet', $s)) {
+    $o = json_decode($old, true); $ids = fn($v) => is_array($v) ? array_filter($v, 'is_string') : [];
+    if (is_array($o['vet'] ?? null)) { $s['vet'] = $o['vet']; $s['extras'] = array_values(array_unique([...$ids($s['extras'] ?? null), ...$ids($o['extras'] ?? null)])); }
+  }
   $t = is_array($s) && ($s['v'] ?? null) === 1 ? json_encode($s, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION) : false;
   if ($t === false || strlen($t) > MAX_SAVE) fail(400, 'Oyun kaydı okunamadı.');
   return $t;
@@ -152,7 +157,7 @@ switch ($_GET['a'] ?? '') {
 
   case 'save':
     // rev eskiyse başka cihazda daha yeni kayıt vardır; üzerine yazılmaz.
-    $u = me(); $s = save(); $sum = summary($in['save']); $rev = is_int($in['rev'] ?? null) ? $in['rev'] : 0;
+    $u = me(); $s = save($u['save']); $sum = summary($in['save']); $rev = is_int($in['rev'] ?? null) ? $in['rev'] : 0;
     $n = q('UPDATE users SET save=?, seen=?, rev=rev+1,' . progressSet($sum) . ' WHERE id=? AND rev=?', [$s, time(), ...array_values($sum), $u['id'], $rev])->rowCount();
     if (!$n) out(409, ['ok' => false] + view(me()));
     out(200, ['ok' => true, 'rev' => $rev + 1, 'pro' => (int)$u['pro']]);

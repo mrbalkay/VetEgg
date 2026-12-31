@@ -46,6 +46,8 @@ ${ill === 'nezle' ? '<path class="drip" fill="#7fd3ee" stroke="#173640" stroke-w
 ${mood === 'happy' ? '<circle cx="-58" cy="24" r="10" fill="#ff8d8d" opacity=".6"/><circle cx="58" cy="24" r="10" fill="#ff8d8d" opacity=".6"/>' : ''}
 </g></g>
 ${look === 'tasma' ? `<path fill="none" stroke="#e23b2e" stroke-width="12" stroke-linecap="round" d="M-38 ${hy + 60 * hs}q38 20 76 0"/><circle cx="0" cy="${hy + 60 * hs + 18}" r="10" fill="#ffc53d" stroke="${INK}" stroke-width="4"/>` : ''}
+${look === 'fular' ? `<path fill="#1f8fb0" stroke="${INK}" stroke-width="4" stroke-linejoin="round" d="M-38 ${hy + 56 * hs}q38 18 76 0l-38 46z"/>` : ''}
+${look === 'kep' ? `<path fill="#e9fbff" stroke="${INK}" stroke-width="4" stroke-linejoin="round" d="M-34 ${hy - 54 * hs}l-6-26q40-18 80 0l-6 26z"/><path stroke="#ef5a45" stroke-width="7" d="M0 ${hy - 54 * hs - 26}v18M-9 ${hy - 54 * hs - 17}h18"/>` : ''}
 ${look === 'papyon' ? `<g transform="translate(0 ${hy + 60 * hs + 12})" fill="#7b4fc9" stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M0 0L-32-16V16zM0 0L32-16V16z"/><circle r="8" fill="#ffc53d"/></g>` : ''}
 ${look === 'cicek' ? `<g transform="translate(0 ${hy - 52 * hs})" stroke="${INK}" stroke-width="3">${[[-34, 10, '#ff7f86'], [-12, 0, '#fff'], [12, 0, '#7b4fc9'], [34, 10, '#ff7f86']].map(([x, y, f]) => `<g transform="translate(${x} ${y})" fill="${f}">${[0, 72, 144, 216, 288].map(r => `<circle cx="0" cy="-8" r="6.5" transform="rotate(${r})"/>`).join('')}<circle r="5" fill="#ffc53d"/></g>`).join('')}</g>` : ''}
 </g></svg>`;
@@ -93,6 +95,21 @@ const ICON = {
   egg: P('M20 4c8 0 13 12 13 20a13 12 0 0 1-26 0C7 16 12 4 20 4z', '#fff') + '<circle cx="15" cy="18" r="2.5" fill="#ef5a45"/><circle cx="25" cy="25" r="3" fill="#ef5a45"/>',
   phone: P('M11 3h18v34H11z', '#6fd0ea') + P('M18 32h4M20 10v12M15 18l5 5 5-5'),
   ses: P('M5 15h7l9-8v26l-9-8H5z', '#ffc53d') + P('M26 14q5 6 0 12M30 9q10 11 0 22'),
+  klinik: P('M5 17L20 5l15 12v18H5z', '#fff') + P('M17 15h6v5h5v6h-5v5h-6v-5h-5v-6h5z', '#ef5a45'),
+  yildiz: P('M20 4l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z', '#ffc53d'),
+  hediye: P('M6 17h28v18H6z', '#ef5a45') + P('M4 11h32v7H4z', '#ff8a72') + P('M20 11v24M20 11C10 9 11 2 16 4c3 1 4 7 4 7s1-6 4-7c5-2 6 5-4 7z', '#ffc53d'),
+  album: P('M7 5h26v30H7z', '#7b4fc9') + P('M12 5v30') + P('M23 25c-8-5-6-11-2-11 1 0 2 1 2 2 0-1 1-2 2-2 4 0 6 6-2 11z', '#ff9aa0'),
+  balik: P('M6 20c6-11 18-11 24-2l6-6v16l-6-6c-6 9-18 9-24-2z', '#6fd0ea') + '<circle cx="13" cy="18" r="1.6" fill="#173640"/>' + P('M19 14q4 6 0 12'),
+  sogan: P('M20 9c4 4 14 7 14 15 0 7-6 11-14 11S6 31 6 24c0-8 10-11 14-15z', '#c76bb0') + P('M20 9q-3-4 1-6M20 10c-6 8-6 18-3 25M20 10c6 8 6 18 3 25'),
+  cikolata: P('M8 5h24v30H8z', '#7a4526') + P('M20 5v30M8 15h24M8 25h24'),
+  uzum: '<g fill="#8b62d6"><circle cx="13" cy="15" r="5.5"/><circle cx="23" cy="14" r="5.5"/><circle cx="31" cy="17" r="5"/><circle cx="17" cy="23" r="5.5"/><circle cx="26" cy="24" r="5.5"/><circle cx="21" cy="32" r="5"/></g>' + P('M22 9q0-4 5-6'),
+  fular: P('M4 10q16 8 32 0v6L20 35 4 16z', '#1f8fb0') + '<g fill="#fff" stroke="none"><circle cx="14" cy="19" r="2"/><circle cx="26" cy="19" r="2"/><circle cx="20" cy="26" r="2"/></g>',
+  kep: P('M6 10q14-8 28 0l-3 20H9z', '#e9fbff') + P('M9 25h22v6H9z', '#0f7c86') + P('M20 11v8M16 15h8', '#ef5a45'),
+  minder: '<ellipse cx="20" cy="24" rx="17" ry="10" fill="#7b4fc9"/><ellipse cx="20" cy="22" rx="10" ry="5" fill="#ffe3ea"/>',
+  bayrak: P('M3 9q17 9 34 0') + P('M6 11l8 2-5 10z', '#ef5a45') + P('M16 13h8l-4 12z', '#0f7c86') + P('M26 13l8-2-3 12z', '#ffc53d'),
+  tirmalama: P('M6 32h28v4H6z', '#c9803f') + P('M16 12h8v20h-8z', '#ead2a0') + P('M16 18h8M16 24h8') + P('M9 5h22v7H9z', '#3bb58a'),
+  akvaryum: P('M5 9h30v24H5z', '#a9e6f6') + P('M12 22c4-6 10-6 13 0l4-4v8l-4-4c-3 6-9 6-13 0z', '#ef5a45'),
+  fener: P('M20 2v7') + P('M20 9l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z', '#ffc53d'),
   menu: P('M7 11h26M7 20h26M7 29h26'),
   tasma: '<ellipse cx="20" cy="16" rx="15" ry="10" fill="none" stroke="#ef5a45" stroke-width="5"/><circle cx="20" cy="29" r="6" fill="#ffc53d"/>',
   asi: P('M12 22L24 10l6 6-12 12z', '#6fd0ea') + P('M15 25L5 35M21 7l12 12M29 13l6-6M32 4l5 5'),

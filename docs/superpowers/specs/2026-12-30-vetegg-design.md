@@ -68,3 +68,16 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - Kurallar `engine.js` içinde değişmedi; iş bitince aynı kural çalışır, yarıda bırakılan iş hiçbir şey harcamaz.
 - Yavaş cihazda önce tüy katmanı, sonra çözünürlük azalır. 3B açılamazsa çizimli oda kullanılır.
 - Sesler menüden kapatılır ve seçim cihazda saklanır.
+
+## Sürüm 5: Klinik, görevler, mini oyun ve telefon
+
+**Sorun:** kedi yaklaşık 20 dakikada yetişkin oluyordu; aşılar ve birkaç eşya bitince amaç kalmıyordu. Yarın dönmek için de bir neden yoktu.
+
+- **Amaç, veterinerlik kariyeri:** on unvan (stajyerden "kedilerin efsanesi"ne). Her yeni seviye yeni hastalık, yeni hasta veya dükkânda yeni eşya açar.
+- **Klinik:** 24 farklı kedi sırayla bekleme odasına gelir (en çok 3, yaklaşık 3 dakikada bir). Muayene, teşhis ve tedavi kendi kedindekiyle aynıdır. Yanlışlar yıldızı azaltır, hasta her zaman iyileşir. İyileşen albüme girer.
+- **Yeni hastalıklar:** kulak uyuzu, diş taşı, göz iltihabı, patide diken, mama alerjisi. Yalnızca klinikte görülür, oyuncunun kedisi bunlara yakalanmaz.
+- **Dönme nedeni:** günde üç görev ve bir hediye. Yedi hediyede bir 50 altın. Gün kaçırmanın cezası yoktur, damga silinmez, bildirim gönderilmez.
+- **Oturum:** "Mama yağmuru" (45 saniye, tek parmak). Kedilere zehirli yiyecekleri öğretir. Kedinin enerjisini harcar, bu yüzden sınırsız altın vermez.
+- **Dükkân:** seviyeyle açılan oda eşyaları (yatak, bayrak, tırmalama direği, akvaryum, yıldız fener) ve aksesuarlar (fular, veteriner kepi). Hiçbiri Pro istemez.
+- **Telefon:** Klinik, Görev ve Mini oyun başparmağın yetiştiği yerde. Balon sıradaki işi söyler ve tek dokunuşla açar. Android'de titreşim vardır, menüden kapanır (iPhone tarayıcısı titreşimi desteklemez). 320 piksel genişliğe ve yatay ekrana göre düzen.
+- **Kurallar** `klinik.js` içinde, DOM'suz ve testlidir. Kariyer `vet` alanında saklanır, bütün kediler için ortaktır. Eski kayıtlar kariyere baştan başlar, kedi ve altınlar korunur.

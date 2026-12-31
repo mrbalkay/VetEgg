@@ -21,8 +21,12 @@ export const TOYS = {
   fare: { name: 'Oyuncak fare', mutlu: 26, price: 40 },
   olta: { name: 'Tüylü olta', mutlu: 34, price: 75 },
 };
-export const EXTRAS = { tasma: { name: 'Çıngıraklı tasma', price: 60 } };
-export const LOOKS = { tasma: { name: 'Çıngıraklı tasma' }, papyon: { name: 'Papyon', pro: true }, cicek: { name: 'Çiçekli taç', pro: true } };
+// home: odaya konan eşya, look: kedinin taktığı aksesuar. from: hangi veteriner seviyesinde açıldığı.
+export const EXTRAS = {
+  tasma: { name: 'Çıngıraklı tasma', price: 60, look: true }, minder: { name: 'Yumuşak yatak', price: 60, home: true }, bayrak: { name: 'Renkli bayraklar', price: 80, home: true, from: 2 }, fular: { name: 'Puantiyeli fular', price: 90, look: true, from: 2 },
+  tirmalama: { name: 'Tırmalama direği', price: 120, home: true, from: 3 }, akvaryum: { name: 'Akvaryum', price: 200, home: true, from: 4 }, kep: { name: 'Veteriner kepi', price: 150, look: true, from: 5 }, fener: { name: 'Yıldız fener', price: 260, home: true, from: 6 },
+};
+export const LOOKS = { tasma: { name: 'Çıngıraklı tasma' }, fular: { name: 'Puantiyeli fular' }, kep: { name: 'Veteriner kepi' }, papyon: { name: 'Papyon', pro: true }, cicek: { name: 'Çiçekli taç', pro: true } };
 export const THEMES = { sari: { name: 'Güneşli oda' }, deniz: { name: 'Deniz odası', pro: true }, orman: { name: 'Orman odası', pro: true } };
 export const CATS = { free: 1, pro: 4 };
 
@@ -64,6 +68,37 @@ export const ILLNESSES = {
     cure: 'Malt macunu ve tarama', hint: 'Dolaşık tüyler ve dilindeki tüyler ne anlatıyor?',
     learn: 'Kediler yalanırken tüy yutar. Düzenli taramak yumağı azaltır.',
   },
+  // Yalnızca klinikte, seviye yükseldikçe görülenler
+  kulak: {
+    name: 'Kulak uyuzu', from: 2, sign: 'başını sallayıp kulağını kaşıyor',
+    find: { buyutec: 'Kulağının içinde kahve telvesi gibi koyu kir var.', el: 'Kulağına dokununca başını kaçırıyor.' },
+    cure: 'Kulak temizliği ve damlası', hint: 'Büyüteç kulağın içinde ne gösterdi?',
+    learn: 'Kulak uyuzu kediden kediye geçer. Evdeki diğer kediler de kontrol edilmeli.',
+  },
+  dis: {
+    name: 'Diş taşı', from: 3, sign: 'maması ağzından düşüyor',
+    find: { buyutec: 'Dişlerinde sarı kahverengi bir tabaka var.', el: 'Yanağına dokununca ağzını kaçırıyor.' },
+    cure: 'Diş temizliği', hint: 'Ağzında ne gördün? Karnında bir sorun yok.',
+    learn: 'Kedilerin dişleri de fırçalanır. Kediye özel macun gerekir, insan macunu zararlıdır.',
+  },
+  goz: {
+    name: 'Göz iltihabı', from: 4, sign: 'gözünü kısıyor, gözü sulanıyor',
+    find: { termometre: 'Ateşi 38,6 derece. Normal.', buyutec: 'Bir gözü kızarmış ve çapaklı. Burnu temiz.' },
+    cure: 'Göz temizliği ve göz damlası', hint: 'Gözü sulu ama ateşi ve burnu nasıl?',
+    learn: 'Göz ilaçlarını yalnızca veteriner seçer. Yanlış damla göze zarar verebilir.',
+  },
+  pati: {
+    name: 'Patide diken', from: 5, sign: 'topallıyor, patisini yalıyor',
+    find: { buyutec: 'Ön patisinde küçücük bir diken görünüyor!', el: 'Karnı rahat ama patisine dokununca çekiliyor.' },
+    cure: 'Dikeni çıkarıp patiyi temizlemek', hint: 'Yürüyüşüne ve patisine dikkat et.',
+    learn: 'Topallayan kedinin patisine nazikçe bakılır. Derine batan şeyi veteriner çıkarır.',
+  },
+  alerji: {
+    name: 'Mama alerjisi', from: 6, sign: 'yüzünü ve boynunu kaşıyor',
+    find: { buyutec: 'Çenesinde kızarıklık var ama pire yok.', el: 'Boynuna dokununca kaşınıyor.', stetoskop: 'Karnı biraz gurulduyor.' },
+    cure: 'Veterinerin seçtiği özel mama', hint: 'Kaşınıyor ama pire yok. Yediği bir şey dokunuyor olabilir mi?',
+    learn: 'Kediler uzun süredir yedikleri bir mamaya bile alerji geliştirebilir. Hangisinin dokunduğunu veteriner bulur.',
+  },
 };
 
 export const VACCINES = {
@@ -91,7 +126,7 @@ export function newGame(now, rnd = Math.random) {
     poops: 0, digest: [], filth: 0, overfed: 0, tired: 0, tangle: 0,
     ill: null, nextCase: 4 + rnd() * 2, exam: null, checkup: 0, cured: 0,
     pantry: { yas: 1, tavuk: 0, sut: 0 }, toys: ['top'], extras: [], vaccines: [],
-    look: '', theme: 'sari', den: [],
+    look: '', theme: 'sari', den: [], vet: null,
   };
 }
 
@@ -266,21 +301,22 @@ export function vaccinate(s, id) {
   return yes(`${s.name} cesurdu! Aşısı yapıldı.`, { coins: 15 });
 }
 
-export function buy(s, id) {
+export function buy(s, id, level = 10) {
   const it = has(FOODS, id) ? FOODS[id] : has(TOYS, id) ? TOYS[id] : has(EXTRAS, id) ? EXTRAS[id] : null;
   if (!it || !it.price) return no('Bu satılık değil.');
   if (s.toys.includes(id) || s.extras.includes(id)) return no('Bu zaten sende var.');
+  if ((it.from ?? 1) > level) return no(`${it.from}. seviyede açılır.`);
   if (s.coins < it.price) return no(`${it.price - s.coins} altın daha gerekiyor.`);
   s.coins -= it.price;
   if (has(FOODS, id)) s.pantry[id]++; else (has(TOYS, id) ? s.toys : s.extras).push(id);
-  if (id === 'tasma') s.look = 'tasma';
+  if (it.look) s.look = id;
   return yes(`${it.name} alındı.`);
 }
 
 export function setLook(s, id, pro) {
   if (id && !has(LOOKS, id)) return no('');
   if (id && LOOKS[id].pro && !pro) return no('Bu aksesuar Pro ile gelir.');
-  if (id === 'tasma' && !s.extras.includes('tasma')) return no('Tasmayı dükkândan alabilirsin.');
+  if (has(EXTRAS, id) && !s.extras.includes(id)) return no('Bunu dükkândan alabilirsin.');
   s.look = id;
   return yes('');
 }
@@ -295,10 +331,10 @@ export const lookOf = (s, pro) => s.look && (pro || !LOOKS[s.look].pro) ? s.look
 export const themeOf = (s, pro) => pro || !THEMES[s.theme].pro ? s.theme : 'sari';
 
 // Birden çok kedi: etkin kedi s, diğerleri s.den içinde. Altın ve eşyalar ortaktır.
-const SHARED = ['coins', 'pantry', 'toys', 'extras', 'theme'];
+const SHARED = ['coins', 'pantry', 'toys', 'extras', 'theme', 'vet'];
 function handOver(from, to, den) {
   for (const k of SHARED) to[k] = from[k];
-  from.exam = null; from.asleep = false; from.den = [];
+  from.exam = null; from.asleep = false; from.den = []; from.vet = null;
   to.den = den;
   return to;
 }
@@ -337,6 +373,7 @@ function restore(d, top) {
   s.toys = [...new Set(['top', ...list(d.toys, TOYS)])];
   s.extras = list(d.extras, EXTRAS); s.vaccines = list(d.vaccines, VACCINES);
   s.ill = has(ILLNESSES, d.ill) ? d.ill : null; s.asleep = d.asleep === true;
+  if (top && d.vet && typeof d.vet === 'object') s.vet = d.vet; // klinik.js onarır
   s.look = has(LOOKS, d.look) ? d.look : d.look === undefined && s.extras.includes('tasma') ? 'tasma' : '';
   if (has(THEMES, d.theme)) s.theme = d.theme;
   if (top && Array.isArray(d.den)) s.den = d.den.slice(0, CATS.pro - 1).map(c => restore(c, false)).filter(Boolean);

@@ -245,11 +245,16 @@ export class Cat {
       if (look === 'tasma') { const t = mesh(new T.TorusGeometry(.33, .042, 12, 40), shiny('#e23b2e', .45)); t.rotation.x = PI / 2 - .22; g.add(t, mesh(new T.SphereGeometry(.075, 18, 14), gold, 0, -.1, .37)); g.position.set(0, .73, .2); }
       if (look === 'papyon') { const m = shiny('#7b4fc9', .5); for (const d of [-1, 1]) { const w = mesh(new T.ConeGeometry(.15, .26, 20), m, d * .14); w.rotation.z = d * PI / 2; w.scale.z = .5; g.add(w); } g.add(mesh(new T.SphereGeometry(.06, 16, 12), gold)); g.position.set(0, .66, .56); }
       if (look === 'cicek') { const c = ['#ff7f86', '#ffffff', '#8b62d6', '#ffffff', '#ff7f86']; c.forEach((f, i) => { const a = (i - 2) * .42, o = new T.Group(); o.position.set(sin(a) * .5, .46 + cos(a) * .12, .2); o.rotation.set(-.5, a * .6, -a); for (let n = 0; n < 5; n++) { const b = n / 5 * 2 * PI, l = mesh(new T.SphereGeometry(.045, 12, 8), shiny(f, .6), cos(b) * .055, sin(b) * .055, 0); l.scale.z = .5; o.add(l); } o.add(mesh(new T.SphereGeometry(.035, 12, 8), gold, 0, 0, .02)); g.add(o); }); }
-      if (look) { (look === 'cicek' ? this.headG : this.bodyG).add(g); this.wear = g; g.traverse(o => { o.castShadow = true; }); }
+      if (look === 'fular') { const m = shiny('#1f8fb0', .8), w = shiny('#ffffff', .8), t = mesh(new T.TorusGeometry(.33, .05, 12, 40), m); t.rotation.x = PI / 2 - .22; const d = mesh(new T.ConeGeometry(.3, .42, 3), m, 0, -.2, .36); d.rotation.set(-.12, PI, PI); d.scale.z = .22; g.add(t, d); for (const [x, y] of [[-.1, -.1], [.1, -.1], [0, -.2], [0, -.04]]) { const o = mesh(new T.SphereGeometry(.026, 10, 8), w, x, y, .425 - y * .04); o.scale.z = .4; g.add(o); } g.position.set(0, .73, .2); }
+      if (look === 'kep') { const m = shiny('#e9fbff', .7), r = shiny('#ef5a45', .5), t = mesh(new T.CylinderGeometry(.3, .25, .2, 32), m, 0, .57, .04); g.add(t, mesh(new T.CylinderGeometry(.262, .255, .06, 32), shiny('#0f7c86', .6), 0, .49, .04), mesh(new T.BoxGeometry(.13, .042, .03), r, 0, .59, .315), mesh(new T.BoxGeometry(.042, .13, .03), r, 0, .59, .315)); g.rotation.x = -.1; }
+      if (look) { (look === 'cicek' || look === 'kep' ? this.headG : this.bodyG).add(g); this.wear = g; g.traverse(o => { o.castShadow = true; }); }
     }
     if (ill !== this.ill) {
-      this.ill = ill; this.nose.material.color.set(ill === 'nezle' ? '#e8323a' : '#ff7f88'); this.drip?.removeFromParent(); this.fleas?.removeFromParent(); this.drip = this.fleas = null;
+      this.ill = ill; this.nose.material.color.set(ill === 'nezle' || ill === 'alerji' ? '#e8323a' : '#ff7f88'); this.sign?.removeFromParent(); this.sign = null; this.drip?.removeFromParent(); this.fleas?.removeFromParent(); this.drip = this.fleas = null;
       if (ill === 'nezle') { this.drip = mesh(new T.SphereGeometry(.03, 14, 10), new T.MeshStandardMaterial({ color: '#9fe0f5', roughness: .1, transparent: true, opacity: .85 })); this.headG.add(this.drip); }
+      if (ill === 'kulak') { this.sign = new T.Group(); const m = shiny('#3b2416', .9); for (const [x, y] of [[-.02, .12], [.04, .07], [-.05, .05], [.02, .17]]) this.sign.add(mesh(new T.SphereGeometry(.022, 8, 6), m, x, y, .11)); this.ears[1].add(this.sign); }
+      if (ill === 'goz') { this.sign = new T.Group(); const w = mesh(new T.SphereGeometry(1, 20, 14), new T.MeshStandardMaterial({ color: '#ff5a66', transparent: true, opacity: .42, roughness: .3 }), .272, .03, .456); w.scale.set(.178, .192, .102); const d = mesh(new T.SphereGeometry(.032, 12, 10), new T.MeshStandardMaterial({ color: '#bfeefa', roughness: .1 }), .3, -.17, .5); d.scale.y = 1.7; this.sign.add(w, d); this.headG.add(this.sign); }
+      if (ill === 'pati') { this.sign = new T.Group(); const d = mesh(new T.ConeGeometry(.025, .2, 8), shiny('#6b3f1d', .7), .02, .2, .2); d.rotation.set(.5, 0, -.4); const r = mesh(new T.SphereGeometry(.06, 12, 10), shiny('#ff6b6b', .7), 0, .115, .15); r.scale.y = .4; this.sign.add(d, r); this.pawR.group.add(this.sign); }
       if (ill === 'pire') { this.fleas = new T.Group(); const m = shiny('#1b1412', .4), g = new T.SphereGeometry(.022, 8, 6); for (let i = 0; i < 9; i++) { const f = mesh(g, m); f.userData.p = [random() * 9, (random() - .5) * 1.1, .25 + random() * .75]; this.fleas.add(f); } this.pose.add(this.fleas); }
     }
     if (ill === 'tuy') mess = max(mess, .85);
@@ -279,6 +284,7 @@ export class Cat {
     const n = this.next; for (const k in n) n[k] -= dt;
     if (n.blink < 0) { n.blink = 1.8 + random() * 3.5; this.blink = .16; } this.blink = max(0, (this.blink ?? 0) - dt);
     if (n.ear < 0) { n.ear = 1.5 + random() * 4; p.ear[random() < .5 ? 0 : 1] = 1; }
+    if (this.ill === 'kulak' && random() < dt * 1.5) p.ear[1] = 1.3;
     if (n.glance < 0) { n.glance = 1.5 + random() * 3; this.glance = random() < .45 ? [0, 0] : [(random() - .5) * 1.1, (random() - .5) * .5]; }
     let yaw = this.glance[0], pitch = -this.glance[1], gx = 0, gy = 0;
     if (this.look) { const o = this.neck.getWorldPosition(V1), dx = this.look.x - o.x, dy = this.look.y - o.y, dz = max(.35, this.look.z - o.z); yaw = clamp(Math.atan2(dx, dz) - p.turn, -.62, .62); pitch = clamp(-Math.atan2(dy, hypot(dx, dz)), -.45, .22); gx = clamp(dx * .3, -.2, .2); gy = clamp(dy * .25, -.16, .16); }

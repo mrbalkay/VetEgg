@@ -54,6 +54,7 @@ export const mew = play(() => { const b = r(640, 760) * size; voice([b, b * 1.3,
 export const sadMeow = play(() => { const b = 480 * size; voice([b * 1.2, b * 1.1, b * .7], .8, { vol: .2 }); });
 export const trill = play(() => { const b = r(420, 480) * size; voice([b, b * 1.2, b * 1.7], .34, { vol: .42, rough: 28 }); });
 const nyam = i => { const b = (i % 2 ? 390 : 450) * size; voice([b * .9, b * 1.15, b * .8], .22, { vol: .34, mouth: [[380, 900], [900, 1700], [350, 800]], at: .05 }); };
+export const bite = play(i => nyam(i));
 export const chew = play((soft, i) => {
   if (soft) { hiss(.09, { f: 900, to: 420, q: 2, vol: .3 }); tone(300, .07, { to: 150, vol: .14 }); }
   else for (let k = 0; k < 4; k++) hiss(r(.018, .04), { f: r(1800, 4200), q: 2.5, vol: r(.18, .38), at: k * r(.02, .035) });

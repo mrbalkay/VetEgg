@@ -1,6 +1,6 @@
 # VetEgg
 
-Yumurtadan çıkan yavru kediyi besleyip temizlediğin, muayene edip iyileştirdiğin ve büyüttüğün Türkçe veterinerlik oyunu. Tarayıcıda, iPhone'da ve Android'de çalışır. Pro aboneliği App Store ve Google Play'den uygulama içi satın almayla alınır. Sunucu tarafı saf PHP ve MySQL'dir.
+Yumurtadan çıkan yavru kediyi besleyip temizlediğin, muayene edip iyileştirdiğin ve büyüttüğün Türkçe veterinerlik oyunu. Kendi kliniğinde hastaları iyileştirip unvan kazanır, günlük görevleri yapar, mini oyun oynarsın. Tarayıcıda, iPhone'da ve Android'de çalışır. Pro aboneliği App Store ve Google Play'den uygulama içi satın almayla alınır. Sunucu tarafı saf PHP ve MySQL'dir.
 
 | Klasör | İçinde ne var |
 |---|---|

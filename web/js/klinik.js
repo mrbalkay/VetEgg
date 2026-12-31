@@ -1,0 +1,137 @@
+// Veterinerlik kariyeri: klinik hastaları, seviye, günlük görevler, albüm, mini oyun ödülü. DOM kullanmaz.
+// Hepsi s.vet içindedir ve kediler arasında ortaktır. Gün kaçırmanın cezası yoktur.
+import * as E from './engine.js';
+
+export const LEVELS = [
+  [0, 'Stajyer'], [30, 'Veteriner yardımcısı'], [80, 'Genç veteriner'], [150, 'Veteriner'], [250, 'Usta veteriner'],
+  [380, 'Kedi uzmanı'], [540, 'Klinik şefi'], [730, 'Başhekim'], [960, 'Profesör'], [1250, 'Kedilerin efsanesi'],
+].map(([xp, name], i) => ({ n: i + 1, xp, name }));
+
+const P = (id, name, coat, stage, from, about) => ({ id, name, coat, stage, from, about });
+export const PATIENTS = [
+  P('tekir', 'Tekir', 'sari', 'yetiskin', 1, 'Mahallenin en hızlı ağaç tırmanıcısı.'), P('boncuk', 'Boncuk', 'gri', 'yavru', 1, 'Terlik gördü mü dayanamaz.'),
+  P('zeytin', 'Zeytin', 'smokin', 'genc', 1, 'Hep takım elbiseyle gezer gibi.'), P('misket', 'Misket', 'benekli', 'yavru', 1, 'Yuvarlanan her şeyin peşinde.'),
+  P('latte', 'Latte', 'krem', 'yetiskin', 1, 'Kahve kokusuna uyanır.'), P('minnos', 'Minnoş', 'gri', 'yetiskin', 1, 'Kucaktan inmek istemez.'),
+  P('findik', 'Fındık', 'sari', 'yavru', 1, 'Kutulara sığmayı çok sever.'), P('karamel', 'Karamel', 'benekli', 'genc', 1, 'Perdelerin arkasına saklanır.'),
+  P('duman', 'Duman', 'gri', 'genc', 2, 'Sessizce gelir, kimse duymaz.'), P('penguen', 'Penguen', 'smokin', 'yavru', 2, 'Suyla oynamaya bayılır.'), P('sultan', 'Sultan', 'krem', 'genc', 2, 'Evin padişahı o.'),
+  P('portakal', 'Portakal', 'sari', 'genc', 3, 'Güneşli köşe onundur.'), P('ponpon', 'Ponpon', 'benekli', 'yetiskin', 3, 'Kuyruğunu yastık yapar.'), P('gece', 'Gece', 'smokin', 'yetiskin', 3, 'Gece koşusunu hiç kaçırmaz.'),
+  P('bulut', 'Bulut', 'gri', 'yavru', 4, 'Pencereden kuşları sayar.'), P('safran', 'Safran', 'sari', 'yetiskin', 4, 'Mutfağın müfettişi.'), P('sutlac', 'Sütlaç', 'krem', 'yavru', 4, 'Uyurken gülümser.'),
+  P('korsan', 'Korsan', 'benekli', 'genc', 5, 'Tek gözünü kısıp bakar.'), P('kaptan', 'Kaptan', 'smokin', 'genc', 5, 'Balıkçı teknesinde yaşar.'), P('gumus', 'Gümüş', 'gri', 'yetiskin', 5, 'Kütüphanede kitap bekler.'),
+  P('lokum', 'Lokum', 'krem', 'yetiskin', 6, 'Herkesle hemen arkadaş olur.'), P('simit', 'Simit', 'sari', 'yavru', 6, 'Kıvrılınca tam bir halka.'),
+  P('yildiz', 'Yıldız', 'smokin', 'yetiskin', 7, 'Çatıdan yıldızları izler.'), P('efe', 'Efe', 'benekli', 'yetiskin', 7, 'Mahallenin koruyucusu.'),
+];
+export const patient = id => PATIENTS.find(p => p.id === id);
+
+export const TASKS = {
+  heal: { name: 'Klinikte hasta iyileştir', icon: 'klinik', open: 'clinic' }, feed: { name: 'Acıkınca kedini doyur', icon: 'tok', do: 'food' },
+  brush: { name: 'Kedini tara', icon: 'comb', do: 'brush' }, play: { name: 'Canı sıkılınca kedinle oyna', icon: 'top', do: 'toy' },
+  clean: { name: 'Kum kabını temizle', icon: 'scoop', do: 'clean' }, check: { name: 'Kendi kedini muayene et', icon: 'stetoskop', do: 'exam' },
+  catch: { name: 'Mama yağmurunda puan topla', icon: 'balik', open: 'rain' },
+};
+const POOL = [['feed', 2], ['brush', 1], ['play', 2], ['clean', 2], ['check', 1], ['catch', 15]];
+const WAIT = 3 * 60e3, SOON = 60e3, ROOM = 3;
+
+const blank = () => ({ xp: 0, album: {}, queue: [], next: 0, day: '', tasks: [], n: {}, got: [], gift: false, stamps: 0, best: 0 });
+const int = (v, hi = 1e9) => Number.isFinite(v) ? Math.floor(Math.min(hi, Math.max(0, v))) : 0;
+const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
+
+export const levelOf = s => LEVELS.findLast(l => s.vet.xp >= l.xp);
+export const nextLevel = s => LEVELS[levelOf(s).n] ?? null;
+export const illsFor = n => Object.keys(E.ILLNESSES).filter(id => (E.ILLNESSES[id].from ?? 1) <= n);
+export function unlocks(n) {
+  return [...Object.values(E.ILLNESSES).filter(i => i.from === n).map(i => `Yeni hastalık: ${i.name}`), ...Object.values(E.EXTRAS).filter(i => i.from === n).map(i => `Dükkânda: ${i.name}`),
+    ...(PATIENTS.some(p => p.from === n && n > 1) ? [`${PATIENTS.filter(p => p.from === n).length} yeni hasta`] : [])];
+}
+
+// Kayıttan geleni onarır; eski kayıtlarda kariyer yoktur, baştan başlar.
+export function ready(s, now, today, rnd = Math.random) {
+  const d = s.vet && typeof s.vet === 'object' ? s.vet : {}, v = s.vet = blank();
+  for (const k of ['xp', 'stamps', 'best']) v[k] = int(d[k]);
+  for (const p of PATIENTS) if (own(d.album ?? {}, p.id)) v.album[p.id] = Math.max(1, int(d.album[p.id], 3));
+  if (Array.isArray(d.queue)) for (const q of d.queue) if (patient(q?.id) && (q.ill === null || own(E.ILLNESSES, q.ill)) && !v.queue.some(x => x.id === q.id) && v.queue.length < ROOM) v.queue.push({ id: q.id, ill: q.ill });
+  v.next = Number.isFinite(d.next) ? d.next : 0;
+  if (Array.isArray(d.tasks)) v.tasks = d.tasks.filter(t => Array.isArray(t) && own(TASKS, t[0]) && int(t[1]) > 0).slice(0, 3).map(([k, n]) => [k, int(n, 99)]);
+  if (v.tasks.length === 3 && /^\d{4}-\d\d-\d\d$/.test(d.day)) { v.day = d.day; v.gift = d.gift === true; v.got = v.tasks.map((_, i) => d.got?.[i] === true); for (const k in TASKS) v.n[k] = int(d.n?.[k], 9999); } else v.tasks = [];
+  return tick(s, now, today, rnd);
+}
+
+// Dün biten ama alınmayan ödüller gün dönünce kendiliğinden verilir.
+function settle(s, rnd) {
+  const was = s.coins; s.vet.tasks.forEach((_, i) => claim(s, i)); openGift(s, rnd); return s.coins - was;
+}
+const hash = t => { let h = 7; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+// Yeni gün gelince görevler yenilenir, bekleme odasına hasta gelir. today: 'YYYY-AA-GG', cihazın kendi günü.
+export function tick(s, now, today, rnd = Math.random) {
+  const v = s.vet;
+  const ahead = (Date.parse(v.day) - Date.parse(today)) / 864e5 > 2; // saat ileri alınıp düzeltilmişse görevler takılı kalmasın
+  if (today > v.day || ahead) {
+    const late = v.day ? settle(s, rnd) : 0; if (late) v.late = late; // app.js oyuncuya söyler
+    const first = !v.day, h = hash(today), rest = [...POOL], a = rest.splice(h % rest.length, 1)[0], b = rest[(h >>> 5) % rest.length];
+    v.day = today; v.tasks = first ? [['brush', 1], ['heal', 1], ['feed', 1]] : [['heal', 2], a, b];
+    v.n = Object.fromEntries(Object.keys(TASKS).map(k => [k, 0])); v.got = [false, false, false]; v.gift = false;
+  }
+  if (s.phase !== 'home') return s;
+  if (v.next > now + WAIT) v.next = now; // cihazın saati geri alınmış
+  if (!v.next) v.next = now;
+  while (v.queue.length < ROOM && v.next <= now) { arrive(s, rnd); v.next += v.queue.length > 1 ? WAIT : SOON; if (v.queue.length === ROOM) v.next = Math.max(v.next, now); }
+  return s;
+}
+function arrive(s, rnd) {
+  const v = s.vet, n = levelOf(s).n, seen = p => v.album[p.id] ?? 0, free = PATIENTS.filter(p => p.from <= n && !v.queue.some(q => q.id === p.id));
+  const low = Math.min(...free.map(seen)), pick = free.filter(p => seen(p) === low), p = pick[Math.floor(rnd() * pick.length)];
+  // Hiç hasta görmemiş oyuncuya kolay bir vaka gelir. Sonra ara sıra yalnızca kontrole gelen olur.
+  const all = illsFor(n), fresh = all.filter(id => E.ILLNESSES[id].from === n), ill = !Object.keys(v.album).length && !v.queue.length ? 'pire' : rnd() < .12 ? null : rnd() < .4 && fresh.length ? fresh[0] : all[Math.floor(rnd() * all.length)];
+  v.queue.push({ id: p.id, ill });
+}
+
+// Klinikteki hasta, kuralları kendi kedininkiyle aynı olan geçici bir kedidir. Seçenekler telefona sığsın diye altıdır.
+export function admit(s, i, rnd = Math.random) {
+  const q = s.vet.queue[i]; if (!q) return null;
+  const p = patient(q.id), cat = E.newGame(0, () => 0), others = illsFor(levelOf(s).n).filter(id => id !== q.ill), opts = q.ill ? [q.ill] : [];
+  while (opts.length < 5 && others.length) opts.push(others.splice(Math.floor(rnd() * others.length), 1)[0]);
+  const all = Object.keys(E.ILLNESSES); opts.sort((a, b) => all.indexOf(a) - all.indexOf(b));
+  Object.assign(cat, { phase: 'home', name: p.name, coat: p.coat, growth: E.STAGES.find(x => x.id === p.stage).from, ill: q.ill, exam: { tools: [], wrong: 0, dx: null }, checkup: 1 });
+  return { id: q.id, ill: q.ill, cat, opts };
+}
+export function heal(s, id, wrong, now) {
+  const v = s.vet, i = v.queue.findIndex(q => q.id === id); if (i < 0) return null;
+  const { ill } = v.queue[i], stars = Math.max(1, 3 - wrong), fresh = !v.album[id], full = v.queue.length === ROOM, lv = levelOf(s).n;
+  v.queue.splice(i, 1); v.album[id] = Math.min(3, (v.album[id] ?? 0) + 1); if (full) v.next = now + WAIT; if (!v.queue.length) v.next = Math.min(v.next, now + SOON);
+  const coins = (ill ? 8 + lv : 5) + stars * 2 + (fresh ? 10 : 0); s.coins += coins; count(s, 'heal');
+  return { stars, fresh, coins, ...gain(s, (ill ? 6 : 3) + stars * 3) };
+}
+
+export function gain(s, n) { const was = levelOf(s).n; s.vet.xp += n; const lv = levelOf(s).n; return { xp: n, up: lv > was ? lv : 0 }; }
+export function count(s, kind, n = 1) { s.vet.n[kind] = kind === 'catch' ? Math.max(s.vet.n[kind], n) : s.vet.n[kind] + n; }
+export const progress = (s, i) => { const [k, need] = s.vet.tasks[i]; return Math.min(need, s.vet.n[k]); };
+export const taskDone = (s, i) => progress(s, i) >= s.vet.tasks[i][1];
+// Görev şu an yapılamıyorsa nedenini söyler; oyuncu boşuna uğraşmaz, tok kedisini doyurmaz.
+export function waiting(s, i) {
+  const k = s.vet.tasks[i][0], c = structuredClone(s); if (k === 'heal') return '';
+  if (s.asleep) return 'Kedin uyuyor';
+  if (k === 'feed') return E.feed(c, 'kuru').coins ? '' : 'Şu an tok, acıkınca gel';
+  if (k === 'play') return E.play(c, 'top').coins ? '' : s.stats.mutlu >= 80 ? 'Şu an keyfi yerinde' : 'Önce dinlenip iyileşmeli';
+  if (k === 'clean') return s.poops ? '' : 'Kum kabı şu an temiz';
+  return k === 'catch' && !E.play(c, 'top').ok ? 'Önce dinlenip iyileşmeli' : '';
+}
+export const claimable = s => s.vet.tasks.some((_, i) => taskDone(s, i) && !s.vet.got[i]) || giftReady(s);
+export const giftReady = s => !s.vet.gift && s.vet.got.every(Boolean) && s.vet.got.length === 3;
+export function claim(s, i) {
+  const v = s.vet; if (!v.tasks[i] || v.got[i] || !taskDone(s, i)) return { ok: false, msg: '' };
+  v.got[i] = true; s.coins += 10; return { ok: true, msg: 'Görev tamam!', coins: 10, ...gain(s, 5) };
+}
+export function openGift(s, rnd = Math.random) {
+  if (!giftReady(s)) return { ok: false, msg: '' };
+  const v = s.vet, food = rnd() < .5 ? 'yas' : 'tavuk'; v.gift = true; v.stamps++; s.pantry[food]++;
+  const week = v.stamps % 7 === 0, coins = week ? 70 : 20; s.coins += coins;
+  return { ok: true, coins, ...gain(s, 10), msg: `Kutudan ${coins} altın ve ${E.FOODS[food].name.toLocaleLowerCase('tr')} çıktı!${week ? ' Damga kartın doldu, 50 altın da hediye!' : ''}` };
+}
+
+// Mini oyun kediyle oynamak sayılır: enerji harcar, o yüzden üst üste sınırsız altın vermez. Bedel başta ödenir; kedi oyun sürerken yorulsa ya da hastalansa da ödül kaybolmaz.
+export function startRain(s) { const r = E.play(s, 'top'); if (r.coins) count(s, 'play'); return r; }
+export function endRain(s, score, paid = 0) {
+  const v = s.vet, record = score > v.best, extra = Math.min(12, Math.floor(score / 4)); v.best = Math.max(v.best, score); s.coins += extra; count(s, 'catch', score);
+  return { ok: true, score, record, coins: paid + extra, ...gain(s, Math.min(6, Math.floor(score / 6))) };
+}
+// Kendi kedisine yaptığı, gerçekten gereken bakım da deneyim kazandırır.
+export function cared(s, kind, r) { if (!r.ok || (kind === 'brush' || kind === 'check' ? false : !r.coins)) return { xp: 0, up: 0 }; count(s, kind); return gain(s, r.coins ? 2 : 0); }

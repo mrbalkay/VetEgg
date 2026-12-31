@@ -10,6 +10,7 @@ const THEMES = {
   deniz: { wall: '#93dcf0', low: '#f3fbfd', floor: '#ecd6a6', line: '#cfb27a', rug: '#1f8fb0', rug2: '#e9fbff', trim: '#ff8a72' },
   orman: { wall: '#bfe39a', low: '#f7f3e3', floor: '#a8744a', line: '#855735', rug: '#4f9c55', rug2: '#ffe9a8', trim: '#7b4fc9' },
 };
+THEMES.klinik = { wall: '#c5ecf0', low: '#ffffff', floor: '#dbe7ea', line: '#b9ccd2', rug: '#3bb58a', rug2: '#ffffff', trim: '#0f7c86' };
 const std = (color, roughness = .75) => new T.MeshStandardMaterial({ color, roughness });
 const put = (parent, geo, mat, x = 0, y = 0, z = 0, cast = true) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; parent.add(m); return m; };
 const ball = (r, a = 24) => new T.SphereGeometry(r, a, Math.round(a * .7));
@@ -57,7 +58,7 @@ export function createStage(host, hooks) {
   }
   function skin(id) {
     if (id === theme) return; theme = id; const k = THEMES[id];
-    wallMat.map?.dispose(); wallMat.map = paper(256, 256, (c, w, h) => { c.fillStyle = k.wall; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.2)'; for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const cx = 64 + x * 128, cy = 64 + y * 128; if (id === 'deniz') { c.beginPath(); c.arc(cx, cy, 26, PI, 0); c.arc(cx + 13, cy, 13, 0, PI); c.arc(cx - 13, cy, 13, 0, PI); c.fill(); } else if (id === 'orman') { for (const d of [-1, 1]) { c.beginPath(); c.ellipse(cx + d * 13, cy, 9, 24, d * .5, 0, 7); c.fill(); } } else { c.beginPath(); c.ellipse(cx, cy + 9, 15, 12, 0, 0, 7); c.fill(); for (const [a, b] of [[-19, -4], [-7, -14], [7, -14], [19, -4]]) { c.beginPath(); c.ellipse(cx + a, cy + b, 6, 8, 0, 0, 7); c.fill(); } } } }); wallMat.map.wrapS = wallMat.map.wrapT = T.RepeatWrapping; wallMat.map.repeat.set(19, 5); wallMat.needsUpdate = true;
+    wallMat.map?.dispose(); wallMat.map = paper(256, 256, (c, w, h) => { c.fillStyle = k.wall; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.2)'; for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const cx = 64 + x * 128, cy = 64 + y * 128; if (id === 'deniz') { c.beginPath(); c.arc(cx, cy, 26, PI, 0); c.arc(cx + 13, cy, 13, 0, PI); c.arc(cx - 13, cy, 13, 0, PI); c.fill(); } else if (id === 'klinik') { c.fillRect(cx - 7, cy - 20, 14, 40); c.fillRect(cx - 20, cy - 7, 40, 14); } else if (id === 'orman') { for (const d of [-1, 1]) { c.beginPath(); c.ellipse(cx + d * 13, cy, 9, 24, d * .5, 0, 7); c.fill(); } } else { c.beginPath(); c.ellipse(cx, cy + 9, 15, 12, 0, 0, 7); c.fill(); for (const [a, b] of [[-19, -4], [-7, -14], [7, -14], [19, -4]]) { c.beginPath(); c.ellipse(cx + a, cy + b, 6, 8, 0, 0, 7); c.fill(); } } } }); wallMat.map.wrapS = wallMat.map.wrapT = T.RepeatWrapping; wallMat.map.repeat.set(19, 5); wallMat.needsUpdate = true;
     floorMat.map?.dispose(); floorMat.map = paper(512, 512, (c, w, h) => { c.fillStyle = k.floor; c.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) { for (let i = 0; i < 14; i++) { c.strokeStyle = `rgba(90,50,20,${.03 + random() * .05})`; c.lineWidth = 1 + random() * 2; const y = r * 128 + random() * 128; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(170, y + random() * 10 - 5, 340, y + random() * 10 - 5, 512, y); c.stroke(); } c.fillStyle = k.line; c.fillRect(0, r * 128, w, 4); c.fillRect((r % 2) * 256 + 60, r * 128, 4, 128); } }); floorMat.map.wrapS = floorMat.map.wrapT = T.RepeatWrapping; floorMat.map.repeat.set(9, 5); floorMat.needsUpdate = true;
     lowMat.color.set(k.low); trimMat.color.set(k.trim);
     if (rug) { rug.group.removeFromParent(); rug.dispose(); }
@@ -68,6 +69,17 @@ export function createStage(host, hooks) {
     // Halıya düşen yumuşak gölge
   }
   build();
+
+  /* ---------- Dükkândan alınan ev eşyaları: ilk görüldüğünde kurulur ---------- */
+  const HOME = {}, fish = []; let lamp = null, hung = '';
+  const MAKE = {
+    minder(g) { g.position.set(-1.42, 0, -1.35); g.rotation.y = .3; const r = put(g, new T.TorusGeometry(.5, .17, 16, 40), std('#7b4fc9', .9), 0, .17, 0); r.rotation.x = PI / 2; const c = put(g, ball(.48, 28), std('#ffe3ea', .95), 0, .12, 0); c.scale.y = .28; const k = put(g, ball(.2, 20), std('#ffc53d', .9), -.2, .3, -.12); k.scale.set(1.3, .55, .9); k.rotation.z = .3; },
+    bayrak(g) { g.position.set(0, 1.3, -2.36); const at = x => -.16 * abs(sin(x / 2.1 * PI)), pts = []; for (let i = 0; i <= 20; i++) { const x = -2.1 + i * .21; pts.push(V(x, at(x), 0)); } put(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts), 40, .012, 6), std('#ffffff'), 0, 0, 0, false); for (let i = 0; i < 11; i++) { const x = -1.9 + i * .38, m = put(g, new T.CircleGeometry(.17, 3), new T.MeshStandardMaterial({ color: ['#ef5a45', '#ffffff', '#0f7c86', '#ff9aa0', '#7b4fc9'][i % 5], side: T.DoubleSide, roughness: .8 }), x, at(x) - .09, .02); m.rotation.z = -PI / 2 + x * .1; } },
+    tirmalama(g) { g.position.set(1.5, 0, -1.5); const w = std('#c9803f', .6), rope = std('#ead2a0', .95), l = std('#d9b873', .95); put(g, box(.9, .12, .8, .05), w, 0, .06, 0); put(g, new T.CylinderGeometry(.13, .13, 1.5, 20), rope, 0, .85, 0); for (let i = 0; i < 17; i++) put(g, new T.TorusGeometry(.133, .018, 6, 20), l, 0, .18 + i * .085, 0, false).rotation.x = PI / 2; put(g, box(.72, .14, .62, .07), std('#3bb58a', .9), 0, 1.66, 0); put(g, new T.CylinderGeometry(.007, .007, .5, 5), std('#22343c'), -.26, 1.36, .24, false); put(g, ball(.08, 16), std('#ef5a45', .6), -.26, 1.08, .24); },
+    akvaryum(g) { g.position.set(-1.12, 1.33, -2.24); g.scale.setScalar(.78); put(g, box(1.02, .09, .46, .03), std('#c9803f', .6), 0, -.03, 0); put(g, box(.84, .52, .34, .03), new T.MeshStandardMaterial({ color: '#8fe4fa', transparent: true, opacity: .55, roughness: .08, emissive: '#2f9fc4', emissiveIntensity: .55 }), 0, .28, 0); put(g, box(.86, .06, .36, .02), std('#173640', .4), 0, .56, 0); put(g, box(.8, .06, .3, .02), std('#ffe3a1', .95), 0, .05, 0); for (const [x, h] of [[-.3, .3], [.31, .22], [.24, .34]]) { const p = put(g, ball(.045, 10), std('#3bb58a', .8), x, .06 + h / 2, -.04); p.scale.set(.6, h * 11, .5); } [['#ef5a45', 1], ['#ffc53d', -.7]].forEach(([c, v], i) => { const f = new T.Group(); g.add(f); put(f, ball(.065, 14), std(c, .4)).scale.set(1.35, .85, .5); const t = put(f, new T.ConeGeometry(.055, .09, 4), std(c, .4), -.11, 0, 0); t.rotation.z = -PI / 2; f.userData = { v, y: .22 + i * .15 }; fish.push(f); }); },
+    fener(g) { g.position.set(1.12, 2.5, -1.7); g.scale.setScalar(.8); put(g, new T.CylinderGeometry(.008, .008, 2.2, 5), std('#22343c'), 0, 1.25, 0, false); const s = new T.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * 2 * PI + PI / 2, r = i % 2 ? .13 : .29; s[i ? 'lineTo' : 'moveTo'](cos(a) * r, sin(a) * r); } lamp = std('#ffd86b', .35); lamp.emissive.set('#ffb52e'); put(g, new T.ExtrudeGeometry(s, { depth: .08, bevelSize: .035, bevelThickness: .035, bevelSegments: 3 }), lamp, 0, 0, -.04); },
+  };
+  function furnish(list) { for (const id in MAKE) { const on = list.includes(id); if (on && !HOME[id]) { MAKE[id](HOME[id] = new T.Group()); room.add(HOME[id]); } if (HOME[id]) HOME[id].visible = on; } }
   const blobTex = paper(128, 128, (c, w) => { const g = c.createRadialGradient(64, 64, 6, 64, 64, 62); g.addColorStop(0, 'rgba(40,15,10,.6)'); g.addColorStop(1, 'rgba(40,15,10,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
   const blob = new T.Mesh(new T.PlaneGeometry(2.3, 1.9), new T.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false })); blob.rotation.x = -PI / 2; blob.position.y = .105; blob.renderOrder = 2; world.add(blob);
 
@@ -137,11 +149,11 @@ export function createStage(host, hooks) {
   const headPos = () => cat.headG.getWorldPosition(V());
 
   function set(next) {
-    const was = phase; state = next; phase = next.phase; skin(next.theme); wantNight = next.asleep ? 1 : 0;
-    eggG.visible = phase === 'egg'; nest.visible = phase === 'egg'; shellG.visible = phase === 'naming'; tray.visible = phase === 'home';
+    const was = phase, moved = !!state.clinic !== !!next.clinic || state.who !== next.who; state = next; phase = next.phase; skin(next.theme); wantNight = next.asleep ? 1 : 0;
+    eggG.visible = phase === 'egg'; nest.visible = phase === 'egg'; shellG.visible = phase === 'naming'; tray.visible = phase === 'home' && !next.clinic; furnish(phase === 'home' && !next.clinic ? next.home ?? [] : []);
     if (phase === 'egg') { paintEgg(next.warmth); if (cat) { cat.dispose(); cat = null; } blob.visible = true; return; }
     stage = phase === 'naming' ? 'yavru' : next.stage; const key = next.coat + stage;
-    if (!cat || cat.key !== key) { const old = cat; cat?.dispose(); cat = new Cat({ coat: next.coat, stage }); world.add(cat.root); snd.setVoice({ yavru: 1.35, genc: 1.15, yetiskin: 1 }[stage]); cat.onLand = () => snd.bounce(.4); if (old && was === 'home') { sparkle(headPos(), 24); cat.boing(1); } if (was === 'egg') { burst(V(0, 1, .5), ['#fffaf0', '#ffffff', '#ef5a45'], 26, 'chip'); snd.crack(); cat.boing(1.2); } }
+    if (!cat || cat.key !== key) { const old = cat; cat?.dispose(); cat = new Cat({ coat: next.coat, stage }); world.add(cat.root); snd.setVoice({ yavru: 1.35, genc: 1.15, yetiskin: 1 }[stage]); cat.onLand = () => snd.bounce(.4); if (old && was === 'home' && moved) { if (!next.clinic && !next.asleep) { cat.root.position.set(-1.9, 0, .2); cat.goTo(0, 0); } } else if (old && was === 'home') { sparkle(headPos(), 24); cat.boing(1); } if (was === 'egg') { burst(V(0, 1, .5), ['#fffaf0', '#ffffff', '#ef5a45'], 26, 'chip'); snd.crack(); cat.boing(1.2); } }
     cat.root.position.z = phase === 'naming' ? .28 : cat.root.position.z; if (phase === 'naming') cat.root.position.y = .1;
     cat.dress({ ill: next.ill, look: next.look, mess: clamp(.12 + next.tangle / 9, 0, 1) }); if (!job || job.kind !== 'scoop') poops.forEach((p, i) => { p.visible = i < next.poops; p.scale.setScalar(1); });
     moodNow = next.mood; if (!eating) cat.mode = next.asleep ? 'sleep' : 'idle';
@@ -191,7 +203,7 @@ export function createStage(host, hooks) {
     snd.unlock(); if (e.button) return; try { canvas.setPointerCapture(e.pointerId); } catch { /* yapay olay */ } auto = null; const [x, y] = local(e); Object.assign(ptr, { down: true, x, y, sx: x, sy: y, moved: 0, last: null, stroke: 0, on: null }); aim(x, y);
     if (job) { if (job.kind === 'top') { const p = onPlane(Z, 1.1); if (p && p.distanceTo(job.g.position) < .75) { job.ball.held = true; job.to = p; } } ptr.on = 'job'; move(x, y, true); return; }
     if (phase === 'egg') { if (ray.intersectObject(eggIn, true).length) { ptr.on = 'egg'; hooks.onEgg(); } else ptr.on = 'orbit'; return; }
-    if (phase === 'home' && ray.intersectObject(tray, true).length) { ptr.on = 'tray'; return; }
+    if (phase === 'home' && tray.visible && ray.intersectObject(tray, true).length) { ptr.on = 'tray'; return; }
     ptr.on = hitCat() ? 'cat' : 'orbit'; if (ptr.on === 'cat') { cat.boing(.25); move(x, y, true); }
   });
   canvas.addEventListener('pointermove', e => {
@@ -274,13 +286,14 @@ export function createStage(host, hooks) {
   }
   new ResizeObserver(layout).observe(host); layout();
   function frame(now) {
-    if (dead) return; requestAnimationFrame(frame); const raw = (now - last) / 1000; if (raw < 1 / 70) return; last = now; if (document.hidden || !w) return; if (paused && ++skip % 3) return;
+    if (dead) return; requestAnimationFrame(frame); const raw = (now - last) / 1000; if (raw < 1 / 70) return; last = now; if (document.hidden || !w || paused === 'dur') return; if (paused && ++skip % 3) return;
     const dt = min(.05, raw * (paused ? 1 : 1)); clock += dt; LIGHT.uTime.value = clock;
     // Yavaş telefonda önce tüy katmanı, sonra çözünürlük azalır
     if (!paused && raw < .3) { slow = slow * .96 + raw * .04; if (++frames > 70 && slow > .027) { frames = 0; if (QUALITY.shells > 12) { QUALITY.shells -= 4; cat?.furs.forEach(f => f.quality()); rug.quality(); } else if (dpr > 1) { dpr = max(1, dpr - .35); layout(); } else if (gl.shadowMap.enabled && sun.castShadow) sun.castShadow = false; else if (QUALITY.shells > 7) { QUALITY.shells = 7; cat?.furs.forEach(f => f.quality()); } } }
     const portrait = w / h < .95, k = size() * .55 + .45, fit = tanFit(portrait ? 3.05 : 3.5); tray.position.set(portrait ? -1.02 : -1.75, .02, portrait ? 1.12 : .85); tray.rotation.y = portrait ? .3 : .25; tray.scale.setScalar(portrait ? .74 : 1); bowl.position.set(0, .1, (cat?.size ?? .8) * .98 + .16); bowl.scale.setScalar(.25 + .75 * (cat?.size ?? 1)); span = portrait ? 1.05 : 1.8;
     if (!ptr.down || ptr.on !== 'orbit') { wantOrbit *= 1 - dt * .5; wantTip *= 1 - dt * .5; } orbit = ease(orbit, wantOrbit, 7, dt); near = ease(near, eating ? 1 : job?.kind === 'brush' || job?.spot ? .6 : 0, 2.5, dt); tip = ease(tip, wantTip, 7, dt);
     const dist = fit * (phase === 'home' ? k : .98) * (1 - near * .16), ty = (phase === 'egg' ? 1.2 : 1.22 * k) - near * .22 * k + (h < 330 ? -.08 : 0), a = orbit + (calm ? 0 : sin(clock * .25) * .02); cam.position.set(sin(a) * dist, ty + dist * (.13 + tip + near * .06), cos(a) * dist + .3); cam.lookAt(0, ty, 0);
+    const view = `${w}x${h}${stage}`; if (HOME.fener && view !== hung && abs(orbit) < .05 && near < .02) { hung = view; cam.updateMatrixWorld(); aim(0, .97); const p = onPlane(Z, -1.7); if (p) HOME.fener.position.y = min(2.5, p.y - .3); }
     night = ease(night, wantNight, 2.2, dt); hemi.intensity = 2.1 - night * 1.45; hemi.color.set('#fffaf0').lerp(C1, night); sun.intensity = 2.6 - night * 2.1; sun.color.set('#fff3dc').lerp(C2, night); skyMat.color.set('#ffffff').lerp(C3, night); LIGHT.uKey.value.setRGB(1.15, 1.05, .92).lerp(C4, night); LIGHT.uSky.value.setRGB(.8, .84, .92).lerp(C5, night); LIGHT.uGround.value.setRGB(.52, .43, .36).lerp(C6, night);
     hoverT = max(0, hoverT - dt); joy = max(0, joy - dt * (ptr.down ? .1 : .3)); snd.purr(state.asleep ? .3 : joy);
     if (phase === 'egg') { const e = eggIn.userData; e.v = (e.v ?? 0) + (-(e.a ?? 0) * 140 - (e.v ?? 0) * 5) * dt; e.a = (e.a ?? 0) + e.v * dt; eggIn.rotation.z = e.a + (calm ? 0 : sin(clock * 2) * .015 * (1 + state.warmth / 30)); eggIn.scale.setScalar(1 + abs(e.a) * .06); blob.position.set(0, .104, .2); }
@@ -294,6 +307,7 @@ export function createStage(host, hooks) {
       if (state.asleep) { snoreT -= dt; if (snoreT < 0) { snoreT = 4.1; snd.snore(); } zzT -= dt; if (zzT < 0) { zzT = 1.5; hooks.onZ?.(screen(headPos().add(V(.35, .35, .3)))); } } else if (state.ill === 'nezle' && (snoreT -= dt) < 0) { snoreT = 7 + random() * 5; if (!job && !eating) { snd.sneeze(); cat.boing(-.8); } }
       if (phase === 'home' && state.poops && (stinkT -= dt) < 0) { stinkT = .7; const q = poops.filter(o => o.visible); if (q.length) bit('dot', '#9fbf4d', q[random() * q.length | 0].getWorldPosition(V()).add(V(0, .3, 0)), V((random() - .5) * .2, .45, 0), { life: 1.2, grav: 0, scale: 1.1 }); }
     }
+    if (lamp) lamp.emissiveIntensity = .35 + night * 1.5 + (calm ? 0 : sin(clock * 2) * .06); if (HOME.akvaryum?.visible) for (const f of fish) { const k = clock * .35 * f.userData.v; f.position.set(sin(k) * .27, f.userData.y + sin(clock * 1.3 + f.userData.v) * .02, .03); f.rotation.y = cos(k) * f.userData.v > 0 ? 0 : PI; }
     blob.material.opacity = .85 - night * .3;
     for (let i = bits.length; i--;) { const b = bits[i]; b.age += dt; b.vel.y += b.grav * dt; b.m.position.addScaledVector(b.vel, dt); if (b.m.position.y < b.floor) { b.m.position.y = b.floor; b.vel.set(b.vel.x * .5, -b.vel.y * .3, b.vel.z * .5); } b.m.rotation.x += b.spin * dt * .6; b.m.rotation.z += b.spin * dt * .4; const f = b.age / b.life; b.m.material.opacity = 1 - max(0, f - .6) / .4; b.m.scale.setScalar(b.scale * min(1, f * 9)); if (f >= 1) { world.remove(b.m); b.m.material.dispose(); bits.splice(i, 1); } }
     gl.render(world, cam);
@@ -314,6 +328,7 @@ export function createStage(host, hooks) {
 
   return {
     canvas, set, start, cancel, eat, portrait, sparkle: () => cat && sparkle(headPos(), 22), hearts: n => cat && hearts(headPos().add(V(0, .7, .2)), n),
+    finishMeal() { const e = eating; if (!e) return; eating = null; bowl.visible = false; Object.assign(cat, { mode: 'idle', jaw: 0, chewing: false, licking: false }); e.done?.(); },
     get job() { return job?.kind ?? (eating ? 'eat' : null); }, auto() { if (job) auto = { t: 0 }; },
     tapEgg(warm) { eggIn.userData.v = (random() < .5 ? -1 : 1) * (2.4 + warm * .02); state.warmth = warm; paintEgg(warm); snd.eggTap(warm); burst(V((random() - .5) * .5, 1.5, .9), ['#fffaf0', '#ffc53d'], 4); },
     cheer(m, sec) { moodHold(m, sec, true); cat?.boing(1); }, pause(v) { paused = v; }, onScreen: name => cat ? screen(name === 'head' ? headPos() : at(name)) : null,
