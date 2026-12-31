@@ -14,29 +14,32 @@ const noise = (x, y, z) => (sin(x * 5.1 + sin(y * 3.7)) + sin(y * 4.6 + 1.3 + si
 export const COAT = {
   sari: { a: '#f59a3c', b: '#c9601a', c: '#fff1da', eye: '#7fb23a', stripes: 1 },
   gri: { a: '#a3b1ba', b: '#5f707b', c: '#f4f7f8', eye: '#d9a520', stripes: 1 },
-  smokin: { a: '#39434d', b: '#242c34', c: '#ffffff', eye: '#b9c93a', tuxedo: 1 },
+  smokin: { a: '#343c46', b: '#20272e', c: '#ffffff', eye: '#b9c93a', tuxedo: 1 },
   krem: { a: '#f8e6cb', b: '#7b5442', c: '#fffaf0', eye: '#46a4e4', points: 1 },
   benekli: { a: '#fffaf2', b: '#ee8a34', c: '#fffaf2', eye: '#2fa08f', patches: 1 },
 };
-const SIZE = { yavru: [.76, 1.2], genc: [.9, 1.08], yetiskin: [1.02, 1] };
+const SIZE = { yavru: [.76, 1.16], genc: [.92, .98], yetiskin: [1.06, .87] }; // gövde boyu, başın gövdeye oranı
 
 /* ---------- Biçim ---------- */
 const headSdf = (x, y, z) => {
   x = abs(x);
-  let d = ell(x, y, z, 0, .03, 0, .66, .55, .55);
-  d = smin(d, ball(x, y, z, .31, -.15, .2, .31), .16);
-  d = smin(d, ball(x, y, z, 0, -.07, .47, .14), .12);
-  d = smin(d, ball(x, y, z, .105, -.2, .52, .145), .07);
-  return smin(d, ball(x, y, z, 0, -.31, .43, .13), .08);
+  let d = ell(x, y, z, 0, .04, -.02, .63, .52, .54);
+  d = smin(d, ell(x, y, z, .33, -.15, .14, .3, .28, .3), .18);
+  d = smin(d, ell(x, y, z, 0, -.02, .48, .11, .22, .13), .2);
+  d = smin(d, ell(x, y, z, .095, -.2, .52, .16, .13, .14), .11);
+  return smin(d, ball(x, y, z, 0, -.31, .45, .12), .1);
 };
 const bodySdf = (x, y, z) => {
   x = abs(x);
-  let d = ell(x, y, z, 0, .43, -.12, .52, .43, .48);
-  d = smin(d, ell(x, y, z, 0, .84, .07, .36, .42, .34), .22);
-  d = smin(d, ell(x, y, z, .36, .3, .1, .25, .3, .36), .12);
-  return smin(d, ball(x, y, z, 0, 1.12, .06, .28), .16);
+  let d = ell(x, y, z, 0, .42, -.16, .47, .42, .45);
+  d = smin(d, ell(x, y, z, 0, .84, .05, .34, .44, .33), .24);
+  d = smin(d, ell(x, y, z, .37, .33, .06, .22, .31, .37), .07);
+  d = smin(d, ell(x, y, z, .2, .76, .22, .17, .24, .2), .1);
+  return smin(d, ball(x, y, z, 0, 1.12, .07, .28), .16);
 };
-const pawSdf = (x, y, z) => smin(ell(x, y, z, 0, 0, 0, .15, .11, .24), ell(x, y, z, 0, .01, .12, .155, .115, .14), .06);
+const pawSdf = (x, y, z) => {
+  let d = ell(x, y, z, 0, 0, -.03, .135, .1, .25); for (const [a, b, c] of [[-.105, .12, .062], [-.036, .17, .07], [.036, .17, .07], [.105, .12, .062]]) d = smin(d, ell(x, y, z, a, -.015, b, c * .85, c * 1.15, c * 1.5), .022); return d; // dört parmak
+};
 
 function star(detail, [cx, cy, cz], sdf) {
   const src = new T.IcosahedronGeometry(1, detail).attributes.position, seen = new Map(), pos = [], nor = [], idx = [];
@@ -68,10 +71,10 @@ function rings(n, m, at, down) {
 }
 let shapes; // biçimler bir kez hesaplanır, renkler kedi başına
 const getShapes = () => shapes ??= {
-  head: star(18, [0, 0, 0], headSdf), body: star(16, [0, .6, 0], bodySdf), paw: star(8, [0, 0, 0], pawSdf),
-  leg: rings(16, 18, (v, a) => { const r = (.15 - .025 * v + .045 * step(.72, .95, v)) * Math.sqrt(1 - max(0, (v - .9) / .1) ** 2) * (v < .06 ? .4 + v * 10 : 1); return [cos(a) * r, -v * .72, sin(a) * r * (1 + .45 * step(.7, .95, v)) + .06 * step(.7, .95, v)]; }, true),
-  tail: rings(26, 14, (v, a) => { const r = (.085 + .03 * v) * Math.sqrt(1 - max(0, (v - .88) / .12) ** 2); return [cos(a) * r, v * 1.25, sin(a) * r]; }),
-  ear: rings(12, 24, (v, a) => { const w = .225 * (1 - v ** 1.5) ** .85, s = sin(a), d = .12 * (1 - v * .8); return [cos(a) * w + .03 * v, v * .4, s > 0 ? -s * d * .25 - .02 * v : s * d]; }),
+  head: star(18, [0, 0, 0], headSdf), body: star(20, [0, .6, 0], bodySdf), paw: star(14, [0, 0, 0], pawSdf),
+  leg: rings(26, 28, (v, a) => { const toe = step(.8, .93, v), r = (.165 - .05 * step(0, .55, v) + .042 * toe) * Math.sqrt(1 - max(0, (v - .88) / .12) ** 2) * Math.sqrt(min(1, .1 + v * 7)), f = toe * max(0, sin(a)); return [cos(a) * r, -v * .72, sin(a) * r * (1 + .42 * toe) + .04 * toe - f * .02 * (1 - abs(cos(cos(a) * PI * 2)))]; }, true),
+  tail: rings(26, 14, (v, a) => { const r = (.09 + .035 * sin(v * 2.6)) * Math.sqrt(1 - max(0, (v - .88) / .12) ** 2); return [cos(a) * r, v * 1.25, sin(a) * r]; }),
+  ear: rings(12, 24, (v, a) => { const w = .235 * (1 - v ** 1.7) ** .8, s = sin(a), d = .13 * (1 - v * .8); return [cos(a) * w + .035 * v, v * .47, s > 0 ? -s * d * .25 - .02 * v : s * d]; }),
 };
 // Yüzeyde bir nokta: burun, ağız ve bıyık buraya oturur
 function onFace(x, y, lift = 0) { let z = 1; for (let k = 0; k < 40; k++) z -= headSdf(x, y, z) * .8; return new T.Vector3(x, y, z + lift); }
@@ -107,7 +110,7 @@ void main() {
   vec3 N = normalize(vN), V = normalize(vV), H = normalize(uDir + V);
   float wrap = dot(N, uDir) * .5 + .5, th = dot(normalize(vT), H);
   vec3 light = mix(uGround, uSky, N.y * .5 + .5) * .64 + uKey * wrap * wrap * .66;
-  vec3 col = vTint * light * mix(vSkin, 1.06, vH) * (.86 + .28 * rnd.y);
+  vec3 col = vTint * light * mix(vSkin * .9, 1.1, vH) * (.82 + .36 * rnd.y);
   col *= 1. - vMess * .24; // dolaşık tüy mat, taranmış tüy parlaktır
   col += vTint * uKey * pow(sqrt(max(0., 1. - th * th)), 22.) * .3 * vH * (1. - vMess * .8);
   col += (vTint * .5 + .07) * uSky * pow(1. - max(0., dot(N, V)), 3.) * .45 * vH;
@@ -120,7 +123,7 @@ const FAR = new T.Vector3(0, -99, 0);
 
 export class Fur {
   // paint(x,y,z,nx,ny,nz) → { c: Color, len, comb: [x,y,z] }
-  constructor(base, paint, { dense = 40, shells = 1, moving = false } = {}) {
+  constructor(base, paint, { dense = 50, shells = 1, moving = false } = {}) {
     const n = base.attributes.position.count, g = this.geo = new T.InstancedBufferGeometry(), P = base.attributes.position, N = base.attributes.normal;
     g.setIndex(base.index);
     this.pos = moving ? P.clone() : P; this.nor = moving ? N.clone() : N;
@@ -163,13 +166,14 @@ uniform vec3 uIris, uLidCol, uKey, uSky, uDir; uniform vec2 uGaze; uniform float
 void main() {
   vec2 p = vP.xy; float open = 1. - uLid, curve = mix(-.28 + .5 * p.x * p.x, .22 - .62 * p.x * p.x, uHappy);
   float top = mix(curve, 1.15, open), low = mix(curve, -1.15, open), aa = fwidth(p.y) * 1.2;
-  vec2 q = (p - uGaze) / .8; float r = length(q), wrap = dot(normalize(vN), uDir) * .5 + .5;
+  vec2 q = (p - uGaze * .8) / .88; float r = length(q), wrap = dot(normalize(vN), uDir) * .5 + .5;
   vec3 iris = mix(uIris * 1.45, uIris * .5, smoothstep(.15, .95, r + p.y * .28)); iris *= .92 + .12 * sin(atan(q.y, q.x) * 26.) * smoothstep(.3, .8, r);
   vec3 ink = vec3(.012, .02, .025), col = mix(iris, ink, smoothstep(.9, 1., r));
   col = mix(ink, col, smoothstep(.96, 1.06, length((p - uGaze * 1.15) / vec2(mix(.34, .62, uPupil), .68))));
+  col += uIris * .55 * smoothstep(.95, .3, length(p - vec2(0., -.55))) * smoothstep(.3, .62, r); col *= 1. - .5 * smoothstep(.25, .95, p.y);
   col = mix(col, vec3(1.), smoothstep(.24, .2, length(p - uGaze * .35 - vec2(-.28, .36))) * .97);
   col = mix(col, vec3(1.), smoothstep(.12, .09, length(p - uGaze * .35 - vec2(.3, -.32))) * .75);
-  col = mix(col, ink, smoothstep(.86, .95, length(p)));
+  col = mix(col, ink, smoothstep(.9, .96, length(p)));
   vec3 lid = uLidCol * (uSky * .55 + uKey * wrap * wrap * .8);
   float eye = smoothstep(low - aa, low + aa, p.y) * smoothstep(top + aa, top - aa, p.y), edge = min(abs(p.y - top), abs(p.y - low));
   if (uLid > .9 && (edge > .13 || length(p) > .88)) discard; // kapalı gözde yalnızca kirpik çizgisi kalır, altından tüy görünür
@@ -208,32 +212,32 @@ export class Cat {
       if (k.points) c = mix(c, B, step(.52, .2, hypot(x, (y + .08) * 1.15, (z - .55) * .8)) * .9);
       if (k.tuxedo) c = mix(c, C, step(.05, .025, abs(x)) * step(-.1, 0, y) * step(.42, .3, y) * step(.2, .4, z));
       if (!k.points) c = mix(c, C, muzzle); if (k.stripes) c = mix(c, C, step(.1, .05, abs(hypot(abs(x) - .27, y - .03) - .19)) * .35 * step(.2, .4, z));
-      return { c, len: (.075 + .055 * step(.3, .6, abs(x)) * step(.15, -.2, y)) * step(.17, .3, eye) * (1 - .78 * muzzle * step(.35, .5, z)) + .006, comb: [x * 1.4, y > 0 ? .5 : -.5, -.9] };
+      return { c, len: (.062 + .085 * step(.34, .62, abs(x)) * step(.2, -.2, y) * step(.4, .1, z)) * step(.17, .3, eye) * (1 - .78 * muzzle * step(.35, .5, z)) + .006, comb: [x * 1.4, y > 0 ? .5 : -.5, -.9] };
     };
     const body = (x, y, z) => {
-      const belly = step(.36, .2, abs(x) + max(0, .5 - y) * .25) * step(.05, .24, z); let c = A;
+      const belly = step(.36, .2, abs(x) + max(0, .5 - y) * .25 + .2 * step(1.08, .82, y)) * step(.05, .24, z); let c = A;
       if (k.stripes) c = mix(c, B, stripe(y * 4.6 + abs(z) * .7, .25) * step(.18, .3, abs(x) + max(0, -z)) * (1 - belly));
       if (k.patches) c = mix(c, B, step(.02, .14, noise(x * 1.2 + 2.6, y * 1.1 + .7, z * 1.2)));
       if (k.points) c = mix(c, B, step(.35, .02, y) * .35);
-      return { c: k.points || k.patches ? c : mix(c, C, belly), len: .095 + .05 * step(.6, .95, y) * step(.1, .3, z), comb: [x * .3, -1, -.15] };
+      return { c: k.points || k.patches ? c : mix(c, C, belly), len: .08 + .06 * step(.66, 1, y) * step(.05, .3, z), comb: [x * .3, -1, -.15] };
     };
-    const limb = (x, y) => ({ c: k.points ? mix(A, B, step(-.2, -.6, y)) : k.stripes ? mix(mix(A, B, stripe(y * 5.5, .2) * .8), C, step(-.5, -.62, y)) : k.tuxedo ? mix(A, C, step(-.38, -.48, y)) : A, len: .05, comb: [0, -1, .1] });
-    const foot = () => ({ c: k.points ? B : k.patches ? A : C, len: .045, comb: [0, -.3, 1] });
+    const limb = (x, y) => ({ c: k.points ? mix(A, B, step(-.2, -.6, y)) : k.stripes ? mix(mix(A, B, stripe(y * 5.5, .2) * .8), C, step(-.5, -.62, y)) : k.tuxedo ? mix(A, C, step(-.38, -.48, y)) : A, len: .05 - .026 * step(-.45, -.62, y) + .02 * step(-.2, 0, y), comb: [0, -1, .1] });
+    const foot = () => ({ c: k.points ? B : k.patches ? A : C, len: .022, comb: [0, -.3, 1] });
     const tail = (x, y) => ({ c: k.points ? B : k.stripes ? mix(A, B, stripe(y * 4.5, .28) + step(1.05, 1.15, y)) : k.patches ? mix(A, B, step(.5, .62, y)) : k.tuxedo ? mix(A, C, step(1.05, 1.15, y)) : A, len: .1, comb: [0, 1, 0] });
-    const ear = (x, y, z, nx, ny, nz) => { const inner = nz > .15 ? step(.17, .1, abs(x) + y * .28) : 0; return { c: mix(k.points ? B : k.patches && x > 99 ? B : A, PINK, inner), len: .045 * (1 - inner * .75), comb: [0, 1, 0] }; };
+    const ear = (x, y, z, nx, ny, nz) => { const inner = nz > .15 ? step(.17, .1, abs(x) + y * .28) : 0; return { c: mix(mix(k.points ? B : A, PINK, inner), C, inner * step(.2, .04, y) * .85), len: inner > .1 ? .015 + .1 * step(.2, .02, y) : .04, comb: [inner > .1 ? .5 : 0, 1, inner * .5] }; };
 
     const add = (name, shape, paint, parent, opt) => { const f = this[name] = new Fur(shape, paint, opt); parent.add(f.group); (this.furs ??= []).push(f); return f.group; };
     const bodyG = this.bodyG = new T.Group(); bodyG.position.set(0, .3, -.1); this.pose.add(bodyG); add('body', S.body, body, bodyG).position.set(0, -.3, .1);
     this.neck = new T.Group(); this.pose.add(this.neck); this.headG = new T.Group(); this.neck.add(this.headG); this.headG.scale.setScalar(hs); add('head', S.head, head, this.headG);
-    this.legs = [-1, 1].map(d => { const g = add(d < 0 ? 'legL' : 'legR', S.leg, limb, this.pose, { shells: .6 }); g.position.set(d * .19, .77, .4); return g; });
+    this.legs = [-1, 1].map(d => { const g = add(d < 0 ? 'legL' : 'legR', S.leg, limb, this.pose, { shells: .6 }); g.position.set(d * .19, .77, .36); return g; });
     [-1, 1].forEach(d => { const g = add(d < 0 ? 'pawL' : 'pawR', S.paw, foot, this.pose, { shells: .55 }); g.position.set(d * .47, .1, .36); g.rotation.y = d * .4; });
     this.hind = [-1, 1].map(d => { const g = add(d < 0 ? 'hindL' : 'hindR', S.leg, limb, this.pose, { shells: .6 }); g.visible = false; return g; }); // yürürken görünür
     add('tail', S.tail, tail, this.pose, { shells: .8, moving: true }).position.set(0, .16, -.5);
-    this.ears = [-1, 1].map(d => { const g = add(d < 0 ? 'earL' : 'earR', S.ear, ear, this.headG, { shells: .5 }); g.position.set(d * .36, .36, -.02); g.rotation.set(-.08, d * .35, -d * .38); g.scale.x = d; g.userData.z = -d * .38; return g; });
+    this.ears = [-1, 1].map(d => { const g = add(d < 0 ? 'earL' : 'earR', S.ear, ear, this.headG, { shells: .5 }); g.position.set(d * .35, .34, -.03); g.rotation.set(-.08, d * .35, -d * .34); g.scale.x = d; g.userData.z = -d * .34; return g; });
 
     const lid = k.points ? mix(A, B, .2) : k.stripes ? mix(A, C, .55) : A; this.eyeU = { ...LIGHT, uIris: { value: new T.Color(k.eye) }, uLidCol: { value: lid }, uGaze: { value: new T.Vector2() }, uLid: { value: 0 }, uHappy: { value: 0 }, uPupil: { value: .7 } };
     const eg = new T.SphereGeometry(1, 40, 28), em = new T.ShaderMaterial({ vertexShader: eyeVert, fragmentShader: eyeFrag, uniforms: this.eyeU });
-    for (const d of [-1, 1]) { const e = mesh(eg, em, d * .272, .03, .452); e.scale.set(.168, .182, .1); e.rotation.set(-.06, d * .42, -d * .15); this.headG.add(e); }
+    for (const d of [-1, 1]) { const e = mesh(eg, em, d * .272, .03, .452); e.scale.set(.172, .172, .1); e.rotation.set(-.08, d * .46, d * .16); this.headG.add(e); }
 
     const ink = this.ink = shiny(k.tuxedo ? '#1a1f24' : '#3a2320', .6);
     this.nose = mesh(new T.SphereGeometry(1, 20, 14), shiny('#ff7f88', .22)); this.nose.position.copy(onFace(0, -.105, -.004)); this.nose.scale.set(.058, .04, .032); this.headG.add(this.nose);
@@ -253,10 +257,10 @@ export class Cat {
     if (look !== this.lookId) {
       this.lookId = look; if (this.wear) this.wear.parent.remove(this.wear); this.wear = null;
       const g = new T.Group(), gold = shiny('#ffc53d', .25);
-      if (look === 'tasma') { const t = mesh(new T.TorusGeometry(.33, .042, 12, 40), shiny('#e23b2e', .45)); t.rotation.x = PI / 2 - .22; g.add(t, mesh(new T.SphereGeometry(.075, 18, 14), gold, 0, -.1, .37)); g.position.set(0, .73, .2); }
+      if (look === 'tasma') { const t = mesh(new T.TorusGeometry(.365, .058, 14, 44), shiny('#e23b2e', .45)); t.rotation.x = PI / 2 - .22; g.add(t, mesh(new T.SphereGeometry(.075, 18, 14), gold, 0, -.11, .43)); g.position.set(0, .74, .19); }
       if (look === 'papyon') { const m = shiny('#7b4fc9', .5); for (const d of [-1, 1]) { const w = mesh(new T.ConeGeometry(.15, .26, 20), m, d * .14); w.rotation.z = d * PI / 2; w.scale.z = .5; g.add(w); } g.add(mesh(new T.SphereGeometry(.06, 16, 12), gold)); g.position.set(0, .66, .56); }
       if (look === 'cicek') { const c = ['#ff7f86', '#ffffff', '#8b62d6', '#ffffff', '#ff7f86']; c.forEach((f, i) => { const a = (i - 2) * .42, o = new T.Group(); o.position.set(sin(a) * .5, .46 + cos(a) * .12, .2); o.rotation.set(-.5, a * .6, -a); for (let n = 0; n < 5; n++) { const b = n / 5 * 2 * PI, l = mesh(new T.SphereGeometry(.045, 12, 8), shiny(f, .6), cos(b) * .055, sin(b) * .055, 0); l.scale.z = .5; o.add(l); } o.add(mesh(new T.SphereGeometry(.035, 12, 8), gold, 0, 0, .02)); g.add(o); }); }
-      if (look === 'fular') { const m = shiny('#1f8fb0', .8), w = shiny('#ffffff', .8), t = mesh(new T.TorusGeometry(.33, .05, 12, 40), m); t.rotation.x = PI / 2 - .22; const d = mesh(new T.ConeGeometry(.3, .42, 3), m, 0, -.2, .36); d.rotation.set(-.12, PI, PI); d.scale.z = .22; g.add(t, d); for (const [x, y] of [[-.1, -.1], [.1, -.1], [0, -.2], [0, -.04]]) { const o = mesh(new T.SphereGeometry(.026, 10, 8), w, x, y, .425 - y * .04); o.scale.z = .4; g.add(o); } g.position.set(0, .73, .2); }
+      if (look === 'fular') { const m = shiny('#1f8fb0', .8), w = shiny('#ffffff', .8), t = mesh(new T.TorusGeometry(.365, .062, 14, 44), m); t.rotation.x = PI / 2 - .22; const d = mesh(new T.ConeGeometry(.3, .42, 3), m, 0, -.2, .43); d.rotation.set(-.12, PI, PI); d.scale.z = .22; g.add(t, d); for (const [x, y] of [[-.1, -.1], [.1, -.1], [0, -.2], [0, -.04]]) { const o = mesh(new T.SphereGeometry(.026, 10, 8), w, x, y, .495 - y * .04); o.scale.z = .4; g.add(o); } g.position.set(0, .73, .2); }
       if (look === 'kep') { const m = shiny('#e9fbff', .7), r = shiny('#ef5a45', .5), t = mesh(new T.CylinderGeometry(.3, .25, .2, 32), m, 0, .57, .04); g.add(t, mesh(new T.CylinderGeometry(.262, .255, .06, 32), shiny('#0f7c86', .6), 0, .49, .04), mesh(new T.BoxGeometry(.13, .042, .03), r, 0, .59, .315), mesh(new T.BoxGeometry(.042, .13, .03), r, 0, .59, .315)); g.rotation.x = -.1; }
       if (look) { (look === 'cicek' || look === 'kep' ? this.headG : this.bodyG).add(g); this.wear = g; g.traverse(o => { o.castShadow = true; }); }
     }
@@ -292,10 +296,11 @@ export class Cat {
   }
   hop(to, high = .35, time = .42) { this.hops.push({ to, high, time, t: 0 }); }
 // Yürüyerek gider. Kum kabı gibi yüksek yere son adımda atlar, oradan inerken önce yere atlar.
-  goTo(x, z, y = 0, speed = 1.25) {
+  goTo(x, z, y = 0, speed = 1.25, straight = false) {
+    if (!straight && this.route) { const o = this.hops.at(-1)?.to ?? this.root.position; for (const [a, b] of this.route(o.x, o.z, x, z)) this.goTo(a, b, 0, speed, true); }
     const p = this.root.position, last = this.hops.at(-1)?.to ?? p, dx = x - last.x, dz = z - last.z, d = hypot(dx, dz); if (d < .08 && abs(p.y - y) < .01) return;
-    const face = Math.atan2(dx, dz), on = k => ({ x: last.x + dx * k, z: last.z + dz * k }), jump = min(.6, d * .5) / (d || 1), up = (last.y ?? 0) > .03, a = up ? jump : 0, b = y ? 1 - jump : 1;
-    if (up) this.hops.push({ to: on(a), high: .22, time: .34, t: 0, face }); if (b > a) this.hops.push({ to: on(b), walk: speed, t: 0, face }); if (y) this.hops.push({ to: { x, z, y }, high: .26, time: .38, t: 0, face });
+    const face = Math.atan2(dx, dz), on = k => ({ x: last.x + dx * k, z: last.z + dz * k }), jump = min(.6, d * .5) / (d || 1), up = (last.y ?? 0) > .03, tall = last.y > 1, a = tall ? min(1.3, d) / (d || 1) : up ? jump : 0, b = y ? 1 - jump : 1;
+    if (up) this.hops.push({ to: on(a), high: .22, time: tall ? .5 : .34, t: 0, face }); if (b > a) this.hops.push({ to: on(b), walk: speed, t: 0, face }); if (y) this.hops.push({ to: { x, z, y }, high: .26, time: .38, t: 0, face });
   }
   get busy() { return this.hops.length > 0 || !!this.act; }
   // Öğrenilmiş numara: kısa bir hareket, bitince kendiliğinden eski duruşuna döner
@@ -357,7 +362,7 @@ export class Cat {
     const chew = b * p.jaw * .05;
     this.neck.position.set(p.lean * .05, 1.52 + breath * .8 - b * .8 - z * .96 - q * .2 - chew + this.headSize * .06 - .06 - w * (.17 + bo * .56 - cos(beat * 2 + .8) * .012) + p.rear * .06, 0.17 + b * .5 + z * .52 + w * (.46 + bo * .14));
     this.headG.rotation.set(p.pitch + b * .34 + z * .12, p.yaw + z * .25, p.roll - p.lean * .2 + z * .22);
-    this.legs.forEach((g, i) => { const lift = p.paw[i]; g.rotation.set(-lift * 1.75 - z * 1.25 - b * .1, 0, (i ? -1 : 1) * lift * .25); g.position.y = .77 - z * .5 - q * .06; g.position.z = .4 + z * .12 + lift * .08;
+    this.legs.forEach((g, i) => { const lift = p.paw[i]; g.rotation.set(-lift * 1.75 - z * 1.25 - b * .1, 0, (i ? -1 : 1) * lift * .25); g.position.y = .77 - z * .5 - q * .06; g.position.z = .36 + z * .14 + lift * .12;
       if (w > .001) { const lame = i === 1 && this.ill === 'kirik', [a, up] = lame ? [.5 + sin(beat) * .08, .5] : foot(i ? .25 : .75).map((v, k) => v + ((k ? 0 : 1.2) - v) * bo); g.rotation.x = g.rotation.x * (1 - w) - a * w; g.rotation.z *= 1 - w; g.position.y = g.position.y * (1 - w) + (.75 - (1 - cos(a)) * .3 + up * .13 - bo * .3) * w; g.position.z += w * .04; } });
     this.hind.forEach((g, i) => { g.visible = w > .03; if (!g.visible) return; const [a, up] = foot(i ? .5 : 0).map(v => v * (1 - bo)); g.rotation.x = -a * .95; g.position.set((i ? 1 : -1) * (.36 - w * .15), .73 - (1 - cos(a)) * .3 + up * .11, -.5 + (1 - w) * .4); g.scale.set(1.08, .3 + .7 * w, 1.15); });
     [this.pawL, this.pawR].forEach((f, i) => { f.group.visible = w < .85; f.group.position.set((i ? 1 : -1) * (.47 - w * .26), .1, .36 - w * .8); f.group.scale.setScalar(1 - w * .6); });

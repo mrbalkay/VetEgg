@@ -51,8 +51,11 @@ export function createStage(host, hooks) {
     [['#0f7c86', .5], ['#ef5a45', .42], ['#ffc53d', .52], ['#7b4fc9', .45], ['#ffffff', .48]].forEach(([c, h], i) => put(room, box(.14, h, .3, .025), std(c), -4.3 + i * .17, 2.8 + h / 2, -2.3)); const globe = put(room, ball(.2), sky, -3.15, 3.05, -2.3); put(room, new T.TorusGeometry(.24, .02, 8, 30), yolk, -3.15, 3.05, -2.3).rotation.y = .5; globe.castShadow = true;
     for (const [x, c] of [[3.2, '#8fdcf2'], [3.6, '#ff9aa0'], [4, '#b7e28c']]) { put(room, new T.CylinderGeometry(.13, .13, .32, 20), std(c, .25), x, 2.96, -2.3); put(room, new T.CylinderGeometry(.14, .14, .07, 20), white, x, 3.15, -2.3); }
     const cab = new T.Group(); cab.position.set(-3.7, 0, -1.9); room.add(cab); put(cab, box(1.9, 1.5, .8, .08), white, 0, .8, 0); for (const d of [-1, 1]) { put(cab, box(.84, 1.2, .05, .05), sky, d * .46, .8, .41); put(cab, ball(.05, 14), yolk, d * .12, .85, .46); } put(cab, box(2, .1, .9, .04), wood, 0, 1.6, 0);
-    const tree = new T.Group(); tree.position.set(3.5, 0, -1.6); room.add(tree); put(tree, box(1.5, .14, 1.1, .06), wood, 0, .07, 0); put(tree, new T.CylinderGeometry(.13, .13, 2.1, 20), std('#ead2a0', .95), 0, 1.15, 0); for (let i = 0; i < 24; i++) put(tree, new T.TorusGeometry(.133, .02, 6, 20), std('#d9b873', .95), 0, .2 + i * .085, 0, false).rotation.x = PI / 2; put(tree, box(1.2, .16, .9, .08), red, 0, 2.25, 0); lampMat = std('#ffe9b0', .4);
-    const cordG = new T.Group(); cordG.position.set(.5, 2.2, .3); tree.add(cordG); const cord = put(cordG, new T.CylinderGeometry(.008, .008, .7, 6), dark, 0, -.35, 0); cord.castShadow = false; put(cordG, ball(.09, 16), yolk, 0, -.75, 0);
+    // Kedi ağacı: soldaki direği tırmalar, üstündeki yastığa çıkıp yatar. Sol yarıda duruyorsa aynadaki gibi döner.
+    const tree = new T.Group(), body = new T.Group(); tree.position.set(3.5, 0, -1.6); room.add(tree); tree.add(body); put(body, box(1.5, .12, 1, .05), wood, 0, .06, 0);
+    for (const x of [-.42, .5]) { put(body, new T.CylinderGeometry(.12, .12, 1.3, 20), std('#ead2a0', .95), x, .72, 0); for (let i = 0; i < 15; i++) put(body, new T.TorusGeometry(.123, .02, 6, 20), std('#d9b873', .95), x, .17 + i * .083, 0, false).rotation.x = PI / 2; }
+    put(body, box(1.24, .1, 1, .05), wood, .16, 1.39, 0); put(body, box(1.16, .12, .92, .06), red, .16, 1.47, 0); lampMat = std('#ffe9b0', .4);
+    const cordG = new T.Group(); cordG.position.set(.5, 1.34, .4); body.add(cordG); const cord = put(cordG, new T.CylinderGeometry(.008, .008, .5, 6), dark, 0, -.25, 0); cord.castShadow = false; put(cordG, ball(.09, 16), yolk, 0, -.55, 0); tree.userData.body = body;
     room.userData = { pane, potG, board, tree, cordG };
     // Kedi yatağı kenarda durur
     skin('sari');
@@ -84,6 +87,60 @@ export function createStage(host, hooks) {
   };
   const touchy = g => { put(g, box(.8, 1.6, .8, .05), std('#ffffff'), 0, .8, 0, false).visible = false; }; // parmağın kolay bulması için görünmez kutu
   function furnish(list) { for (const id in MAKE) { const on = list.includes(id); if (on && !HOME[id]) { MAKE[id](HOME[id] = new T.Group()); if (id === 'tahta' || id === 'tirmalama') touchy(HOME[id]); room.add(HOME[id]); } if (HOME[id]) HOME[id].visible = on; } }
+  /* ---------- Yerleşim: eşyaların yeri ekranın duruşuna göre ayrı ayrı saklanır ---------- */
+  const TREE = 1.53, LOW = 1.75; let tall = null, grow = 1, reach = 5, arr = null; // tall: dik ekran, grow: kediyle büyüyen oda ölçüsü
+  const SPOT = { kum: () => tall ? [-1.36 * grow, .62] : [-1.95, .7], tahta: () => tall ? [1.5 * grow, -.35] : [2, -.2], tirmalama: () => [1.5, -1.5], minder: () => [-1.42, -1.35], agac: () => [3.5, -1.6], akvaryum: () => [-1.12, -2.24], fener: () => [1.12, -1.7] };
+  const thing = id => id === 'kum' ? tray : id === 'agac' ? room.userData.tree : HOME[id], wall = id => id === 'akvaryum' || id === 'fener', own = id => state.place?.[tall ? 'dik' : 'yatay']?.[id];
+  const seen = id => { const g = thing(id); return !!g?.visible && (id !== 'agac' || !tall || !!own(id)) && !(state.clinic && id !== 'agac'); };
+  const floorItems = () => Object.keys(SPOT).filter(id => !wall(id) && seen(id));
+  const lim = z => min(4.3, .268 * w / h * (reach + .3 - z) - .4); // o derinlikte ekrana sığan yarı genişlik
+  const sideOf = x => x < 0 ? -1 : 1, column = g => g.position.x - (g === room.userData.tree ? .42 * sideOf(g.position.x) : 0), far = () => .86 * size() + .16;
+  // Eşyanın yerde kapladığı daireler; dördüncü değer 1 ise orası kedinin duracağı yerdir, üstüne eşya konmaz.
+  function feet(id, x, z) {
+    const r = tray.scale.x, d = sideOf(x), stand = (cx) => [cx - d * sin(1.3) * far(), z - cos(1.3) * far(), .4 * size(), 1];
+    return id === 'kum' ? [[x - .22 * r, z, .46 * r, 0], [x + .22 * r, z, .46 * r, 0]] : id === 'minder' ? [[x, z, .66, 0]] : id === 'agac' ? [[x - .4, z, .48, 0], [x + .4, z, .48, 0], stand(x - .42 * d)] : [[x, z, .4, 0], stand(x)];
+  }
+  const rest = id => floorItems().filter(o => o !== id).flatMap(o => { const p = goal(o); return feet(o, p[0], p[1]); });
+  function goal(id) { const p = own(id), q = p ? [p[0] * (tall ? grow : 1), p[1]] : SPOT[id](); if (p) q[0] = clamp(q[0], -lim(q[1]), lim(q[1])); return q; }
+  function fits(id, x, z) {
+    if (abs(x) > lim(z) + .01) return false; if (wall(id)) return true; const k = size(), stop = [[0, 0, .62 * k, 0], [0, .95 * k, .5 * k, 0], ...(id === 'agac' ? [] : [[0, -1.15 * k, .45 * k, 0]]), ...(tall ? [] : [[-4.2, -1.9, .6, 0], [-3.2, -1.9, .6, 0]]), ...rest(id)];
+    return feet(id, x, z).every(a => stop.every((b, i) => (a[3] && (b[3] || i < 2 + (id !== 'agac'))) || hypot(a[0] - b[0], a[1] - b[1]) > (a[2] + b[2]) * .96));
+  }
+  const hold = (id, x, z) => { z = wall(id) ? SPOT[id]()[1] : clamp(z, id === 'kum' ? -1.45 : -LOW, 1.15); return [clamp(x, -lim(z), lim(z)), z]; };
+  function nearest(id, x, z) { if (fits(id, x, z)) return [x, z]; for (let r = .1; r < 4; r += .1) for (let i = 0; i < 28; i++) { const a = i / 28 * 2 * PI, q = [x + cos(a) * r, z + sin(a) * r], c = hold(id, ...q); if (c[0] === q[0] && c[1] === q[1] && fits(id, ...q)) return q; } return null; }
+  let sig = '';
+  // Yeni alınan veya ilk kez görünen eşya, taşınmış bir eşyanın içine denk gelirse yanına geçer
+  function unstack() {
+    const list = floorItems(), now = [tall, stage, ...list].join(); if (now === sig || arr || phase !== 'home' || state.clinic) return; sig = now;
+    const hard = id => feet(id, ...goal(id)).filter(c => !c[3]);
+    for (const id of list) if (!own(id) && list.some(o => own(o) && hard(o).some(a => hard(id).some(b => hypot(a[0] - b[0], a[1] - b[1]) < (a[2] + b[2]) * .92)))) { const q = nearest(id, ...hold(id, ...goal(id))); if (q) keep(id, q); }
+  }
+  function settleItems(dt) {
+    unstack();
+    for (const id in SPOT) { const g = thing(id); if (!g) continue; if (id === 'agac') g.visible = phase !== 'home' || state.clinic || !tall || !!own(id); const p = arr?.id === id ? arr.at : goal(id), k = arr ? 1 - Math.exp(-16 * dt) : 1; g.position.x += (p[0] - g.position.x) * k; if (!wall(id)) g.position.z += (p[1] - g.position.z) * k; }
+    room.userData.tree.userData.body.scale.x = sideOf(room.userData.tree.position.x); if (HOME.tahta) HOME.tahta.rotation.y = SIDE * sideOf(HOME.tahta.position.x) + PI;
+    for (const id of floorItems()) if (own(id)) { const p = goal(id); if (p[1] > -.75) span = min(span, max(.75, abs(p[0]) - .45)); } // oyun alanı eşyalara göre daralır
+  }
+  // Kedi eşyanın içinden geçmez: yolunu keseni yanından dolaşır.
+  const solid = (x, z, gap) => floorItems().some(id => feet(id, ...goal(id)).some(c => !c[3] && hypot(x - c[0], z - c[1]) < c[2] + gap));
+  function clear(x, z) { for (let i = 0; i < 40 && solid(x, z, .45 * size()); i++) { x *= .93; z *= .93; } return [x, z]; }
+  function route(ax, az, bx, bz, skip = []) {
+    const g = .3 * size(), dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz; if (l2 < .05 || phase !== 'home' || state.clinic) return []; let hit = null;
+    for (const id of floorItems()) {
+      if (skip.includes(id)) continue; const f = feet(id, ...goal(id)).filter(c => !c[3]), x = f.reduce((a, c) => a + c[0], 0) / f.length, z = f[0][1], r = f[0][2] + abs(f[0][0] - x) + g; if (min(hypot(ax - x, az - z), hypot(bx - x, bz - z)) < r) continue;
+      const t = clamp(((x - ax) * dx + (z - az) * dz) / l2); if (hypot(ax + dx * t - x, az + dz * t - z) < r && (!hit || t < hit.t)) hit = { t, id, x, z, r: r + .12 };
+    }
+    if (!hit) return []; const l = Math.sqrt(l2), s = dz * hit.x - dx * hit.z > 0 ? 1 : -1, p = [hit.x - dz / l * hit.r * s, hit.z + dx / l * hit.r * s], no = [...skip, hit.id]; // odanın ortasına bakan yandan
+    return [...route(ax, az, ...p, no), p, ...route(...p, bx, bz, no)];
+  }
+  const halo = put(world, new T.TorusGeometry(1, .035, 8, 60), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .95, depthWrite: false }), 0, .14, 0, false); halo.rotation.x = PI / 2; halo.visible = false;
+  function arrange(on) { if (on === !!arr) return; if (on) { endLoo(); arr = { id: null, at: null }; } else { drop(); arr = null; halo.visible = false; } }
+  function grab() { let best = null; for (const id in SPOT) if (seen(id)) { const h = ray.intersectObject(thing(id), true)[0]; if (h && (!best || h.distance < best.d)) best = { id, d: h.distance }; } if (!best) return false; const g = thing(best.id).position, p = wall(best.id) ? onPlane(Z, g.z) : onPlane(Y, 0); if (!p) return false; Object.assign(arr, { id: best.id, at: [g.x, g.z], off: [g.x - p.x, g.z - p.z] }); snd.pop(420); hooks.onTouch?.(); return true; }
+  function carry() { const id = arr?.id; if (!id) return; const p = wall(id) ? onPlane(Z, SPOT[id]()[1]) : onPlane(Y, 0); if (p) arr.at = hold(id, p.x + arr.off[0], p.z + arr.off[1]); }
+  function drop() { const id = arr?.id; if (!id) return; const q = nearest(id, ...arr.at); arr.id = null; if (q) keep(id, q); snd.bounce(.5); }
+  const keep = (id, q) => hooks.onPlace?.(tall ? 'dik' : 'yatay', id, q && [Math.round(q[0] / (tall ? grow : 1) * 100) / 100, Math.round(q[1] * 100) / 100]);
+  function arrTick() { const id = arr?.id; halo.visible = !!id && !wall(id); if (!halo.visible) return; halo.position.set(arr.at[0], .14, arr.at[1]); halo.scale.setScalar(id === 'agac' ? .95 : id === 'kum' ? .75 * tray.scale.x : .72); halo.material.color.set(fits(id, ...arr.at) ? '#ffffff' : '#ef3b2d'); }
+
   const blobTex = paper(128, 128, (c, w) => { const g = c.createRadialGradient(64, 64, 6, 64, 64, 62); g.addColorStop(0, 'rgba(40,15,10,.6)'); g.addColorStop(1, 'rgba(40,15,10,0)'); c.fillStyle = g; c.fillRect(0, 0, w, w); });
   const blob = new T.Mesh(new T.PlaneGeometry(2.3, 1.9), new T.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false })); blob.rotation.x = -PI / 2; blob.position.y = .105; blob.renderOrder = 2; world.add(blob);
 
@@ -202,7 +259,7 @@ export function createStage(host, hooks) {
     if (phase === 'egg') { paintEgg(next.warmth); if (cat) { cat.dispose(); cat = null; } blob.visible = true; return; }
     if ((loo || scr || mom) && (next.clinic || next.asleep || phase !== 'home')) endLoo();
     stage = phase === 'naming' ? 'yavru' : next.stage; const key = next.coat + stage;
-    if (!cat || cat.key !== key) { endLoo(); const old = cat; cat?.dispose(); cat = new Cat({ coat: next.coat, stage }); world.add(cat.root); snd.setVoice({ yavru: 1.35, genc: 1.15, yetiskin: 1 }[stage]); cat.onLand = () => snd.bounce(.4); cat.onStep = () => snd.step(); if (old && was === 'home' && moved) { if (!next.clinic && !next.asleep) { cat.root.position.set(-1.9, 0, .2); cat.goTo(0, 0); } } else if (old && was === 'home') { sparkle(headPos(), 24); cat.boing(1); } if (was === 'egg') { burst(V(0, 1, .5), ['#fffaf0', '#ffffff', '#ef5a45'], 26, 'chip'); snd.crack(); cat.boing(1.2); } }
+    if (!cat || cat.key !== key) { endLoo(); const old = cat; cat?.dispose(); cat = new Cat({ coat: next.coat, stage }); cat.route = route; world.add(cat.root); snd.setVoice({ yavru: 1.35, genc: 1.15, yetiskin: 1 }[stage]); cat.onLand = () => snd.bounce(.4); cat.onStep = () => snd.step(); if (old && was === 'home' && moved) { if (!next.clinic && !next.asleep) { cat.root.position.set(-1.9, 0, .2); cat.goTo(0, 0); } } else if (old && was === 'home') { sparkle(headPos(), 24); cat.boing(1); } if (was === 'egg') { burst(V(0, 1, .5), ['#fffaf0', '#ffffff', '#ef5a45'], 26, 'chip'); snd.crack(); cat.boing(1.2); } }
     cat.root.position.z = phase === 'naming' ? .28 : cat.root.position.z; if (phase === 'naming') cat.root.position.y = .1;
     cat.dress({ ill: next.ill, look: next.look, mess: clamp(.12 + next.tangle / 9, 0, 1) }); for (const k of ['poops', 'pees']) if (fresh || was !== 'home' || moved || next.asleep || next[k] < shown[k]) shown[k] = next[k]; // artanı kedi kendisi yapar
     fresh = false; if (!loo && job?.kind !== 'scoop' && job?.kind !== 'cover') drawDirt();
@@ -227,17 +284,18 @@ export function createStage(host, hooks) {
   function endLoo() { endScratch(); endMoment(); if (!loo) return; loo = null; shown = { poops: state.poops, pees: state.pees }; calmLoo(); cat.hops = []; drawDirt(); if (state.clinic) cat.root.position.y = 0; cat.goTo(0, 0, 0, 2.6); }
   /* ---------- Tırmalama: arada kendiliğinden, dokununca hemen ---------- */
   let scr = null, scrT = 14 + random() * 10; const SIDE = 1.3, post = () => [HOME.tirmalama, HOME.tahta].find(g => g?.visible);
-  const idle = () => phase === 'home' && !state.clinic && !state.asleep && !job && !eating && !paused && !loo && !scr && !mom && !cat.busy;
+  const idle = () => phase === 'home' && !state.clinic && !state.asleep && !job && !eating && !paused && !loo && !scr && !mom && !arr && !cat.busy;
   function endScratch() { if (!scr) return; scr = null; hooks.onMoment?.(null); scrT = 45 + random() * 45; cat.rear = 0; cat.stay = false; cat.hops = []; cat.goTo(0, 0, 0, 2.6); }
-  function goScratch() { const g = post(); if (!g || !idle() || state.ill === 'kirik' || state.ill === 'pati') return false; const d = .86 * cat.size + .16; scr = { step: 'go', t: 0, beat: -1, g }; cat.goTo(g.position.x - sin(SIDE) * d, g.position.z - cos(SIDE) * d); hooks.onLoo?.(); return true; }
+  const treeOn = () => seen('agac') && abs(room.userData.tree.position.x) < lim(-1.6) + .3 && room.userData.tree;
+  function goScratch(which) { const all = [post(), treeOn()].filter(Boolean), g = which ?? all[random() * all.length | 0]; if (!g || !idle() || state.ill === 'kirik' || state.ill === 'pati') return false; const d = far(), x = column(g), side = SIDE * sideOf(g.position.x); scr = { step: 'go', t: 0, beat: -1, g, x, side }; cat.goTo(x - sin(side) * d, g.position.z - cos(side) * d); hooks.onLoo?.(); return true; }
   function scratchTick(dt) {
     if (!scr) { if (!idle() || ptr.down) return; scrT -= dt; if (scrT <= 0 && !goScratch()) scrT = 30; return; }
     const c = scr; c.t += dt; if (c.step === 'go') { if (!cat.busy) { cat.stay = true; c.step = 'turn'; c.t = 0; } return; }
     if (c.step === 'leave') { if (!cat.busy) { scr = null; scrT = 45 + random() * 45; snd.trill(); hooks.onLoo?.(); } return; }
-    cat.heading = SIDE; cat.look = null; cat.glance = [0, -.12]; if (c.step === 'turn') { if (c.t > .45) { c.step = 'scratch'; c.t = 0; hooks.onMoment?.('tirmala'); hooks.onLoo?.(); } return; }
+    cat.heading = c.side; cat.look = null; cat.glance = [0, -.12]; if (c.step === 'turn') { if (c.t > .45) { c.step = 'scratch'; c.t = 0; hooks.onMoment?.('tirmala'); hooks.onLoo?.(); } return; }
     // Uzanır, tırnağını takar, aşağı çeker. Patiler sırayla çalışır.
     const on = c.t < 3.9; cat.rear = on ? 1 : 0; cat.pawT = .25; const T1 = .46, k = [0, 1].map(i => (c.t / T1 / 2 + i * .5) % 1), up = min(1, c.t * 3) * (on ? 1 : max(0, 1 - (c.t - 3.9) * 4)); for (const i of [0, 1]) cat.p.paw[i] = up * (k[i] < .35 ? .88 + .42 * sin(k[i] / .35 * PI / 2) : 1.3 - .42 * (k[i] - .35) / .65);
-    const n = Math.floor(c.t / T1 - .35); if (on && n > c.beat) { c.beat = n; snd.scratch(); moodHold('happy', .5, true); const i = n % 2, at = c.g.position.clone().add(V(-sin(SIDE) * .16, (1.12 + i * .08) * cat.size, -cos(SIDE) * .16)); for (let q = 0; q < 4; q++) bit('dot', ['#f4e2b8', '#cfae6e', '#ead2a0'][q % 3], at.clone().add(V(0, -random() * .2, (random() - .5) * .16)), V(-.3 - random() * .7, .2 + random() * .5, random() * .6), { life: .7, floor: .1, scale: .25 + random() * .2 }); }
+    const n = Math.floor(c.t / T1 - .35); if (on && n > c.beat) { c.beat = n; snd.scratch(); moodHold('happy', .5, true); const i = n % 2, dir = sideOf(c.side), at = V(c.x - sin(c.side) * .16, (1.12 + i * .08) * cat.size, c.g.position.z - cos(c.side) * .16); for (let q = 0; q < 4; q++) bit('dot', ['#f4e2b8', '#cfae6e', '#ead2a0'][q % 3], at.clone().add(V(0, -random() * .2, (random() - .5) * .16)), V((-.3 - random() * .7) * dir, .2 + random() * .5, random() * .6), { life: .7, floor: .1, scale: .25 + random() * .2 }); }
     if (c.t > 4.2) { c.step = 'leave'; cat.stay = false; cat.rear = 0; cat.goTo(0, 0); hooks.onMoment?.(null); hooks.onLoo?.(); }
   }
   /* ---------- Kedi dili: boş kalan kedi kendiliğinden bir şey yapar ---------- */
@@ -246,22 +304,23 @@ export function createStage(host, hooks) {
   /* ---------- Dokununca cevap veren oda ---------- */
   const swings = [], mark = put(world, new T.TorusGeometry(.2, .02, 8, 40), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }), 0, .13, 0, false); mark.rotation.x = PI / 2; mark.visible = false; let markT = 0, lampOff = false, rush = 0, swim = 0;
   const swing = (o, amp, axis = 'z') => { const w = swings.find(q => q.o === o); if (w) w.t = 0; else swings.push({ o, amp, axis, t: 0 }); };
-  const free = () => phase === 'home' && !state.clinic && !state.asleep && !job && !eating && !paused && !loo && cat && !cat.act;
+  const free = () => phase === 'home' && !state.clinic && !state.asleep && !job && !eating && !paused && !loo && !arr && cat && !cat.act;
   const settle = () => { endScratch(); endMoment(); cat.hops = []; };
-  const under = o => ray.intersectObject(o, true).length > 0;
+  // Parmağın altındaki eşyalardan en öndeki
+  const nearHit = list => { let r = { o: null, d: Infinity }; for (const o of list) if (o?.visible !== false && o) { const h = ray.intersectObject(o, true)[0]; if (h && h.distance < r.d) r = { o, d: h.distance }; } return r; };
   function touchRoom() {
-    if (phase !== 'home' || state.clinic || job || paused) return; const u = room.userData;
-    if (HOME.akvaryum?.visible && under(HOME.akvaryum)) { rush = 1; snd.bubble(); const p = HOME.akvaryum.position; for (let i = 0; i < 6; i++) bit('dot', '#e6f8ff', V(p.x + (random() - .5) * .5, p.y + .15, p.z + .2), V((random() - .5) * .2, .35 + random() * .3, 0), { life: .9, grav: .2, scale: .7 + random() * .7 }); hooks.onTouch?.(); return; }
-    if (HOME.fener?.visible && under(HOME.fener)) { lampOff = !lampOff; swing(HOME.fener, .16); snd.tick(); hooks.onTouch?.(); return; }
-    if (HOME.minder?.visible && under(HOME.minder)) { if (free() && !limp()) { settle(); mom = { id: 'minder', t: 0, beat: -1, away: true }; cat.goTo(-1.42, -1.35, .24, 1.5); hooks.onTouch?.(); } return; }
-    if (under(u.potG)) { swing(u.potG, .3); snd.rustle(); burst(u.potG.getWorldPosition(V()).add(V(0, .4, .1)), ['#3bb58a', '#6fcf97'], 4, 'chip'); hooks.onTouch?.(); return; }
-    if (under(u.pane)) { if (free() && !state.ill) { settle(); goMoment('pencere'); } snd.tick(); hooks.onTouch?.(); return; }
-    if (under(u.board)) { swing(u.board, .05); snd.pop(); hooks.onBoard?.(); return; }
-    if (under(u.tree)) { swing(u.cordG, .7); snd.swish(); hooks.onTouch?.(); return; }
+    if (phase !== 'home' || state.clinic || job || paused) return; const u = room.userData, front = nearHit([HOME.akvaryum, HOME.fener, HOME.minder, u.potG, u.pane, u.board, seen('agac') && u.tree]).o;
+    if (front && front === HOME.akvaryum) { rush = 1; snd.bubble(); const p = HOME.akvaryum.position; for (let i = 0; i < 6; i++) bit('dot', '#e6f8ff', V(p.x + (random() - .5) * .5, p.y + .15, p.z + .2), V((random() - .5) * .2, .35 + random() * .3, 0), { life: .9, grav: .2, scale: .7 + random() * .7 }); hooks.onTouch?.(); return; }
+    if (front && front === HOME.fener) { lampOff = !lampOff; swing(HOME.fener, .16); snd.tick(); hooks.onTouch?.(); return; }
+    if (front && front === HOME.minder) { if (free() && !limp()) { settle(); goMoment('minder'); hooks.onTouch?.(); } return; }
+    if (front === u.potG) { swing(u.potG, .3); snd.rustle(); burst(u.potG.getWorldPosition(V()).add(V(0, .4, .1)), ['#3bb58a', '#6fcf97'], 4, 'chip'); hooks.onTouch?.(); return; }
+    if (front === u.pane) { if (free() && !state.ill) { settle(); goMoment('pencere'); } snd.tick(); hooks.onTouch?.(); return; }
+    if (front === u.board) { swing(u.board, .05); snd.pop(); hooks.onBoard?.(); return; }
+    // Ağacın üstüne dokununca tırmanır, direğine dokununca tırmalar
+    if (front === u.tree) { const top = ray.intersectObject(u.tree, true)[0].point.y > 1.2; swing(u.cordG, .7); snd.swish(); hooks.onTouch?.(); if (treeOn() && free() && !limp() && mom?.id !== 'agac') { settle(); if (top) goMoment('agac'); else if (!goScratch(u.tree)) cat.goTo(0, 0); } return; }
     const p = onPlane(Y, .1); if (!p || p.z < -2.3 || p.z > 3) return; if (!free() || limp()) { if (state.asleep) return; if (!limp()) return; }
     mark.position.set(p.x, .13, p.z); mark.visible = true; markT = 0; snd.pop(380); hooks.onTouch?.(); if (limp()) { cat.look = null; snd.sadMeow(); return; }
-    settle(); const c = tray.position; let x = clamp(p.x, -1.1, 1.15), z = clamp(p.z, -1.2, .95); if (z > c.z - 1) x = max(x, c.x + 1.15);
-    for (const g of [post(), HOME.minder]) if (g?.visible) { const q = g.position, r = (g === HOME.minder ? .67 : .4) + .45 * cat.size; if (hypot(x - q.x, z - q.z) < r) { const l = hypot(q.x, q.z), f = (l - r) / l; x = q.x * f; z = q.z * f; } } // eşyanın içine değil, önüne gelir
+    settle(); const wideX = max(1.15, lim(0) - .7), [x, z] = clear(clamp(p.x, -wideX, wideX), clamp(p.z, -1.4, .95)); // eşyanın içine değil, önüne gelir
     mom = { id: 'gel', t: 0, beat: -1, away: true }; cat.goTo(x, z, 0, 1.9);
   }
   const limp = () => state.ill === 'kirik' || state.ill === 'pati';
@@ -284,7 +343,7 @@ export function createStage(host, hooks) {
     return fav ? .4 : 1;
   }
   function petTick(dt) {
-    sweetT = max(0, sweetT - dt); for (const z in felt) felt[z] = max(0, felt[z] - dt * .12); const on = ptr.down && ptr.on === 'cat' && phase === 'home' && !job && !eating && !loo && !scr && !cat.busy && !state.asleep && (!mom || mom.id === 'gel' || mom.id === 'minder');
+    sweetT = max(0, sweetT - dt); for (const z in felt) felt[z] = max(0, felt[z] - dt * .12); const on = ptr.down && ptr.on === 'cat' && phase === 'home' && !job && !eating && !loo && !scr && !cat.busy && !state.asleep && (!mom || mom.id === 'gel' || mom.id === 'minder' || mom.id === 'agac');
     if (!on) { if (rubbing) { rubbing = false; Object.assign(cat, { lift: 0, flat: 0, tu: 0, nod: 0, lidTo: null }); } return; }
     rubbing = true; ptr.t += dt; if (ptr.moved < .05 && ptr.t > .4) { ptr.hold = true; joy = min(.75, joy + dt * .5); } // el duruyorsa kedi kendisi yaslanır
     const k = min(1, joy * 2), side = touchP ? clamp((touchP.x - cat.root.position.x) * 1.8, -1, 1) : 0, love = zone === state.fav && !state.ill && !state.clinic; if (state.ill) return;
@@ -296,10 +355,13 @@ export function createStage(host, hooks) {
   function calmMoment() { Object.assign(cat, { lidTo: null, licking: false, nod: 0, bow: 0, loaf: 0, flop: 0, flat: 0, tu: 0, flick: 0, up: false, stay: false, jaw: 0, look: null, tilt: 0, leanTo: 0 }); }
   function endMoment() { if (!mom) return; mom = null; momT = 20 + random() * 18; calmMoment(); if (bird) bird.visible = false; cat.hops = []; cat.goTo(0, 0, 0, 2.6); hooks.onMoment?.(null); }
   function goMoment(id) {
-    grabbed = 0; mom = { id, t: 0, beat: -1 }; lastMom = id; if (id === 'pencere') { const x = .15; mom.away = true; mom.face = atan2(-1.15 - x, -1); cat.goTo(x, -1.3); return; }
-    if (id === 'kuyruk') { mom.away = true; cat.goTo(-.7, -.6); cat.goTo(.3, .75); } hooks.onMoment?.(id);
+    grabbed = 0; mom = { id, t: 0, beat: -1 }; lastMom = id; if (id === 'pencere') { const x = .15; const q = clear(x, -1.3); mom.away = true; mom.face = atan2(-1.15 - q[0], -2.3 - q[1]); cat.goTo(...q); return; }
+    if (id === 'minder') { const p = HOME.minder.position; mom.away = true; cat.goTo(p.x, p.z, .24, 1.5); return; }
+    if (id === 'agac') { const g = room.userData.tree.position, d = sideOf(g.x), x = g.x - d * 1.3, z = g.z + .1; mom.away = true; cat.goTo(x, z, 0, 1.5); cat.hops.push({ to: { x: g.x + .16 * d, z: g.z, y: TREE }, high: .5, time: .62, t: 0, face: d * PI / 2 }); return; }
+    if (id === 'kuyruk') { mom.away = true; cat.goTo(...clear(-.7, -.6)); cat.goTo(...clear(.3, .75)); } hooks.onMoment?.(id);
   }
   function pickMoment() {
+    const nest = [seen('minder') && 'minder', treeOn() && 'agac'].filter(q => q && q !== lastMom); if (!wish && nest.length && !limp() && random() < .28) return nest[random() * nest.length | 0]; // eşyalarını kendiliğinden de kullanır
     const all = Object.keys(LONG).filter(id => id !== 'yeter' && id !== lastMom), fresh = all.filter(id => !state.signs?.includes(id)), from = fresh.length && random() < .7 ? fresh : all; return from[random() * from.length | 0];
   }
   function makeBird() { bird = new T.Group(); const b = std('#4a90d9', .8), y = std('#ffc53d', .5); put(bird, ball(.11, 16), b).scale.set(1, .95, 1.25); put(bird, ball(.075, 16), b, 0, .11, .08); put(bird, ball(.07, 12), std('#fff3d0', .9), 0, -.03, .07); const k = put(bird, new T.ConeGeometry(.022, .06, 8), y, 0, .1, .17); k.rotation.x = PI / 2; for (const d of [-1, 1]) put(bird, ball(.013, 8), std('#22343c', .3), d * .045, .13, .135, false); bird.wings = [-1, 1].map(d => { const w = put(bird, ball(.08, 12), std('#2f6fb3', .8), d * .1, .02, -.02); w.scale.set(.35, .7, 1.2); w.userData.d = d; return w; }); const t = put(bird, box(.07, .02, .16, .008), b, 0, 0, -.18); t.rotation.x = .3; room.add(bird); }
@@ -308,10 +370,10 @@ export function createStage(host, hooks) {
     if (!mom) { if (!idle() || ptr.down || state.ill || joy > .2) return; momT -= dt; if (momT <= 0) { goMoment(wish || pickMoment()); wish = ''; } return; }
     const m = mom, id = m.id, s = size(), over = () => { mom = null; momT = 20 + random() * 18; calmMoment(); hooks.onMoment?.(null); if (m.away) cat.goTo(0, 0); }; m.t += dt; const t = m.t, on = t < LONG[id] - .5, beat = (each, f) => { const n = Math.floor(t / each); if (n > m.beat) { m.beat = n; f(n); } };
     if (id === 'kuyruk') { cat.tu = 1; if (!cat.busy) { cat.stay = true; cat.heading = 0; m.end ??= t + 2.6; if (!m.said) { m.said = true; snd.trill(); hearts(headPos().add(V(0, .7, .2)), 2); moodHold('happy', 1.4, true); } if (t > m.end) { m.away = true; over(); } } return; }
-    if (id === 'gel' || id === 'minder') {
+    if (id === 'gel' || id === 'minder' || id === 'agac') {
       petN = 0;
-      if (!m.there) { if (cat.busy) { m.t = 0; return; } m.there = true; m.beat = -1; }
-      cat.stay = true; cat.look = null; cat.glance = [0, 0]; cat.heading = id === 'gel' ? 0 : .5; if (id === 'gel') { cat.nod = t < 1 ? .55 + sin(t * 18) * .05 : 0; if (t < 1) beat(.33, () => snd.sniff()); else { if (!m.said) { m.said = true; snd.trill(); } cat.look = cam.position; } if (ptr.down && ptr.on === 'cat') m.t = min(t, 4); if (t > 8) over(); return; }
+      if (!m.there) { if (cat.busy) { m.t = 0; return; } m.there = true; m.beat = -1; if (id === 'agac') { swing(room.userData.cordG, .4); snd.trill(); } }
+      cat.stay = true; cat.look = null; cat.glance = [0, 0]; cat.heading = id === 'gel' ? 0 : id === 'agac' ? -.35 * sideOf(cat.root.position.x) : .5; if (id === 'gel') { cat.nod = t < 1 ? .55 + sin(t * 18) * .05 : 0; if (t < 1) beat(.33, () => snd.sniff()); else { if (!m.said) { m.said = true; snd.trill(); } cat.look = cam.position; } if (ptr.down && ptr.on === 'cat') m.t = min(t, 4); if (t > 8) over(); return; }
       if (ptr.down && ptr.on === 'cat') m.t = min(t, 9); cat.loaf = t < 13 ? 1 : 0; if (!rubbing) cat.lidTo = t > 2 ? 1 : .3; beat(3, () => snd.purr(.4)); if (t > 13.6) over(); return;
     }
     if (id === 'pencere') {
@@ -340,7 +402,7 @@ export function createStage(host, hooks) {
   function calmLoo() { cat.squat = 0; cat.nod = 0; cat.up = false; cat.leanTo = 0; cat.stay = false; cat.look = null; }
   function looTick(dt) {
     if (!loo) {
-      if (scr || mom) return; const kind = state.poops > shown.poops ? 'poops' : state.pees > shown.pees ? 'pees' : ''; if (!kind || phase !== 'home' || state.clinic || state.asleep || job || eating || paused || cat.busy || ptr.down) return;
+      if (scr || mom) return; const kind = state.poops > shown.poops ? 'poops' : state.pees > shown.pees ? 'pees' : ''; if (!kind || phase !== 'home' || state.clinic || state.asleep || job || eating || paused || arr || cat.busy || ptr.down) return;
       const g = (kind === 'poops' ? poops : pees)[min(2, shown[kind])]; loo = { kind, g }; lastKind = kind; const p = stand(loo); cat.goTo(p.x, p.z, p.y); return step('go');
     }
     const l = loo, u = l.g.userData, face = l.step === 'turn' || l.step === 'squat' ? SQUAT : DIG, back = V(-sin(face), 0, -cos(face)); l.t += dt; l.cool -= dt;
@@ -470,23 +532,24 @@ export function createStage(host, hooks) {
     }
     if (down && h && ptr.on === 'cat') { const p = h.point; if (ptr.last) { const d = p.clone().sub(ptr.last), l = d.length(); if (l > .02) { const now = performance.now(), fast = l / max(.004, (now - (ptr.at ?? 0)) / 1000) > 11; ptr.at = now; const care = feel(h, l, fast); if (care > 1) petN += l * .8; groom(h, d, .26, .3); ptr.last = p; joy = clamp(joy + l * (care ? fast ? -.05 : care < 1 ? .55 : .3 : -.4)); ptr.stroke = care ? (ptr.stroke ?? 0) + l : 0; if (ptr.stroke > .9 && mom?.id === 'yeter') ptr.stroke = 0; if (ptr.stroke > .9) { ptr.stroke = 0; if (phase === 'home' && !eating && !state.clinic && !state.ill && !state.asleep && (petN += zone === state.fav ? .4 : 1) > 10 && !mom && !scr && !loo && !cat.busy) { petN = 0; goMoment('yeter'); return; } hearts(headPos().add(V(0, .7, .2))); hooks.onPet(); } } } else { ptr.last = p.clone(); ptr.at = performance.now(); zone = zoneOf(h); } touchP = p.clone(); touchHead = h.object.parent.parent === cat.headG; }
   }
-  let joy = 0, touchP = null, touchHead = false, orbit = 0, wantOrbit = 0, tip = 0, wantTip = 0, low = 0, wide = 4.5, near = 0; // near: kamera yakınlığı
+  let joy = 0, touchP = null, touchHead = false, orbit = 0, wantOrbit = 0, tip = 0, wantTip = 0, low = 0, camZ = 0, wide = 4.5, near = 0; // near: kamera yakınlığı
   const local = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2]; };
   canvas.addEventListener('pointerdown', e => {
-    snd.unlock(); if (e.button) return; try { canvas.setPointerCapture(e.pointerId); } catch { /* yapay olay */ } auto = null; const [x, y] = local(e); Object.assign(ptr, { down: true, id: e.pointerId, x, y, sx: x, sy: y, moved: 0, last: null, stroke: 0, on: null, t: 0, hold: false }); aim(x, y);
+    snd.unlock(); if (e.button || (ptr.down && ptr.on === 'arr')) return; try { canvas.setPointerCapture(e.pointerId); } catch { /* yapay olay */ } auto = null; const [x, y] = local(e); Object.assign(ptr, { down: true, id: e.pointerId, x, y, sx: x, sy: y, moved: 0, last: null, stroke: 0, on: null, t: 0, hold: false }); aim(x, y);
+    if (arr) { ptr.on = grab() ? 'arr' : 'none'; return; }
     if (job) { if (job.kind === 'top') { const p = onPlane(Z, 1.1); if (p && p.distanceTo(job.g.position) < .75) { job.ball.held = true; job.to = p; } } ptr.on = 'job'; trace(x, y, true); move(x, y, true); return; }
     if (phase === 'egg') { if (ray.intersectObject(eggIn, true).length) { ptr.on = 'egg'; hooks.onEgg(); } else ptr.on = 'orbit'; return; }
-    if (phase === 'home' && tray.visible && ray.intersectObject(tray, true).length) { ptr.on = 'tray'; return; } if (phase === 'home' && post() && ray.intersectObject(post(), true).length) { ptr.on = 'post'; return; }
+    if (phase === 'home' && !state.clinic) { const { o, d } = nearHit([tray, post(), HOME.minder, seen('agac') && room.userData.tree]), c = hitCat(); if (o && !(c && c.distance < d)) { if (o === tray) { ptr.on = 'tray'; return; } if (o === post()) { ptr.on = 'post'; return; } } }
     ptr.on = hitCat() ? 'cat' : 'orbit'; if (ptr.on === 'cat') { cat.boing(.25); move(x, y, true); }
   });
   canvas.addEventListener('pointermove', e => {
     if (ptr.down && e.pointerId !== ptr.id) return; const [x, y] = local(e); if (e.pointerType === 'mouse' || ptr.down) { hover = [x, y]; hoverT = 1.2; } if (!ptr.down) return; ptr.moved = max(ptr.moved, hypot(x - ptr.sx, y - ptr.sy));
-    if (ptr.on === 'orbit') { wantOrbit = clamp(wantOrbit - (x - ptr.x) * .55, -.6, .6); wantTip = clamp(wantTip - (y - ptr.y) * .18, -.06, .22); } else { trace(x, y); move(x, y, true); } ptr.x = x; ptr.y = y;
+    if (ptr.on === 'arr') { aim(x, y); carry(); } else if (ptr.on === 'none') { /* boş yere dokundu */ } else if (ptr.on === 'orbit') { wantOrbit = clamp(wantOrbit - (x - ptr.x) * .55, -.6, .6); wantTip = clamp(wantTip - (y - ptr.y) * .18, -.06, .22); } else { trace(x, y); move(x, y, true); } ptr.x = x; ptr.y = y;
   });
   const up = e => {
     if (!ptr.down || e.pointerId !== ptr.id) return; // yalnızca son dokunan parmak izlenir
-    ptr.down = false; lift(); if (job) move(ptr.x, ptr.y, false); touchP = null;
-    if (ptr.moved < .05 && ptr.on === 'tray') hooks.onTray(); if (ptr.moved < .05 && ptr.on === 'post') { const was = mom; if (was) { endMoment(); cat.hops = []; } if (!goScratch() && was) cat.goTo(0, 0); }
+    ptr.down = false; if (ptr.on === 'arr') { drop(); return; } lift(); if (job) move(ptr.x, ptr.y, false); touchP = null;
+    if (ptr.moved < .05 && ptr.on === 'tray') hooks.onTray(); if (ptr.moved < .05 && ptr.on === 'post') { const was = mom; if (was) { endMoment(); cat.hops = []; } if (!goScratch(post()) && was) cat.goTo(0, 0); }
     if (ptr.moved < .05 && ptr.on === 'cat' && phase === 'home' && !ptr.hold) poke();
     if (ptr.moved < .04 && ptr.on === 'orbit' && e.type === 'pointerup') { aim(ptr.sx, ptr.sy); touchRoom(); }
   };
@@ -582,11 +645,11 @@ export function createStage(host, hooks) {
     const dt = min(.05, raw * (paused ? 1 : 1)); clock += dt; LIGHT.uTime.value = clock;
     // Yavaş telefonda önce tüy katmanı, sonra çözünürlük azalır
     if (!paused && raw < .3) { slow = slow * .96 + raw * .04; if (++frames > 70 && slow > .027) { frames = 0; if (QUALITY.shells > 12) { QUALITY.shells -= 4; cat?.furs.forEach(f => f.quality()); rug.quality(); } else if (dpr > 1) { dpr = max(1, dpr - .35); layout(); } else if (gl.shadowMap.enabled && sun.castShadow) sun.castShadow = false; else if (QUALITY.shells > 7) { QUALITY.shells = 7; cat?.furs.forEach(f => f.quality()); } } }
-    const portrait = w / h < .95, k = size() * .55 + .45, fit = tanFit(wide), m = portrait ? k : 1; tray.position.set(portrait ? -1.36 * m : -1.95, .02, portrait ? .62 : .7); tray.rotation.y = .25; tray.scale.setScalar(portrait ? 1.17 * m : 1.4); bowl.position.set(0, .1, (cat?.size ?? .8) * .98 + .16); bowl.scale.setScalar(.25 + .75 * (cat?.size ?? 1)); span = portrait ? 1.05 : 1.8;
+    const portrait = w / h < .95, k = size() * .55 + .45, fit = tanFit(wide), m = portrait ? k : 1; grow = m; reach = tanFit(4.5) * k; if (tall !== portrait) { const first = tall === null; tall = portrait; if (!first) { endLoo(); if (arr) arr.id = null; hooks.onTurn?.(); } } tray.position.y = .02; tray.rotation.y = .25; tray.scale.setScalar(portrait ? 1.17 * m : 1.4); bowl.position.set(0, .1, (cat?.size ?? .8) * .98 + .16); bowl.scale.setScalar(.25 + .75 * (cat?.size ?? 1)); span = portrait ? 1.05 : 1.8; settleItems(dt); arrTick();
     const atTray = job?.kind === 'scoop' || job?.kind === 'cover' || (loo && loo.step !== 'leave');
-    const room4 = phase === 'home' && !state.clinic && (!job || atTray || job.kind === 'gosteri') && !eating ? 4.5 : 3.5; wide = ease(wide, room4, 3, dt); if (HOME.tahta) { HOME.tahta.position.set(portrait ? 1.5 * m : 2, 0, portrait ? -.35 : -.2); HOME.tahta.rotation.y = SIDE + PI; }
-    if (!ptr.down || ptr.on !== 'orbit') { wantOrbit *= 1 - dt * .5; wantTip *= 1 - dt * .5; } orbit = ease(orbit, wantOrbit, 7, dt); near = ease(near, eating ? 1 : job?.kind === 'dis' ? 1.7 : job?.kind === 'tirnak' ? 1 : job?.kind === 'tedavi' ? job.act === 'cikar' ? .3 : 1.2 : job?.kind === 'rontgen' ? .2 : job?.kind === 'brush' || job?.spot ? .6 : atTray ? 1.5 : 0, 2.5, dt); pan = ease(pan, atTray ? tray.position.x * .8 : scr && scr.step !== 'leave' ? scr.g.position.x * .4 : 0, 2.5, dt); tip = ease(tip, wantTip + (atTray ? .34 : 0), atTray ? 2.2 : 5, dt); low = ease(low, atTray ? 1 : 0, 2.5, dt); // kum kabında kamera yükselip kumun içine bakar
-    const dist = fit * (phase === 'home' ? k : .98) * (1 - near * .16), ty = (phase === 'egg' ? 1.2 : 1.22 * k) - near * .22 * k - low * .22 * k + (h < 330 ? -.08 : 0), a = orbit + (calm ? 0 : sin(clock * .25) * .02); cam.position.set(pan + sin(a) * dist, ty + dist * (.13 + tip + near * .06), cos(a) * dist + .3); cam.lookAt(pan, ty, 0);
+    const room4 = phase === 'home' && !state.clinic && (!job || atTray || job.kind === 'gosteri') && !eating ? 4.5 : 3.5; wide = ease(wide, room4, 3, dt);
+    if (!ptr.down || ptr.on !== 'orbit') { wantOrbit *= 1 - dt * .5; wantTip *= 1 - dt * .5; } orbit = ease(orbit, wantOrbit, 7, dt); near = ease(near, eating ? 1 : job?.kind === 'dis' ? 1.7 : job?.kind === 'tirnak' ? 1 : job?.kind === 'tedavi' ? job.act === 'cikar' ? .3 : 1.2 : job?.kind === 'rontgen' ? .2 : job?.kind === 'brush' || job?.spot ? .6 : atTray ? 1.5 : 0, 2.5, dt); pan = ease(pan, atTray ? tray.position.x * .8 : scr && scr.step !== 'leave' ? scr.g.position.x * .4 : mom?.id === 'agac' || mom?.id === 'minder' ? cat.root.position.x * .35 : 0, 2.5, dt); camZ = ease(camZ, atTray ? tray.position.z - .65 : 0, 2.5, dt); tip = ease(tip, wantTip + (atTray ? .34 : 0), atTray ? 2.2 : 5, dt); low = ease(low, atTray ? 1 : 0, 2.5, dt); // kum kabında kamera yükselip kumun içine bakar
+    const dist = fit * (phase === 'home' ? k : .98) * (1 - near * .16), ty = (phase === 'egg' ? 1.2 : 1.22 * k) - near * .22 * k - low * .22 * k + (h < 330 ? -.08 : 0), a = orbit + (calm ? 0 : sin(clock * .25) * .02); cam.position.set(pan + sin(a) * dist, ty + dist * (.13 + tip + near * .06), cos(a) * dist + .3 + camZ); cam.lookAt(pan, ty, camZ);
     const view = `${w}x${h}x${full}${stage}`; if (HOME.fener && view !== hung && abs(wide - 4.5) < .02 && abs(pan) < .02 && abs(orbit) < .05 && near < .02) { hung = view; cam.updateMatrixWorld(); aim(0, .97 - 2 * pad / full); const p = onPlane(Z, -1.7); if (p) HOME.fener.position.y = min(2.5, p.y - .3); }
     night = ease(night, wantNight, 2.2, dt); hemi.intensity = 2.1 - night * 1.45; hemi.color.set('#fffaf0').lerp(C1, night); sun.intensity = 2.6 - night * 2.1; sun.color.set('#fff3dc').lerp(C2, night); skyMat.color.set('#ffffff').lerp(C3, night); LIGHT.uKey.value.setRGB(1.15, 1.05, .92).lerp(C4, night); LIGHT.uSky.value.setRGB(.8, .84, .92).lerp(C5, night); LIGHT.uGround.value.setRGB(.52, .43, .36).lerp(C6, night);
     hoverT = max(0, hoverT - dt); joy = max(0, joy - dt * (ptr.down ? .1 : .3)); snd.purr(state.asleep ? .3 : joy);
@@ -597,7 +660,7 @@ export function createStage(host, hooks) {
       const holding = clock < moodUntil; cat.mood = holding ? moodNow : state.asleep ? 'sleep' : joy > .25 && !state.ill ? 'happy' : state.mood; if (!holding) moodNow = state.mood;
       if (!job) { cat.leanTo = touchP ? clamp(touchP.x * 1.6, -1, 1) : 0; cat.tilt = touchP && touchHead ? clamp(-touchP.x * .7, -.3, .3) : 0; if (touchP) cat.look = null; }
       for (const f of cat.furs) { const t = job && job.active && job.hit && job.kind !== 'brush' ? job.pos : touchP; f.press(t, .3); }
-      eatTick(dt); looTick(dt); scratchTick(dt); momentTick(dt); petTick(dt); work(dt); cat.update(dt, night > .5); blob.position.set(cat.root.position.x, .104, cat.root.position.z + .05); const s = cat.size * (1 - cat.root.position.y * .5); blob.scale.set(s, s, s);
+      eatTick(dt); looTick(dt); scratchTick(dt); momentTick(dt); petTick(dt); work(dt); cat.update(dt, night > .5); blob.position.set(cat.root.position.x, .104, cat.root.position.z + .05); const s = cat.size * max(.2, 1 - cat.root.position.y * .5); blob.scale.set(s, s, s);
       if (state.asleep) { snoreT -= dt; if (snoreT < 0) { snoreT = 4.1; snd.snore(); } zzT -= dt; if (zzT < 0) { zzT = 1.5; hooks.onZ?.(screen(headPos().add(V(.35, .35, .3)))); } } else if (state.ill === 'nezle' && (snoreT -= dt) < 0) { snoreT = 7 + random() * 5; if (!job && !eating) { snd.sneeze(); cat.boing(-.8); } }
       if (phase === 'home' && shown.poops && (stinkT -= dt) < 0) { stinkT = state.bare ? .35 : .8; const q = poops.filter(o => o.visible); if (q.length) bit('dot', '#9fbf4d', q[random() * q.length | 0].getWorldPosition(V()).add(V(0, .3, 0)), V((random() - .5) * .2, .45, 0), { life: 1.2, grav: 0, scale: 1.1 }); }
     }
@@ -623,6 +686,7 @@ export function createStage(host, hooks) {
   return {
     canvas, set, start, cancel, eat, portrait, sparkle: () => cat && sparkle(headPos(), 22), hearts: n => cat && hearts(headPos().add(V(0, .7, .2)), n),
     finishMeal() { const e = eating; if (!e) return; eating = null; bowl.visible = false; Object.assign(cat, { mode: 'idle', jaw: 0, chewing: false, licking: false }); e.done?.(); },
+    arrange, get tree() { return tall ? !!own('agac') : null; }, putTree(on) { if (!on) { keep('agac', null); return true; } const q = nearest('agac', ...hold('agac', 1.2, -1.6)); if (q) { room.userData.tree.position.set(q[0], 0, q[1]); keep('agac', q); snd.bounce(.6); } return !!q; },
     get scratch() { return scr?.step; }, get loo() { return loo && { kind: loo.kind, step: loo.step }; }, fresh() { endLoo(); fresh = true; },
     get job() { return job?.kind ?? (eating ? 'eat' : null); }, auto() { if (job) auto = { t: 0 }; },
     tapEgg(warm) { eggIn.userData.v = (random() < .5 ? -1 : 1) * (2.4 + warm * .02); state.warmth = warm; paintEgg(warm); snd.eggTap(warm); burst(V((random() - .5) * .5, 1.5, .9), ['#fffaf0', '#ffc53d'], 4); },

@@ -35,6 +35,7 @@ export const EXTRAS = {
   tirmalama: { name: 'Tırmalama direği', price: 120, home: true, from: 3 }, akvaryum: { name: 'Akvaryum', price: 200, home: true, from: 4 }, kep: { name: 'Veteriner kepi', price: 150, look: true, from: 5 }, fener: { name: 'Yıldız fener', price: 260, home: true, from: 6 },
 };
 export const LOOKS = { tasma: { name: 'Çıngıraklı tasma' }, fular: { name: 'Puantiyeli fular' }, kep: { name: 'Veteriner kepi' }, papyon: { name: 'Papyon', pro: true }, cicek: { name: 'Çiçekli taç', pro: true } };
+export const PLACES = ['kum', 'tahta', 'tirmalama', 'minder', 'agac', 'akvaryum', 'fener']; // yeri değişebilen eşyalar
 export const THEMES = { sari: { name: 'Güneşli oda' }, deniz: { name: 'Deniz odası', pro: true }, orman: { name: 'Orman odası', pro: true } };
 export const CATS = { free: 1, pro: 4 };
 
@@ -154,7 +155,7 @@ export function newGame(now, rnd = Math.random) {
     clock: 0, seen: now, growth: 0, coins: 20, asleep: false,
     poops: 0, pees: 0, bladder: 40, thirst: 20, bare: false, plaque: 20, claws: 25, tricks: {}, showBest: 0, digest: [], filth: 0, overfed: 0, tired: 0, tangle: 0,
     ill: null, nextCase: 4 + rnd() * 2, exam: null, checkup: 0, cured: 0,
-    pantry: { yas: 1, tavuk: 0, sut: 0 }, toys: ['top'], extras: [], vaccines: [],
+    pantry: { yas: 1, tavuk: 0, sut: 0 }, toys: ['top'], extras: [], place: { dik: {}, yatay: {} }, vaccines: [],
     look: '', theme: 'sari', fav: false, den: [], vet: null,
   };
 }
@@ -436,7 +437,7 @@ export const lookOf = (s, pro) => s.look && (pro || !LOOKS[s.look].pro) ? s.look
 export const themeOf = (s, pro) => pro || !THEMES[s.theme].pro ? s.theme : 'sari';
 
 // Birden çok kedi: etkin kedi s, diğerleri s.den içinde. Altın ve eşyalar ortaktır.
-const SHARED = ['coins', 'pantry', 'toys', 'extras', 'theme', 'vet'];
+const SHARED = ['coins', 'pantry', 'toys', 'extras', 'theme', 'place', 'vet'];
 function handOver(from, to, den) {
   for (const k of SHARED) to[k] = from[k];
   from.exam = null; from.asleep = false; from.den = []; from.vet = null;
@@ -474,6 +475,7 @@ function restore(d, top) {
   s.seen = num(d.seen, 0, 0, 1e15);
   s.warmth = num(d.warmth, 0, 0, 100); s.poops = Math.floor(num(d.poops, 0, 0, 3)); s.pees = Math.floor(num(d.pees, 0, 0, 3));
   s.fav = d.fav === true;
+  for (const o of ['dik', 'yatay']) for (const id of PLACES) { const p = d.place?.[o]?.[id]; if (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) s.place[o][id] = [clamp(p[0], -5, 5), clamp(p[1], -3, 2)]; }
   s.bladder = num(d.bladder, s.bladder, 0, 100); s.thirst = num(d.thirst, s.thirst, 0, 100); s.bare = d.bare === true && dirt(s) > 0;
   s.plaque = num(d.plaque, s.plaque, 0, 100); s.claws = num(d.claws, s.claws, 0, 100); s.showBest = Math.floor(num(d.showBest, 0, 0, SHOW));
   for (const id in TRICKS) { const n = Math.floor(num(d.tricks?.[id], 0, 0, LEARNED)); if (n) s.tricks[id] = n; }

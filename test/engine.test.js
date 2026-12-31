@@ -192,3 +192,11 @@ test('her kedinin değişmeyen bir sevdiği yer vardır, bir kez bulunur ve kay�
   s.stats.mutlu = 50; assert.equal(E.sweet(s).ok, true); assert.equal(s.stats.mutlu, 60); assert.equal(E.sweet(s).ok, false); assert.equal(s.stats.mutlu, 60); assert.equal(E.load(JSON.stringify(s)).fav, true);
   const u = cat(); u.asleep = true; assert.equal(E.sweet(u).ok, false); assert.equal(u.fav, false);
 });
+
+test('eşyaların yeri saklanır, bozuk yerler atılır, kediler arasında ortaktır', () => {
+  const s = cat(); s.place.dik.kum = [1.2, .5]; s.place.yatay.agac = [99, -99];
+  const r = E.load(JSON.stringify(s)); assert.deepEqual(r.place, { dik: { kum: [1.2, .5] }, yatay: { agac: [5, -3] } });
+  assert.deepEqual(E.load(JSON.stringify({ ...s, place: { dik: { kum: ['a', 1], yok: [1, 1], minder: [1] }, yatay: [] } })).place, { dik: {}, yatay: {} });
+  const { place, ...old } = s; assert.deepEqual(E.load(JSON.stringify(old)).place, { dik: {}, yatay: {} });
+  const next = E.newEgg(s, T0, true, () => 0).state; assert.deepEqual(next.place, s.place);
+});

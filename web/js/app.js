@@ -64,7 +64,7 @@ function need() {
   const i = v.tasks.findIndex((_, k) => !v.got[k] && !K.waiting(s, k));
   if (i < 0 && fit && next) return lesson;
   if (i < 0 && G && fit && E.learned(s).length > 1 && s.showBest < E.SHOW) return ['Herkes gösteriyi bekliyor!', 'Numaralar', 'data-open="tricks"'];
-  const tip = G ? Math.floor(Date.now() / 12000) % 4 : 0; if (tip === 1) return [s.fav ? `${n} ${E.SPOTS[E.favOf(s)]} okşanınca çok mutlu olur.` : `${n} en çok nerede okşanmayı seviyor? Yavaşça okşa, bul!`]; if (tip === 3) return ['Yere dokun, yanına gelsin. Odadaki eşyalara da dokunabilirsin.'];
+  const tip = G ? Math.floor(Date.now() / 12000) % 4 : 0; if (tip === 1) return [s.fav ? `${n} ${E.SPOTS[E.favOf(s)]} okşanınca çok mutlu olur.` : `${n} en çok nerede okşanmayı seviyor? Yavaşça okşa, bul!`]; if (tip === 2 && !Object.keys({ ...s.place.dik, ...s.place.yatay }).length) return ['Eşyaların yerini değiştirebilirsin.', 'Odayı düzenle', 'data-arrange']; if (tip === 3) return ['Yere dokun, yanına gelsin. Odadaki eşyalara da dokunabilirsin.'];
   return i < 0 ? [`${n} halinden memnun.`] : [`${n} halinden memnun. Sıradaki görev: ${K.TASKS[v.tasks[i][0]].name.toLocaleLowerCase('tr')}.`, 'Görevler', 'data-open="tasks"'];
 }
 
@@ -77,7 +77,7 @@ function face() {
 }
 const picture = o => G ? `<img src="${G.portrait(o)}" alt="">` : A.cat(o);
 const catArt = (m, c = who()) => picture({ coat: c.coat, stage: E.stageOf(c).id, mood: m, ill: c.ill, look: E.lookOf(c, store.isPro()) });
-const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', home: s.extras }); };
+const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', home: s.extras, place: s.place }); };
 
 const loginBtn = () => store.cloud.ready && !store.cloud.nick ? '<button class="go" data-acc="login">Hesabım var, kedimi getir</button>' : '';
 
@@ -163,9 +163,16 @@ function handle(kind, opt, hint, finish, quit) {
   G.start(kind, { ...opt, onDone: () => { if (care !== c) return; endCare(); finish(c.auto); } });
 }
 function endCare() {
-  if (!care) return; care = null; onCall = null; $('crowd')?.remove(); $('call')?.remove(); G?.cancel(); document.body.classList.remove('busy'); const box = $('care'); if (box) box.hidden = true;
+  if (!care) return; care = null; onCall = null; $('crowd')?.remove(); $('call')?.remove(); G?.arrange(false); G?.cancel(); document.body.classList.remove('busy'); const box = $('care'); if (box) box.hidden = true;
   for (const b of bars()) b.disabled = false;
 }
+// Odayı düzenle: eşyalar parmakla sürüklenir, yerleri kayda geçer.
+function arrangeRoom() {
+  if (!G || visit || s.phase !== 'home') return; if (open) close(); endCare(); sign = null; care = { arrange: true }; const box = $('care'), tree = G.tree;
+  box.innerHTML = `<p role="status">Eşyayı tut, istediğin yere sürükle.</p><div class="row"><button data-spots>Baştaki yerler</button>${tree === null ? '' : `<button data-tree="${tree ? '' : 1}">${tree ? 'Kedi ağacını kaldır' : 'Kedi ağacını getir'}</button>`}<button class="ok" data-quit>Bitti</button></div>`;
+  box.hidden = false; document.body.classList.add('busy'); for (const b of bars()) b.disabled = true; G.arrange(true);
+}
+function placed(o, id, at) { if (at) s.place[o][id] = at; else delete s.place[o][id]; buzz(20); store.write(s); }
 const POUR = { kuru: 'Mama kutusunu', yas: 'Konserveyi', tavuk: 'Tabağı', sut: 'Süt şişesini' };
 function giveFood(id) {
   const t = dry(k => E.feed(k, id)); if (!t.ok) return done(t);
@@ -365,7 +372,7 @@ const VIEWS = {
   }).join('')}</ul><p class="small">VetEgg bir oyundur. Gerçek bir hayvan hastaysa onu mutlaka bir veterinere götürün.</p>`,
   menu: () => {
     const c = store.cloud, pro = store.isPro(), item = (i, t, d, a) => `<li>${A.icon(i)}<div><strong>${t}</strong><small>${d}</small></div><button class="go" ${a}>Aç</button></li>`;
-    return head('Menü') + `<ul class="items">${item('egg', 'Kedilerim', `${s.den.length + 1} kedi`, 'data-open="cats"')}${item('mutlu', 'Kedi dili', `${Object.keys(s.vet.signs).length} / ${Object.keys(K.SIGNS).length} sayfa`, 'data-open="signs"')}${item('papyon', 'Görünüm', 'Oda ve aksesuar', 'data-open="look"')}
+    return head('Menü') + `<ul class="items">${item('egg', 'Kedilerim', `${s.den.length + 1} kedi`, 'data-open="cats"')}${item('mutlu', 'Kedi dili', `${Object.keys(s.vet.signs).length} / ${Object.keys(K.SIGNS).length} sayfa`, 'data-open="signs"')}${G && !visit && s.phase === 'home' ? item('minder', 'Odayı düzenle', 'Eşyaların yerini değiştir', 'data-arrange') : ''}${item('papyon', 'Görünüm', 'Oda ve aksesuar', 'data-open="look"')}
       ${c.nick ? item('card', 'Hesabım', esc(c.nick), 'data-acc="home"') : c.ready ? item('card', 'Hesap aç', 'Kedin her cihazda seninle gelsin', 'data-acc="register"') : ''}
       ${c.ready || pro ? item('mutlu', 'VetEgg Pro', pro ? 'Etkin' : 'Daha çok kedi, yeni odalar', 'data-open="pro"') : ''}${pwa.canInstall() ? item('phone', 'Uygulamayı kur', 'Ana ekrandan tek dokunuşla aç', 'data-open="install"') : ''}
       <li>${A.icon('ses')}<div><strong>Sesler</strong><small>${snd.enabled() ? 'Açık' : 'Kapalı'}</small></div><button class="go" id="sound" data-sound aria-pressed="${snd.enabled()}">${snd.enabled() ? 'Kapat' : 'Aç'}</button></li>
@@ -479,6 +486,9 @@ document.addEventListener('click', e => {
   if (b.id === 'egg') warmUp();
   else if (b.id === 'pet') love();
   else if ('auto' in d) { b.disabled = true; care.auto = true; G.auto(); }
+  else if ('arrange' in d) arrangeRoom();
+  else if ('spots' in d) { s.place[G.tree === null ? 'yatay' : 'dik'] = {}; store.write(s); snd.swish(); arrangeRoom(); }
+  else if ('tree' in d) { if (G.tree === null) arrangeRoom(); else if (G.putTree(!!d.tree)) arrangeRoom(); else tell('Yer kalmadı. Önce bir eşyayı kenara çek.'); }
   else if ('quit' in d) { const { quit } = care ?? {}; endCare(); quit?.(); }
   else if ('sound' in d) { snd.toggle(); snd.pop(); show('menu', true); }
   else if (d.do) { if (!G?.job) { close(); DO[d.do](); } }
@@ -569,10 +579,10 @@ function keepVet(next) {
   next.vet = s.vet; next.extras = [...new Set([...next.extras, ...s.extras])]; return true;
 }
 async function sync() {
-  if (document.hidden || open || G?.job || visit || game) return;
+  if (document.hidden || open || care || G?.job || visit || game) return;
   const r = await store.sync(s);
   if (r.expired) { say(r.msg, 6000); update(); }
-  if (r.state && !open && !G?.job && !visit && !game) { const mine = keepVet(r.state); adopt(r.state); build(); if (mine) store.write(s); say('Kedin diğer cihazdan geldi.'); update(); }
+  if (r.state && !open && !care && !G?.job && !visit && !game) { const mine = keepVet(r.state); adopt(r.state); build(); if (mine) store.write(s); say('Kedin diğer cihazdan geldi.'); update(); }
   else if (r.state) store.forget();
 }
 
@@ -586,7 +596,7 @@ async function openWorld() {
     const { createStage } = await import('./stage3d.js');
     return createStage($('world'), {
       onEgg: warmUp, onTray: () => { if (!G.job && !visit) s.bare && !s.asleep && !G.loo ? coverUp() : cleanUp(); }, onLoo: () => { if (s.phase !== 'home' || visit) return; update(); }, onPet: () => { buzz(15); if (!visit && E.pet(s).ok) update(); },
-      onCall: c => onCall?.(c), onMoment: moment, onPoke: askSign, onTouch: () => buzz(10), onPurr: () => buzz(6),
+      onCall: c => onCall?.(c), onMoment: moment, onPlace: placed, onTurn: () => { if (care?.arrange) arrangeRoom(); }, onPoke: askSign, onTouch: () => buzz(10), onPurr: () => buzz(6),
       onBoard: () => { if (s.phase !== 'home' || visit || open || game || care) return; show('clinic'); askedAt = performance.now(); },
       onGrab: () => { if (visit) return; sign = null; buzz(45); say(`${s.name} elini yakaladı! Göbeği yerine başını okşa.`, 4500); update(); },
       onSweet: yes => { if (visit) return; if (!yes) { if (!s.fav) { say(`${s.name} bunu sevdi. Ama daha çok sevdiği bir yer var!`, 3500); update(); } return; } const r = E.sweet(s); buzz([20, 40, 40]); if (r.ok) { snd.win(); say(r.msg, 6000); store.write(s); } update(); },

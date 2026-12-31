@@ -129,3 +129,12 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Çağırma:** yere dokununca kedi oraya yürür, koklar, oyuncuya bakar, sonra yerine döner. Bacağı ya da patisi ağrıyan kedi yürümez.
 - **Oda:** saksı, pencere (kuş gelir), klinik panosu (klinik açılır), akvaryum, fener (söner, yanar), minder (kedi üstüne çıkıp uyuklar) ve kedi ağacının topu dokunuşa cevap verir.
 - **Titreşim:** uygulamada `@capacitor/haptics` ile telefonun dokunuş motoru kullanılır; mırıltı elde hissedilir. Eklenti eklendiği için kabuk izi değişir, yeni mağaza derlemesi gerekir. Menüdeki titreşim düğmesi iPhone'da da görünür.
+
+## Sürüm 11: daha gerçekçi kedi, yeri değişen eşyalar
+
+- **Görünüm:** Ağız öne çıkar, burun köprüsü ve yanaklar belirginleşir. Gövdede omuz, bel ve but ayrılır; patilerde dört parmak vardır. Kedi büyüdükçe başı gövdesine göre küçülür (1,16 / 0,98 / 0,87). Gözde üst kapak gölgesi ve alttan ışık vardır, tüy telleri daha incedir.
+- **Kedi ağacı:** Yalnızca dekor değildir. Kedi soldaki direğini tırmalar, üstüne sıçrayıp yatar. Direğe dokununca tırmalar, üst kata dokununca çıkar. Ağaç, tırmalama tahtası ve minder kendiliğinden de kullanılır.
+- **Odayı düzenle:** Menüden açılır. Kum kabı, tırmalama yeri, minder ve kedi ağacı yerde, akvaryum ve fener duvar boyunca sürüklenir. Uygun olmayan yerde halka kırmızı olur, bırakılınca eşya en yakın boş yere geçer. Telefonda (dik ekran) ağaç düğmeyle getirilir veya kaldırılır. "Baştaki yerler" ilk düzene döner.
+- **Kayıt:** `place = { dik: {id: [x, z]}, yatay: {…} }`. Dik ve yatay ekranın düzeni ayrıdır, kediler arasında ortaktır. Dik ekranda x, kediyle büyüyen oda ölçüsüne bölünerek yazılır. Sunucu, bu alanı bilmeyen eski uygulamanın kaydında önceki düzeni korur.
+- **Kurallar:** Kedinin oturduğu yer, mama kabının yeri ve tırmalarken duracağı yer boş kalır. Kedi, yolundaki eşyanın yanından dolaşır. Oyun alanı eşyalara göre daralır.
+- 2B sürümde eşyalar taşınmaz.

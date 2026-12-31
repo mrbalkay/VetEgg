@@ -184,3 +184,5 @@ summary { padding: 10px 0; font-weight: 700; cursor: pointer; }
 #tool-rontgen { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; font-size: 17px; letter-spacing: 0; } #tool-rontgen .icon { margin: 0; }
 .means { display: grid; gap: 8px; margin: 10px 0; } .means .go { width: 100%; white-space: normal; text-align: left; } .means .go:disabled { opacity: .45; text-decoration: line-through; }
 .cases li { align-items: flex-start; } .cases small { display: block; line-height: 1.25; margin-top: 2px; } .cases .off { opacity: .6; align-items: center; }
+#care .row { grid-column: 1 / -1; display: flex; gap: 8px; } #care .row button { flex: 1 1 auto; min-width: 0; } #care .ok { background: var(--yolk); }
+@media (max-height: 520px) { #care .row { grid-column: 2 / -1; } }

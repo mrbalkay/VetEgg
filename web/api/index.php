@@ -77,6 +77,7 @@ function save(?string $old = null): string {
     $ids = fn($v) => is_array($v) ? array_filter($v, 'is_string') : [];
     if (is_array($o['vet'] ?? null)) { $s['vet'] = $o['vet']; $s['extras'] = array_values(array_unique([...$ids($s['extras'] ?? null), ...$ids($o['extras'] ?? null)])); }
   }
+  if (is_array($o['place'] ?? null) && is_array($s) && !array_key_exists('place', $s)) $s['place'] = $o['place']; // eski uygulama eşyaların yerini bilmez
   $t = is_array($s) && ($s['v'] ?? null) === 1 ? json_encode($s, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION) : false;
   if ($t === false || strlen($t) > MAX_SAVE) fail(400, 'Oyun kaydı okunamadı.');
   return $t;
