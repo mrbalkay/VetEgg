@@ -35,9 +35,12 @@ function need() {
   if (visit) return [`${visit.cat.name} muayeneyi bekliyor.`];
   if (risen) return [`Yeni unvanın: ${K.LEVELS[risen - 1].name}!`, 'Neler açıldı?', 'data-open="career"'];
   if (s.asleep) return wait ? [`${n} uyuyor. Bu arada kliniğe bakalım mı?`, 'Kliniğe git', 'data-open="clinic"'] : ['Mır mır mır…'];
+  const loo = G?.loo; if (loo) return [{ go: `${n} kum kabına gidiyor.`, dig: 'Önce kumu eşeliyor.', squat: loo.kind === 'pees' ? 'Çişini yapıyor. Şşş…' : 'Kakasını yapıyor. Şşş…', cover: 'Şimdi üstünü kumla örtüyor.', leave: 'Oh, rahatladı!' }[loo.step]];
   if (s.ill) return [`${n} ${E.ILLNESSES[s.ill].sign}.`, 'Muayene et', 'data-do="exam"'];
-  if (s.poops) return ['Kum kabı kirlendi. Temizler misin?', 'Temizle', 'data-do="clean"'];
+  if (s.bare) return [`${n} üstünü örtmeyi unuttu.`, 'Kumu ört', 'data-cover'];
+  if (E.smelly(s)) return ['Kum kabı kirlendi. Temizler misin?', 'Temizle', 'data-do="clean"'];
   if (t.tok < 35) return [`${n} acıktı.`, 'Mama ver', 'data-do="food"'];
+  if (s.thirst >= 55) return [`${n} susadı.`, 'Su ver', 'data-water'];
   if (t.enerji < 25) return [`${n} çok uykulu.`, 'Uyut', 'data-do="sleep"'];
   if (t.mutlu < 40) return [`${n} oyun istiyor.`, 'Oyna', 'data-do="toy"'];
   if (t.temiz < 45 || s.tangle > 7) return [`${n} taranmak istiyor.`, 'Tara', 'data-do="brush"'];
@@ -57,13 +60,13 @@ function face() {
 }
 const picture = o => G ? `<img src="${G.portrait(o)}" alt="">` : A.cat(o);
 const catArt = (m, c = who()) => picture({ coat: c.coat, stage: E.stageOf(c).id, mood: m, ill: c.ill, look: E.lookOf(c, store.isPro()) });
-const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, asleep: c.asleep, tangle: c.tangle, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit, who: visit?.id ?? '', home: s.extras }); };
+const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit, who: visit?.id ?? '', home: s.extras }); };
 
 const loginBtn = () => store.cloud.ready && !store.cloud.nick ? '<button class="go" data-acc="login">Hesabım var, kedimi getir</button>' : '';
 
 function build() {
   K.ready(s, Date.now(), today()); settled(); visit = null; risen = 0; document.body.classList.remove('clinic');
-  endCare(); document.body.classList.toggle('g3', !!G);
+  endCare(); G?.fresh(); document.body.classList.toggle('g3', !!G);
   document.body.dataset.theme = E.themeOf(s, store.isPro());
   drawn = ''; stage = s.phase === 'home' ? E.stageOf(s).id : '';
   $('top').hidden = $('dock').hidden = s.phase !== 'home';
@@ -101,7 +104,7 @@ function update() {
     $('shop').setAttribute('aria-label', `Dükkân, ${s.coins} altının var`);
   }
   $('card').classList.toggle('due', !!E.vaccineDue(s));
-  $('do-exam').classList.toggle('due', !!s.ill); $('do-clean').classList.toggle('due', s.poops > 0);
+  $('do-exam').classList.toggle('due', !!s.ill); $('do-clean').classList.toggle('due', E.smelly(s));
   for (const k in E.STATS) {
     const el = $('st-' + k), v = Math.round(s.stats[k]);
     el.className = `stat ${v < 30 ? 'low' : v < 60 ? 'mid' : ''}`;
@@ -111,9 +114,9 @@ function update() {
   if ($('say').dataset.key !== key0) { $('say').dataset.key = key0; $('said').textContent = text; const h = document.createElement('div'); h.innerHTML = `<button id="hint" ${act ?? ''} ${label ? '' : 'hidden'}>${label ?? ''}</button>`; $('hint').replaceWith(h.firstChild); }
   scene.classList.remove('yavru', 'genc', 'yetiskin'); scene.classList.add(E.stageOf(who()).id);
   scene.classList.toggle('night', who().asleep);
-  const f = face(), key = [f, st.id, visit?.id, who().ill, s.poops, s.asleep, E.lookOf(s, store.isPro()), E.themeOf(s, store.isPro()), Math.floor(s.tangle), s.extras.length].join();
+  const f = face(), key = [f, st.id, visit?.id, who().ill, s.poops, s.pees, s.bare, s.asleep, E.lookOf(s, store.isPro()), E.themeOf(s, store.isPro()), Math.floor(s.tangle), s.extras.length].join();
   if (key !== drawn) {
-    drawn = key; if (G) showWorld(); else { $('pet').innerHTML = catArt(f); $('tray').innerHTML = A.tray(s.poops); $('home2').innerHTML = s.extras.filter(id => E.EXTRAS[id].home).map(id => `<i class="${id}">${A.icon(id)}</i>`).join(''); }
+    drawn = key; if (G) showWorld(); else { $('pet').innerHTML = catArt(f); $('tray').innerHTML = A.tray(s.poops, s.pees, s.bare); $('home2').innerHTML = s.extras.filter(id => E.EXTRAS[id].home).map(id => `<i class="${id}">${A.icon(id)}</i>`).join(''); }
     $('do-sleep').innerHTML = A.icon(s.asleep ? 'sun' : 'moon') + `<span>${s.asleep ? 'Uyandır' : 'Uyku'}</span>`;
   }
 }
@@ -159,9 +162,21 @@ function playWith(id) {
   const t = dry(k => E.play(k, id)); if (!t.ok) return done(t);
   handle(id, {}, PLAY[id], () => { const r = E.play(s, id); if (r.ok) { if (!G) fx('play', A.icon(id)); cheer('happy', 2500); petAnim('jump'); snd.trill(); } done(r, 'play'); });
 }
+function giveWater() {
+  const t = dry(E.drink); if (!t.ok) return done(t);
+  handle('pour', { food: 'su' }, 'Sürahiyi kabın üstünde tut', () => {
+    const r = E.drink(s); if (!G) { fx('feed', A.icon('su')); petAnim('eat'); snd.lap(0); return done(r); }
+    store.write(s); say('Lap lap lap…', 8000); update(); G.eat('su', () => done(r));
+  });
+}
+function coverUp() {
+  const t = dry(E.cover); if (!t.ok) return done(t);
+  handle('cover', {}, 'Tırmığı kumun üstünde gezdir', () => { const r = E.cover(s); if (r.ok) { cheer('happy', 2000); snd.trill(); } done(r); });
+}
 function cleanUp() {
-  if (!s.poops) return done(E.cleanPoop(s));
-  handle('scoop', {}, s.poops > 1 ? `Küreği kakaya götür. ${s.poops} tane var.` : 'Küreği kakaya götür', auto => { const r = E.cleanPoop(s); done(r, 'clean'); if (r.ok && s.poops && G) { cleanUp(); if (auto) $('care').querySelector('[data-auto]').click(); } });
+  if (G?.loo) return say(`${s.name} işini bitirsin, sonra temizleriz.`), update();
+  if (!E.dirt(s)) return done(E.cleanPoop(s));
+  handle('scoop', {}, (s.poops ? 'Küreği kakaya götür.' : 'Küreği çiş topağına götür.') + (E.dirt(s) > 1 ? ` ${E.dirt(s)} tane var.` : ''), auto => { const r = E.cleanPoop(s); done(r, 'clean'); if (r.ok && E.dirt(s) && G) { cleanUp(); if (auto) $('care').querySelector('[data-auto]').click(); } });
 }
 function brushCat() {
   const t = dry(E.brush); if (!t.ok) return done(t);
@@ -222,7 +237,7 @@ const buyList = () => market.plans === null ? '<p role="status">Fiyatlar yüklen
 const rank = () => { const l = K.levelOf(s), n = K.nextLevel(s); return `<div class="rank">${A.icon('yildiz')}<div><strong>${l.name}</strong><small>${l.n}. seviye${n ? `. ${n.name} için ${n.xp - s.vet.xp} puan kaldı` : ''}</small><i class="bar"><b style="width:${n ? (s.vet.xp - l.xp) / (n.xp - l.xp) * 100 : 100}%"></b></i></div></div>`; };
 const upHtml = n => n ? `<div class="up">${A.icon('yildiz')}<div><strong>Yeni unvan: ${K.LEVELS[n - 1].name}</strong><small>${K.unlocks(n).join(', ') || 'Harika gidiyorsun!'}</small></div></div>` : '';
 const VIEWS = {
-  food: () => head('Ne yesin?') + noteHtml() + `<ul class="items">${Object.entries(E.FOODS).map(([id, f]) =>
+  food: () => head('Ne yesin?') + noteHtml() + `<ul class="items">${row('su', E.WATER, E.WATER.note, '<button class="go" data-water id="feed-su">Ver</button>')}${Object.entries(E.FOODS).map(([id, f]) =>
     row(id, f, f.note + (f.price ? `. Kalan: ${s.pantry[id]}` : ''), f.price && !s.pantry[id] ? `<button class="go" data-open="shop">Dükkân</button>` : `<button class="go" data-feed="${id}" id="feed-${id}">Ver</button>`)).join('')}</ul>`,
   toy: () => head('Neyle oynasın?') + `<ul class="items">${Object.entries(E.TOYS).map(([id, t]) =>
     row(id, t, `Mutluluk +${t.mutlu}`, s.toys.includes(id) ? `<button class="go" data-play="${id}">Oyna</button>` : `<button class="go" data-open="shop">Dükkân</button>`)).join('')}${row('balik', { name: 'Mama yağmuru' }, `Mini oyun. Rekorun: ${s.vet.best}`, '<button class="go" data-rain>Oyna</button>')}</ul>`,
@@ -363,6 +378,7 @@ function step(r) {
   else { r.ok ? snd.pop(600) : snd.oops(); buzz(r.ok ? 20 : [30, 40, 30]); note = r.msg; show('exam', true); panel.scrollTop = 0; }
 }
 document.addEventListener('click', e => {
+  const st = e.target.closest('.stat'); if (st && s.phase === 'home') { const k = st.id.slice(3); say(`${E.STATS[k]}: %${Math.round(s.stats[k])}`, 2000); return update(); }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
   if (b.id !== 'egg' && b.id !== 'pet') snd.tick();
@@ -372,6 +388,8 @@ document.addEventListener('click', e => {
   else if ('quit' in d) { const { quit } = care ?? {}; endCare(); quit?.(); }
   else if ('sound' in d) { snd.toggle(); snd.pop(); show('menu', true); }
   else if (d.do) { if (!G?.job) { close(); DO[d.do](); } }
+  else if ('water' in d) { if (!G?.job) { close(); giveWater(); } }
+  else if ('cover' in d) { if (!G?.job) { close(); coverUp(); } }
   else if ('rain' in d) playRain();
   else if (d.patient) receive(+d.patient);
   else if (d.claim || 'gift' in d) { const r = d.claim ? K.claim(s, +d.claim) : K.openGift(s); if (!r.ok) return; r.coins > 10 ? snd.win() : snd.pop(); snd.coin(); buzz([20, 40, 40]); if (r.up) risen = r.up; note = r.msg + (r.up ? ` Yeni unvanın: ${K.LEVELS[r.up - 1].name}!` : ''); store.write(s); update(); show('tasks', true); }
@@ -468,7 +486,7 @@ async function openWorld() {
   try {
     const { createStage } = await import('./stage3d.js');
     return createStage($('world'), {
-      onEgg: warmUp, onTray: () => { if (!G.job && !visit) cleanUp(); }, onPet: () => { buzz(15); if (!visit && E.pet(s).ok) update(); },
+      onEgg: warmUp, onTray: () => { if (!G.job && !visit) s.bare && !G.loo ? coverUp() : cleanUp(); }, onLoo: () => { if (s.phase !== 'home' || visit) return; saidUntil = 0; update(); }, onPet: () => { buzz(15); if (!visit && E.pet(s).ok) update(); },
       onProgress: v => { const b = $('care')?.querySelector('b'); if (b) b.style.width = `${Math.round(v * 100)}%`; },
       onZ: ([x, y]) => { const z = fx('zz', 'z', 2400); z.style.left = `${x}px`; z.style.top = `${y}px`; },
     });
@@ -490,6 +508,8 @@ async function start(saved) {
   ota.ready().then(ota.check);
   market.init(proChanged);
   pwa.init(() => store.hit(s, { installed: true }));
+  // Telefonda oda üst ve alt düğmelerin arkasına uzanır; ne kadar uzanacağını düğmelerin boyu belirler.
+  const grow = new ResizeObserver(() => { scene.style.setProperty('--up', $('top').offsetHeight + 'px'); scene.style.setProperty('--down', $('dock').offsetHeight + 'px'); }); grow.observe($('top')); grow.observe($('dock'));
   let n = 0;
   setInterval(() => { const q = s.vet?.queue.length, day = s.vet?.day; tick(); enter(); update(); if ((open === 'clinic' && q !== s.vet.queue.length) || (open === 'tasks' && day !== s.vet.day)) show(open, true); if (++n % 5 === 0) store.write(s, false); }, 1000);
   addEventListener('pagehide', () => { store.write(s, false); leave(); });

@@ -146,3 +146,25 @@ test('ilk sürümün kaydı açılır ve tasması takılı kalır', () => {
   const s = cat(); s.extras = ['tasma']; const { look, theme, den, ...old } = s;
   const n = E.load(JSON.stringify(old)); assert.equal(n.look, 'tasma'); assert.deepEqual(n.den, []);
 });
+
+test('su içince çişi gelir, uyurken kum kabına gitmez, kap dolunca tutar', () => {
+  const s = cat(); s.nextCase = 999; s.thirst = 60; const c = s.coins;
+  assert.equal(E.drink(s).coins, 3); assert.equal(s.coins, c + 3); assert.equal(s.thirst, 0); assert.equal(E.drink(s).ok, false);
+  s.asleep = true; s.stats.enerji = 0; run(s, 3); assert.equal(s.pees, 0); s.asleep = false;
+  run(s, 2); assert.equal(s.pees, 1); assert.ok(s.bladder < 20);
+  s.pees = 3; s.bladder = 100; run(s, 1); assert.equal(s.pees, 3); assert.equal(s.bladder, 100);
+});
+
+test('yavru kumu örtmeyi unutabilir; örtülür, temizlenince açık topak kalmaz', () => {
+  const s = cat(); s.nextCase = 999; s.bladder = 100; let now = s.seen; E.tick(s, now += 1000, () => 0);
+  assert.equal(s.pees, 1); assert.equal(s.bare, true); assert.ok(E.cover(s).ok); assert.equal(s.bare, false); assert.equal(E.cover(s).ok, false);
+  s.poops = 1; s.bare = true; assert.equal(E.cleanPoop(s).coins, 5); assert.equal(s.poops, 0); assert.equal(s.pees, 1); assert.equal(s.bare, false);
+  assert.equal(E.cleanPoop(s).coins, 3); assert.equal(E.dirt(s), 0); assert.equal(E.cleanPoop(s).ok, false);
+  s.growth = 300; s.bladder = 100; E.tick(s, now += 1000, () => 0); assert.equal(s.bare, false); // yetişkin hep örter
+});
+
+test('çişi bilmeyen eski ve bozuk kayıtlar açılır', () => {
+  const s = cat(), o = JSON.parse(JSON.stringify(s)); for (const k of ['pees', 'bladder', 'thirst', 'bare']) delete o[k];
+  const a = E.load(JSON.stringify(o)); assert.equal(a.pees, 0); assert.ok(Number.isFinite(a.bladder + a.thirst)); assert.equal(a.bare, false);
+  const b = E.load(JSON.stringify({ ...o, pees: 99, bladder: 'x', thirst: -4, bare: true })); assert.equal(b.pees, 3); assert.ok(Number.isFinite(b.bladder)); assert.equal(b.thirst, 0);
+});

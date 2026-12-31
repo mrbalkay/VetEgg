@@ -110,14 +110,22 @@ export function createStage(host, hooks) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals(); put(shellG, g, new T.MeshStandardMaterial({ color: '#fffaf0', roughness: .4, side: T.DoubleSide })).receiveShadow = false; for (const [a, y, s] of [[1.2, .4, .09], [1.75, .26, .07], [2.3, .45, .1], [.6, .3, .08]]) { const q = 1 - y / 1.078, r = 1.12 * Math.sqrt(1 - q * q) * (.78 + .13 * q), d = put(shellG, ball(s, 16), std('#ef5a45', .4), cos(a) * r, y, sin(a) * r, false); d.receiveShadow = false; d.scale.z = .16; d.lookAt(shellG.position.clone().add(V(cos(a) * 3, y - (1.08 - y) * 2, sin(a) * 3))); } }
 
   /* ---------- Kum kabı ---------- */
-  const tray = new T.Group(); world.add(tray); put(tray, box(1.15, .3, .8, .09), std('#0f7c86', .4), 0, .15, 0); const sand = put(tray, box(1, .06, .65, .03), new T.MeshStandardMaterial({ roughness: 1, map: paper(128, 128, (c) => { c.fillStyle = '#efdcae'; c.fillRect(0, 0, 128, 128); for (let i = 0; i < 900; i++) { c.fillStyle = ['#d9c186', '#fff3d0', '#c9ae73'][i % 3]; c.fillRect(random() * 128, random() * 128, 2, 2); } }) }), 0, .29, 0); sand.castShadow = false;
+  const tray = new T.Group(); world.add(tray); put(tray, box(1.15, .3, .8, .09), std('#0f7c86', .4), 0, .15, 0); const sand = put(tray, box(1, .06, .65, .03), new T.MeshStandardMaterial({ roughness: 1, map: paper(128, 128, (c) => { c.fillStyle = '#efdcae'; c.fillRect(0, 0, 128, 128); for (let i = 0; i < 900; i++) { c.fillStyle = ['#d9c186', '#fff3d0', '#c9ae73'][i % 3]; c.fillRect(random() * 128, random() * 128, 2, 2); } }) }), 0, .29, 0); sand.castShadow = false; const sandM = std('#dcc083', 1);
   const poops = [[-.26, .06], [.24, -.08], [.02, .16]].map(([x, z]) => { const g = new T.Group(), m = std('#7a4a28', .45); g.position.set(x, .31, z); [[.12, .035], [.09, .11], [.06, .175], [.032, .23]].forEach(([r, y], i) => { const b = put(g, new T.TorusGeometry(r * .62, r * .55, 10, 20), m, i % 2 * .012, y, 0); b.rotation.x = PI / 2; }); put(g, new T.ConeGeometry(.03, .08, 10), m, .01, .285, 0); g.visible = false; tray.add(g); return g; }); let stinkT = 0;
+  const pees = [[-.36, -.17], [.36, .17], [.03, -.2]].map(([x, z]) => { const g = new T.Group(), m = std('#b98a3a', .85); g.position.set(x, .33, z); for (const [a, b, r] of [[0, 0, .12], [.1, .03, .085], [-.1, .02, .09], [.01, -.06, .08]]) put(g, ball(r, 14), m, a, .02, b).scale.y = .7; const wet = put(g, new T.CircleGeometry(.24, 24), std('#d39a2c', .3), 0, .004, 0, false); wet.rotation.x = -PI / 2; g.userData.wet = wet; g.visible = false; tray.add(g); return g; });
+  const dirt = [...pees, ...poops]; // kürek sondan başlar: önce kaka
+  for (const g of dirt) { const m = put(tray, ball(.17, 18), sandM, g.position.x, .3, g.position.z + .03); m.visible = false; Object.assign(g.userData, { mound: m, y: g.position.y }); }
+  let shown = { poops: 0, pees: 0 }, lastKind = 'poops', fresh = true;
+  const openOne = () => { const k = shown[lastKind] ? lastKind : shown.poops ? 'poops' : 'pees'; return state.bare || loo ? (k === 'poops' ? poops : pees)[shown[k] - 1] : null; };
+  // k: 1 kumla örtülü, 0 açıkta
+  function bury(g, k) { const u = g.userData; g.position.y = u.y - k * (u.wet ? .05 : .13); if (u.wet) u.wet.visible = k < .6; u.mound.visible = g.visible && k > .02; u.mound.scale.set(.5 + k * .5, .1 + k * (u.wet ? .28 : .5), .5 + k * .4); }
+  function drawDirt(k = 0) { const open = openOne(); poops.forEach((g, i) => { g.visible = i < shown.poops; }); pees.forEach((g, i) => { g.visible = i < shown.pees; }); for (const g of dirt) { g.scale.setScalar(1); bury(g, g === open ? k : 1); } }
 
   /* ---------- Mama kabı ---------- */
   const bowl = new T.Group(); world.add(bowl); bowl.visible = false; put(bowl, new T.LatheGeometry([[.001, 0], [.36, 0], [.4, .03], [.36, .2], [.33, .21], [.3, .19], [.27, .07], [.001, .05]].map(p => new T.Vector2(...p)), 40), std('#ef5a45', .25)); const food = put(bowl, new T.CylinderGeometry(.29, .26, .06, 32), std('#a8652f', .8), 0, .1, 0); const kib = new T.Group(); food.add(kib); let foodLevel = 0, foodKind = 'kuru';
-  const FOOD = { kuru: ['#b06a32', '#d08a45', '#8f5226'], yas: ['#c7815a', '#dd9c72', '#a96242'], tavuk: ['#f4d09a', '#ffe3b8', '#e5b777'], sut: ['#ffffff', '#ffffff', '#f3f8ff'] };
+  const FOOD = { kuru: ['#b06a32', '#d08a45', '#8f5226'], yas: ['#c7815a', '#dd9c72', '#a96242'], tavuk: ['#f4d09a', '#ffe3b8', '#e5b777'], sut: ['#ffffff', '#ffffff', '#f3f8ff'], su: ['#8fdcf2', '#c9f1fb', '#63c4e6'] }, liquid = k => k === 'sut' || k === 'su';
   function fillBowl(kind) {
-    foodKind = kind; const c = FOOD[kind]; food.material.color.set(c[2]); food.material.roughness = kind === 'sut' ? .12 : .8; kib.clear(); if (kind === 'sut') { food.material.color.set('#ffffff'); return; }
+    foodKind = kind; const c = FOOD[kind]; food.material.color.set(c[2]); food.material.roughness = liquid(kind) ? .12 : .8; kib.clear(); if (liquid(kind)) { food.material.color.set(kind === 'su' ? '#7fd3ee' : '#ffffff'); return; }
     for (let i = 0; i < 46; i++) { const a = i * 2.4, r = Math.sqrt(i / 46) * .25, m = put(kib, kind === 'kuru' ? GEO.nugget : GEO.dot, std(c[i % 3], .6), cos(a) * r, .035 + (1 - r * 3.4) * .06 + random() * .015, sin(a) * r); m.rotation.set(random() * 2, random() * 3, random() * 2); if (kind !== 'kuru') m.scale.setScalar(kind === 'yas' ? 1.7 : 1.9); }
   }
   const setFood = v => { foodLevel = clamp(v); food.visible = v > .02; food.position.y = .06 + v * .09; food.scale.set(.72 + v * .28, 1, .72 + v * .28); };
@@ -129,6 +137,8 @@ export function createStage(host, hooks) {
     put(g, box(.74, .16, .1, .05), yolk, 0, .15, .2); put(g, box(.66, .035, .115, .015), std('#d98a12', .4), 0, .15, .2); const h = put(g, box(.15, .5, .09, .045), yolk, .27, .43, .24); h.rotation.set(.18, 0, -.42);
     for (let i = 0; i < 13; i++) { const t = put(g, new T.CylinderGeometry(.015, .008, .24, 8), white, -.32 + i * .0533, -.03, .13); t.rotation.x = .55; } });
   tool('scoop', g => { const s = put(g, new T.LatheGeometry([[.001, 0], [.2, .02], [.25, .13], [.235, .13], [.19, .035], [.001, .015]].map(p => new T.Vector2(...p)), 28), red); s.scale.z = .85; const h = put(g, new T.CylinderGeometry(.035, .045, .7, 14), red, .42, .3, .12); h.rotation.z = -.95; });
+  tool('cover', g => { const h = put(g, new T.CylinderGeometry(.03, .04, .75, 14), yolk, .12, .42, .16); h.rotation.set(.3, 0, -.3); put(g, box(.42, .07, .07, .03), red, 0, .1, 0); for (let i = 0; i < 6; i++) put(g, new T.CylinderGeometry(.016, .011, .13, 8), red, -.17 + i * .068, .03, 0); });
+  tool('su', g => { put(g, new T.CylinderGeometry(.17, .15, .42, 24), new T.MeshStandardMaterial({ color: '#bfeefa', roughness: .12, transparent: true, opacity: .7 }), .15, .24, 0); put(g, new T.CylinderGeometry(.145, .135, .28, 24), std('#63c4e6', .2), .15, .18, 0); put(g, new T.TorusGeometry(.12, .028, 10, 26), white, .35, .25, 0); put(g, new T.CylinderGeometry(.176, .172, .04, 24), white, .15, .45, 0); });
   tool('stetoskop', g => { const d = put(g, new T.CylinderGeometry(.13, .13, .06, 30), steel, 0, 0, .06); d.rotation.x = PI / 2; const d2 = put(g, new T.CylinderGeometry(.09, .11, .05, 30), teal, 0, 0, .11); d2.rotation.x = PI / 2; put(g, new T.TubeGeometry(new T.CatmullRomCurve3([V(0, 0, .13), V(.1, -.12, .3), V(.4, -.5, .5), V(.6, -1.2, .7), V(.5, -2, .9)]), 30, .028, 10), teal); });
   tool('termometre', g => { const b = put(g, box(.13, .5, .1, .05), white, .12, -.24, .14); b.rotation.z = .45; const s = put(g, box(.08, .16, .02, .01), std('#9be0c3', .3), .15, -.29, .195); s.rotation.z = .45; const t = put(g, new T.CylinderGeometry(.028, .02, .16, 12), steel, -.01, .03, .12); t.rotation.z = .45; });
   tool('buyutec', g => { put(g, new T.TorusGeometry(.27, .035, 14, 40), yolk, 0, 0, .28); const l = put(g, new T.CircleGeometry(.26, 36), new T.MeshStandardMaterial({ color: '#d9f4ff', transparent: true, opacity: .28, roughness: .05 }), 0, 0, .28, false); l.renderOrder = 5; const h = put(g, new T.CylinderGeometry(.045, .055, .5, 14), ink, .34, -.4, .3); h.rotation.z = .7; });
@@ -152,19 +162,42 @@ export function createStage(host, hooks) {
     const was = phase, moved = !!state.clinic !== !!next.clinic || state.who !== next.who; state = next; phase = next.phase; skin(next.theme); wantNight = next.asleep ? 1 : 0;
     eggG.visible = phase === 'egg'; nest.visible = phase === 'egg'; shellG.visible = phase === 'naming'; tray.visible = phase === 'home' && !next.clinic; furnish(phase === 'home' && !next.clinic ? next.home ?? [] : []);
     if (phase === 'egg') { paintEgg(next.warmth); if (cat) { cat.dispose(); cat = null; } blob.visible = true; return; }
+    if (loo && (next.clinic || next.asleep || phase !== 'home')) endLoo();
     stage = phase === 'naming' ? 'yavru' : next.stage; const key = next.coat + stage;
-    if (!cat || cat.key !== key) { const old = cat; cat?.dispose(); cat = new Cat({ coat: next.coat, stage }); world.add(cat.root); snd.setVoice({ yavru: 1.35, genc: 1.15, yetiskin: 1 }[stage]); cat.onLand = () => snd.bounce(.4); if (old && was === 'home' && moved) { if (!next.clinic && !next.asleep) { cat.root.position.set(-1.9, 0, .2); cat.goTo(0, 0); } } else if (old && was === 'home') { sparkle(headPos(), 24); cat.boing(1); } if (was === 'egg') { burst(V(0, 1, .5), ['#fffaf0', '#ffffff', '#ef5a45'], 26, 'chip'); snd.crack(); cat.boing(1.2); } }
+    if (!cat || cat.key !== key) { endLoo(); const old = cat; cat?.dispose(); cat = new Cat({ coat: next.coat, stage }); world.add(cat.root); snd.setVoice({ yavru: 1.35, genc: 1.15, yetiskin: 1 }[stage]); cat.onLand = () => snd.bounce(.4); if (old && was === 'home' && moved) { if (!next.clinic && !next.asleep) { cat.root.position.set(-1.9, 0, .2); cat.goTo(0, 0); } } else if (old && was === 'home') { sparkle(headPos(), 24); cat.boing(1); } if (was === 'egg') { burst(V(0, 1, .5), ['#fffaf0', '#ffffff', '#ef5a45'], 26, 'chip'); snd.crack(); cat.boing(1.2); } }
     cat.root.position.z = phase === 'naming' ? .28 : cat.root.position.z; if (phase === 'naming') cat.root.position.y = .1;
-    cat.dress({ ill: next.ill, look: next.look, mess: clamp(.12 + next.tangle / 9, 0, 1) }); if (!job || job.kind !== 'scoop') poops.forEach((p, i) => { p.visible = i < next.poops; p.scale.setScalar(1); });
+    cat.dress({ ill: next.ill, look: next.look, mess: clamp(.12 + next.tangle / 9, 0, 1) }); for (const k of ['poops', 'pees']) if (fresh || was !== 'home' || moved || next.asleep || next[k] < shown[k]) shown[k] = next[k]; // artanı kedi kendisi yapar
+    fresh = false; if (!loo && job?.kind !== 'scoop' && job?.kind !== 'cover') drawDirt();
     moodNow = next.mood; if (!eating) cat.mode = next.asleep ? 'sleep' : 'idle';
   }
 
   /* ---------- Bakım işleri ---------- */
   let job = null, eating = null, auto = null;
-  const NEED = { brush: 7, pour: 1, exam: 1, scoop: 1, top: 3, fare: 4, olta: 5 };
+  /* ---------- Kum kabı: git, eşele, yap, ört, dön ---------- */
+  let loo = null;
+  const step = (name) => { loo.step = name; loo.t = loo.cool = 0; hooks.onLoo?.(); };
+  const paw = amount => { loo.side = loo.side ? 0 : 1; cat.swat(loo.side, .5); snd.dig(); const p = tray.position.clone().add(V((loo.side ? .2 : -.2) * tray.scale.x, .34 * tray.scale.x, .3 * tray.scale.x)); for (let i = 0; i < amount; i++) bit('dot', ['#efdcae', '#d9c186', '#fff3d0'][i % 3], p.clone(), V((random() - .5) * 1.6, 1 + random() * 1.3, .3 + random() * .9), { life: .8, floor: .05, scale: .8 }); };
+  function endLoo() { if (!loo) return; loo = null; shown = { poops: state.poops, pees: state.pees }; cat.squat = 0; cat.stay = false; cat.look = null; cat.hops = []; drawDirt(); if (state.asleep || state.clinic) cat.root.position.y = 0; cat.goTo(0, 0); }
+  function looTick(dt) {
+    if (!loo) {
+      const kind = state.poops > shown.poops ? 'poops' : state.pees > shown.pees ? 'pees' : ''; if (!kind || phase !== 'home' || state.clinic || state.asleep || job || eating || paused || cat.busy || ptr.down) return;
+      loo = { kind, side: 0 }; lastKind = kind; cat.goTo(tray.position.x, tray.position.z - .4 * tray.scale.x, .12 * tray.scale.x); return step('go');
+    }
+    const l = loo; l.t += dt; l.cool -= dt; if (l.step === 'go') { if (!cat.busy) { cat.stay = true; cat.heading = .25; step('dig'); } return; }
+    if (l.step === 'leave') { if (!cat.busy) { loo = null; cat.boing(1); snd.trill(); hearts(headPos().add(V(0, .7, .2)), 2); drawDirt(); hooks.onLoo?.(); } return; }
+    cat.look = tray.position.clone().add(V(.1, .1, 1)); cat.heading = .25;
+    if (l.step === 'dig') { if (l.cool <= 0) { l.cool = .3; paw(6); } if (l.t > 1.5) step('squat'); }
+    else if (l.step === 'squat') {
+      cat.squat = 1; moodHold('happy', .3, true); if (l.t > .6 && l.t < 2.4 && l.cool <= 0) { if (l.kind === 'pees') { l.cool = .13; snd.pee(); } else { l.cool = .9; snd.plop(); cat.boing(.4); } }
+      if (l.t > 2.9) { cat.squat = 0; shown[l.kind] = min(state[l.kind], shown[l.kind] + 1); drawDirt(); if (state.bare && shown.poops === state.poops && shown.pees === state.pees) { away(); } else step('cover'); }
+    } else { const k = clamp(l.t / 1.9), g = openOne(); if (g) bury(g, k); if (l.cool <= 0) { l.cool = .28; paw(7); } if (k >= 1) away(); }
+  }
+  function away() { cat.stay = false; cat.look = null; cat.goTo(0, 0); step('leave'); }
+
+  const NEED = { cover: 3, brush: 7, pour: 1, exam: 1, scoop: 1, top: 3, fare: 4, olta: 5 };
   function start(kind, opt = {}) {
-    cancel(); job = { kind, n: 0, need: opt.need ?? NEED[kind], tool: opt.tool ?? opt.food ?? kind, spot: opt.spot, at: null, vel: V(), last: null, t: 0, cool: .4, ...opt };
-    const g = TOOL[job.tool]; g.visible = true; job.g = g; g.rotation.set(0, 0, 0); job.pos = kind === 'top' ? V(.75, .3, 1.35) : kind === 'pour' ? V(.95, 1.1, 1.15) : kind === 'scoop' ? tray.position.clone().add(V(.7, .9, .4))   : V(min(.95, span * .72), 1, 1.35); g.position.copy(job.pos);
+    endLoo(); shown = { poops: state.poops, pees: state.pees }; drawDirt(); cancel(); job = { kind, n: 0, need: opt.need ?? NEED[kind], tool: opt.tool ?? opt.food ?? kind, spot: opt.spot, at: null, vel: V(), last: null, t: 0, cool: .4, ...opt };
+    const g = TOOL[job.tool]; g.visible = true; job.g = g; g.rotation.set(0, 0, 0); job.pos = kind === 'top' ? V(.75, .3, 1.35) : kind === 'pour' ? V(.95, 1.1, 1.15) : kind === 'scoop' || kind === 'cover' ? tray.position.clone().add(V(.55, .9, .4))   : V(min(.95, span * .72), 1, 1.35); g.position.copy(job.pos);
     if (kind === 'pour') { fillBowl(job.food); setFood(0); bowl.visible = true; cat.look = null; } if (kind === 'brush') { cat.mess = .9; for (const f of cat.furs) f.setMess(.9); } if (kind === 'top') { job.ball = { v: V(), held: false, idle: 0 }; }
     ring.visible = !!job.spot || kind === 'pour'; hooks.onProgress(0); snd.pop(420);
   }
@@ -189,6 +222,7 @@ export function createStage(host, hooks) {
       if (k === 'top') { const p = onPlane(Z, 1.1); if (p) { p.y = max(.2, p.y); if (j.ball.held) j.to = p; } return; }
       if (k === 'fare') { const p = onPlane(Y, .1); if (p) j.to = V(clamp(p.x, -span, span), .08, clamp(p.z, .7, 1.9)); return; }
       if (k === 'scoop') { const p = onPlane(Z, tray.position.z + .05); if (p) j.to = p.setY(max(.33, p.y)); return; }
+      if (k === 'cover') { const y = .34 * tray.scale.x, p = onPlane(Y, y), c = tray.position, r = tray.scale.x; if (p) { j.to = V(clamp(p.x, c.x - .42 * r, c.x + .42 * r), y, clamp(p.z, c.z - .25 * r, c.z + .25 * r)); if (j.last) { const l = min(.2, j.last.distanceTo(j.to)); if (l > .015) { progress(l); const g = openOne(); if (g) bury(g, clamp(j.n / j.need)); if (j.cool <= 0) { j.cool = .13; snd.dig(); burst(j.to.clone().add(V(0, .05, .05)), ['#efdcae', '#d9c186'], 4); } j.last = j.to.clone(); } } else j.last = j.to.clone(); } return; }
       if (k === 'pour') { const p = onPlane(Z, 1.05); if (p) j.to = p.setY(max(.55, p.y)); return; }
       if (k === 'olta') { const p = onPlane(Z, 1.25); if (p) j.to = p.setY(max(.25, p.y)); return; }
       const p = h ? h.point.clone() : onPlane(Z, .75); if (!p) return; j.to = p; j.hit = h; if (h) j.norm = h.face.normal.clone().transformDirection(h.object.matrixWorld);
@@ -230,7 +264,7 @@ export function createStage(host, hooks) {
   // Kendiliğinden yap: parmağın gideceği yolu oyun çizer
   function drive(dt) {
     const j = job; if (!auto || !j) return; auto.t += dt; const t = auto.t; let p;
-    if (j.kind === 'brush') { const k = t * 1.1 % 2; p = headPos().add(V(sin(t * 1.9) * .5, .45 - (k % 1) * 1.5, .5)); } else if (j.kind === 'scoop') { const q = poops.findLast(o => o.visible); p = (q ? q.getWorldPosition(V()) : tray.position.clone()).add(V(0, .05 + max(0, .8 - t), .1)); }
+    if (j.kind === 'brush') { const k = t * 1.1 % 2; p = headPos().add(V(sin(t * 1.9) * .5, .45 - (k % 1) * 1.5, .5)); } else if (j.kind === 'cover') p = tray.position.clone().add(V(sin(t * 5) * .28, .25, cos(t * 2.3) * .12)); else if (j.kind === 'scoop') { const q = dirt.findLast(o => o.visible); p = (q ? q.getWorldPosition(V()) : tray.position.clone()).add(V(0, .05 + max(0, .8 - t), .1)); }
     else if (j.kind === 'pour') p = bowl.position.clone().add(V(0, .75, 0)); else if (j.spot) p = at(j.spot); else if (j.kind === 'top') { if (!j.ball.held && j.ball.idle > .8 && !cat.busy) { j.ball.v.set((random() - .5) * 3, 3.4, .4); j.ball.idle = 0; snd.swish(); } return; } else p = j.kind === 'fare' ? V(sin(t * 1.7) * .9, .1, 1.3 + sin(t * 2.3) * .3) : V(sin(t * 2.1) * .7, .9 + sin(t * 3.1) * .4, 1.25);
     p.project(cam); move(p.x, p.y, true);
   }
@@ -242,15 +276,16 @@ export function createStage(host, hooks) {
     if (j.kind === 'brush') { if (j.dir) g.rotation.z = ease(g.rotation.z, clamp(j.dir.x * .5, -.5, .5), 8, dt); if (j.norm) { g.rotation.y = ease(g.rotation.y, clamp(j.norm.x * .8, -.8, .8), 8, dt); g.rotation.x = ease(g.rotation.x, clamp(-j.norm.y * .6, -.25, .5), 8, dt); g.position.addScaledVector(j.norm, .1); } g.position.z += .16; cat.look = null; moodHold('happy', .3, j.active && j.n > .5); cat.leanTo = j.active && j.hit ? clamp(j.pos.x, -1, 1) : 0; return; }
     if (j.kind === 'pour') {
       const near = hypot(j.pos.x - bowl.position.x, j.pos.z - bowl.position.z) < .5 && j.active; g.rotation.z = ease(g.rotation.z, near ? 2 : .12, 9, dt); ring.visible = !near; ring.position.copy(bowl.position).add(V(0, .3, 0)); ring.rotation.x = -PI / 2; ring.scale.setScalar(1.7 + sin(j.t * 5) * .15); cat.look = j.pos;
-      if (near && g.rotation.z > 1.3) { progress(dt / 1.5); setFood(j.n); if (j.cool <= 0) { j.cool = .045; snd.pour(j.food === 'yas' || j.food === 'sut'); bit(j.food === 'kuru' ? 'nugget' : 'dot', FOOD[j.food][random() * 3 | 0], V(j.pos.x - .15 + (random() - .5) * .14, j.pos.y - .12, bowl.position.z + (random() - .5) * .14), V(0, -1.2, 0), { life: .32, grav: -6 }); } } return;
+      if (near && g.rotation.z > 1.3) { progress(dt / 1.5); setFood(j.n); if (j.cool <= 0) { j.cool = .045; snd.pour(j.food === 'yas' || liquid(j.food)); bit(j.food === 'kuru' ? 'nugget' : 'dot', FOOD[j.food][random() * 3 | 0], V(j.pos.x - .15 + (random() - .5) * .14, j.pos.y - .12, bowl.position.z + (random() - .5) * .14), V(0, -1.2, 0), { life: .32, grav: -6 }); } } return;
     }
     if (j.spot) {
       const p = at(j.spot), near = j.active && j.pos.distanceTo(p) < .42 * size() + .1; ring.position.copy(p); ring.lookAt(cam.position); ring.scale.setScalar(1.2 + sin(j.t * 5) * .14); ring.material.color.set(near ? '#7dffb0' : '#ffffff'); cat.look = j.tool === 'asi' ? null : j.pos;
       if (j.tool === 'stetoskop') g.rotation.z = 0; if (near) { progress(dt / 1.7); if (j.cool <= 0) { j.cool = { stetoskop: .78, termometre: .4, buyutec: .5, el: .5, asi: .4 }[j.tool] ?? .5; if (j.tool === 'stetoskop') { snd.heart(); cat.boing(.22); } else if (j.tool === 'termometre') snd.beep(); else if (j.tool === 'el') { cat.boing(.5); snd.pop(300); } else if (j.tool === 'buyutec') snd.tick(); } } return;
     }
+    if (j.kind === 'cover') { g.rotation.z = ease(g.rotation.z, clamp(-j.vel.x * .12, -.3, .3), 8, dt); cat.look = j.pos; const q = openOne(); ring.visible = !!q && j.n < .3; if (q) { q.getWorldPosition(ring.position).y += .12; ring.lookAt(cam.position); } return; }
     if (j.kind === 'scoop') {
-      g.rotation.z = ease(g.rotation.z, j.load ? .1 : -.35, 8, dt); cat.look = j.pos; const q = poops.findLast(o => o.visible); ring.visible = !!q && !j.load; if (q) { q.getWorldPosition(ring.position).y += .15; ring.lookAt(cam.position); ring.scale.setScalar(1 + sin(j.t * 5) * .12); }
-      if (q && !j.load && j.active) { const p = q.getWorldPosition(V()); if (hypot(p.x - j.pos.x, (p.y + .1 - j.pos.y) * .7) < .27) { j.load = q; snd.scoop(); burst(p.clone().add(V(0, .1, 0)), ['#efdcae', '#d9c186'], 8); q.visible = false; g.add(j.lump = q.clone()); j.lump.visible = true; j.lump.position.set(0, .03, 0); j.lump.scale.setScalar(.95); j.wait = 600; const l = j.lump; setTimeout(() => { l.removeFromParent(); }, 620); progress(1); } } if (j.load) { j.to = tray.position.clone().add(V(.1, 1.35, .3)); } return;
+      g.rotation.z = ease(g.rotation.z, j.load ? .1 : -.35, 8, dt); cat.look = j.pos; const q = dirt.findLast(o => o.visible); ring.visible = !!q && !j.load; if (q) { q.getWorldPosition(ring.position).y += .15; ring.lookAt(cam.position); ring.scale.setScalar(1 + sin(j.t * 5) * .12); }
+      if (q && !j.load && j.active) { const p = q.getWorldPosition(V()); if (hypot(p.x - j.pos.x, (p.y + .1 - j.pos.y) * .7) < .27) { j.load = q; snd.scoop(); burst(p.clone().add(V(0, .1, 0)), ['#efdcae', '#d9c186'], 8); q.visible = q.userData.mound.visible = false; g.add(j.lump = q.clone()); j.lump.visible = true; j.lump.position.set(0, .03, 0); j.lump.scale.setScalar(.95); j.wait = 600; const l = j.lump; setTimeout(() => { l.removeFromParent(); }, 620); progress(1); } } if (j.load) { j.to = tray.position.clone().add(V(.1, 1.35, .3)); } return;
     }
     // Fare ve olta: kedi izler, yaklaşınca atılır
     g.rotation.z = clamp(-j.vel.x * .07, -.5, .5); if (j.kind === 'fare') { if (j.vel.length() > .25) g.rotation.y = Math.atan2(j.vel.x, j.vel.z); g.rotation.z = 0; if (j.active && j.vel.length() > 1 && random() < dt * 1.6) snd.squeak(); } else { g.scale.x = ease(g.scale.x, j.pos.x < 0 ? -1 : 1, 7, dt); feather.rotation.set(clamp(j.vel.y * .12, -.7, .7), j.t * 1.5, clamp(-j.vel.x * .16, -1, 1)); if (!j.active) j.pos.y += sin(j.t * 3) * .002; }
@@ -271,29 +306,32 @@ export function createStage(host, hooks) {
 
   /* ---------- Yemek ---------- */
   // Kedi kaba eğilir, her çiğnemede ses gelir ve kaptaki azalır.
-  function eat(kind, done) { fillBowl(kind); setFood(1); bowl.visible = true; eating = { kind, t: -.7, n: 0, total: kind === 'sut' ? 13 : 15, done }; cat.look = null; cat.mode = 'eat'; snd.trill(); }
+  function eat(kind, done) { fillBowl(kind); setFood(1); bowl.visible = true; eating = { kind, t: -.7, n: 0, total: liquid(kind) ? 13 : 15, done }; cat.look = null; cat.mode = 'eat'; snd.trill(); }
   function eatTick(dt) {
-    const e = eating; if (!e) return; e.t += dt; const beat = e.kind === 'sut' ? .24 : .33; cat.chewing = e.t > 0; const k = e.t / beat % 1; cat.jaw = e.t > 0 && e.kind !== 'sut' ? max(0, sin(k * PI * 2)) : 0; cat.licking = e.kind === 'sut' && e.t > 0; cat.dip = e.kind === 'sut' ? .88 : e.n % 4 === 0 ? 1 : .74; // eğil, kap, başını kaldırıp çiğne
-    if (e.t > e.n * beat) { if (e.n < e.total) { e.kind === 'sut' ? snd.lap(e.n) : snd.chew(e.kind !== 'kuru', e.n); setFood(1 - (e.n + 1) / e.total); if (e.n % 2) bit('dot', FOOD[e.kind][e.n % 3], bowl.position.clone().add(V((random() - .5) * .3, .25, .15)), V((random() - .5) * 1.4, 1.3, .8), { life: .6, scale: .8, floor: .1 }); cat.boing(.12); } e.n++; }
+    const e = eating; if (!e) return; e.t += dt; const wet = liquid(e.kind), beat = wet ? .24 : .33; cat.chewing = e.t > 0; const k = e.t / beat % 1; cat.jaw = e.t > 0 && !wet ? max(0, sin(k * PI * 2)) : 0; cat.licking = wet && e.t > 0; cat.dip = wet ? .88 : e.n % 4 === 0 ? 1 : .74; // eğil, kap, başını kaldırıp çiğne
+    if (e.t > e.n * beat) { if (e.n < e.total) { wet ? snd.lap(e.n) : snd.chew(e.kind !== 'kuru', e.n); setFood(1 - (e.n + 1) / e.total); if (e.n % 2) bit('dot', FOOD[e.kind][e.n % 3], bowl.position.clone().add(V((random() - .5) * .3, .25, .15)), V((random() - .5) * 1.4, 1.3, .8), { life: .6, scale: .8, floor: .1 }); cat.boing(.12); } e.n++; }
     if (e.n > e.total + 1) { eating = null; cat.mode = 'idle'; cat.jaw = 0; cat.chewing = false; cat.licking = true; const c = cat; setTimeout(() => { c.licking = false; }, 1100); setTimeout(() => { bowl.visible = false; }, 700); snd.yum(); moodHold('happy', 2.6, true); hearts(headPos().add(V(0, .85, .2)), 4); e.done?.(); }
   }
   function moodHold(m, sec, on) { if (on) { moodNow = m; moodUntil = clock + sec; } }
 
   /* ---------- Kare ---------- */
-  let clock = 0, last = 0, w = 0, h = 0, slow = 0, frames = 0, dpr = min(2, devicePixelRatio || 1), paused = false, skip = 0, snoreT = 0, zzT = 0, dead = false;
+  let clock = 0, last = 0, w = 0, h = 0, full = 0, pad = 0, pan = 0, slow = 0, frames = 0, dpr = min(2, devicePixelRatio || 1), paused = false, skip = 0, snoreT = 0, zzT = 0, dead = false;
   function layout() {
-    const b = host.getBoundingClientRect(); if (!b.width || !b.height) return; w = b.width; h = b.height; gl.setPixelRatio(dpr); gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    const b = host.getBoundingClientRect(); const i = host.parentElement.getBoundingClientRect(); if (!b.width || !b.height || !i.height) return;
+    // Tuval telefonda üst ve alt düğmelerin arkasına da uzanır; kedi ortadaki boş alana göre yerleşir.
+    w = b.width; h = i.height; full = b.height; pad = i.top - b.top; gl.setPixelRatio(dpr); gl.setSize(w, full, false); cam.setViewOffset(w, h, 0, -pad, w, full);
   }
-  new ResizeObserver(layout).observe(host); layout();
+  { const ro = new ResizeObserver(layout); ro.observe(host); ro.observe(host.parentElement); } layout();
   function frame(now) {
     if (dead) return; requestAnimationFrame(frame); const raw = (now - last) / 1000; if (raw < 1 / 70) return; last = now; if (document.hidden || !w || paused === 'dur') return; if (paused && ++skip % 3) return;
     const dt = min(.05, raw * (paused ? 1 : 1)); clock += dt; LIGHT.uTime.value = clock;
     // Yavaş telefonda önce tüy katmanı, sonra çözünürlük azalır
     if (!paused && raw < .3) { slow = slow * .96 + raw * .04; if (++frames > 70 && slow > .027) { frames = 0; if (QUALITY.shells > 12) { QUALITY.shells -= 4; cat?.furs.forEach(f => f.quality()); rug.quality(); } else if (dpr > 1) { dpr = max(1, dpr - .35); layout(); } else if (gl.shadowMap.enabled && sun.castShadow) sun.castShadow = false; else if (QUALITY.shells > 7) { QUALITY.shells = 7; cat?.furs.forEach(f => f.quality()); } } }
-    const portrait = w / h < .95, k = size() * .55 + .45, fit = tanFit(portrait ? 3.05 : 3.5); tray.position.set(portrait ? -1.02 : -1.75, .02, portrait ? 1.12 : .85); tray.rotation.y = portrait ? .3 : .25; tray.scale.setScalar(portrait ? .74 : 1); bowl.position.set(0, .1, (cat?.size ?? .8) * .98 + .16); bowl.scale.setScalar(.25 + .75 * (cat?.size ?? 1)); span = portrait ? 1.05 : 1.8;
-    if (!ptr.down || ptr.on !== 'orbit') { wantOrbit *= 1 - dt * .5; wantTip *= 1 - dt * .5; } orbit = ease(orbit, wantOrbit, 7, dt); near = ease(near, eating ? 1 : job?.kind === 'brush' || job?.spot ? .6 : 0, 2.5, dt); tip = ease(tip, wantTip, 7, dt);
-    const dist = fit * (phase === 'home' ? k : .98) * (1 - near * .16), ty = (phase === 'egg' ? 1.2 : 1.22 * k) - near * .22 * k + (h < 330 ? -.08 : 0), a = orbit + (calm ? 0 : sin(clock * .25) * .02); cam.position.set(sin(a) * dist, ty + dist * (.13 + tip + near * .06), cos(a) * dist + .3); cam.lookAt(0, ty, 0);
-    const view = `${w}x${h}${stage}`; if (HOME.fener && view !== hung && abs(orbit) < .05 && near < .02) { hung = view; cam.updateMatrixWorld(); aim(0, .97); const p = onPlane(Z, -1.7); if (p) HOME.fener.position.y = min(2.5, p.y - .3); }
+    const portrait = w / h < .95, k = size() * .55 + .45, fit = tanFit(3.5), m = portrait ? k : 1; tray.position.set(portrait ? -1.16 * m : -1.75, .02, portrait ? .72 : .85); tray.rotation.y = .25; tray.scale.setScalar(portrait ? .94 * m : 1.05); bowl.position.set(0, .1, (cat?.size ?? .8) * .98 + .16); bowl.scale.setScalar(.25 + .75 * (cat?.size ?? 1)); span = portrait ? 1.05 : 1.8;
+    const atTray = job?.kind === 'scoop' || job?.kind === 'cover' || (loo && loo.step !== 'leave');
+    if (!ptr.down || ptr.on !== 'orbit') { wantOrbit *= 1 - dt * .5; wantTip *= 1 - dt * .5; } orbit = ease(orbit, wantOrbit, 7, dt); near = ease(near, eating ? 1 : job?.kind === 'brush' || job?.spot ? .6 : atTray ? 1.5 : 0, 2.5, dt); pan = ease(pan, atTray ? tray.position.x * .7 : 0, 2.5, dt); tip = ease(tip, wantTip + (atTray ? .13 : 0), atTray ? 3 : 7, dt);
+    const dist = fit * (phase === 'home' ? k : .98) * (1 - near * .16), ty = (phase === 'egg' ? 1.2 : 1.22 * k) - near * .22 * k + (h < 330 ? -.08 : 0), a = orbit + (calm ? 0 : sin(clock * .25) * .02); cam.position.set(pan + sin(a) * dist, ty + dist * (.13 + tip + near * .06), cos(a) * dist + .3); cam.lookAt(pan, ty, 0);
+    const view = `${w}x${h}x${full}${stage}`; if (HOME.fener && view !== hung && abs(orbit) < .05 && near < .02) { hung = view; cam.updateMatrixWorld(); aim(0, .97 - 2 * pad / full); const p = onPlane(Z, -1.7); if (p) HOME.fener.position.y = min(2.5, p.y - .3); }
     night = ease(night, wantNight, 2.2, dt); hemi.intensity = 2.1 - night * 1.45; hemi.color.set('#fffaf0').lerp(C1, night); sun.intensity = 2.6 - night * 2.1; sun.color.set('#fff3dc').lerp(C2, night); skyMat.color.set('#ffffff').lerp(C3, night); LIGHT.uKey.value.setRGB(1.15, 1.05, .92).lerp(C4, night); LIGHT.uSky.value.setRGB(.8, .84, .92).lerp(C5, night); LIGHT.uGround.value.setRGB(.52, .43, .36).lerp(C6, night);
     hoverT = max(0, hoverT - dt); joy = max(0, joy - dt * (ptr.down ? .1 : .3)); snd.purr(state.asleep ? .3 : joy);
     if (phase === 'egg') { const e = eggIn.userData; e.v = (e.v ?? 0) + (-(e.a ?? 0) * 140 - (e.v ?? 0) * 5) * dt; e.a = (e.a ?? 0) + e.v * dt; eggIn.rotation.z = e.a + (calm ? 0 : sin(clock * 2) * .015 * (1 + state.warmth / 30)); eggIn.scale.setScalar(1 + abs(e.a) * .06); blob.position.set(0, .104, .2); }
@@ -303,9 +341,9 @@ export function createStage(host, hooks) {
       const holding = clock < moodUntil; cat.mood = holding ? moodNow : state.asleep ? 'sleep' : joy > .25 && !state.ill ? 'happy' : state.mood; if (!holding) moodNow = state.mood;
       if (!job) { cat.leanTo = touchP ? clamp(touchP.x * 1.6, -1, 1) : 0; cat.tilt = touchP && touchHead ? clamp(-touchP.x * .7, -.3, .3) : 0; if (touchP) cat.look = null; }
       for (const f of cat.furs) { const t = job && job.active && job.hit && job.kind !== 'brush' ? job.pos : touchP; f.press(t, .3); }
-      eatTick(dt); work(dt); cat.update(dt, night > .5); blob.position.set(cat.root.position.x, .104, cat.root.position.z + .05); const s = cat.size * (1 - cat.root.position.y * .5); blob.scale.set(s, s, s);
+      eatTick(dt); looTick(dt); work(dt); cat.update(dt, night > .5); blob.position.set(cat.root.position.x, .104, cat.root.position.z + .05); const s = cat.size * (1 - cat.root.position.y * .5); blob.scale.set(s, s, s);
       if (state.asleep) { snoreT -= dt; if (snoreT < 0) { snoreT = 4.1; snd.snore(); } zzT -= dt; if (zzT < 0) { zzT = 1.5; hooks.onZ?.(screen(headPos().add(V(.35, .35, .3)))); } } else if (state.ill === 'nezle' && (snoreT -= dt) < 0) { snoreT = 7 + random() * 5; if (!job && !eating) { snd.sneeze(); cat.boing(-.8); } }
-      if (phase === 'home' && state.poops && (stinkT -= dt) < 0) { stinkT = .7; const q = poops.filter(o => o.visible); if (q.length) bit('dot', '#9fbf4d', q[random() * q.length | 0].getWorldPosition(V()).add(V(0, .3, 0)), V((random() - .5) * .2, .45, 0), { life: 1.2, grav: 0, scale: 1.1 }); }
+      if (phase === 'home' && shown.poops && (stinkT -= dt) < 0) { stinkT = state.bare ? .35 : .8; const q = poops.filter(o => o.visible); if (q.length) bit('dot', '#9fbf4d', q[random() * q.length | 0].getWorldPosition(V()).add(V(0, .3, 0)), V((random() - .5) * .2, .45, 0), { life: 1.2, grav: 0, scale: 1.1 }); }
     }
     if (lamp) lamp.emissiveIntensity = .35 + night * 1.5 + (calm ? 0 : sin(clock * 2) * .06); if (HOME.akvaryum?.visible) for (const f of fish) { const k = clock * .35 * f.userData.v; f.position.set(sin(k) * .27, f.userData.y + sin(clock * 1.3 + f.userData.v) * .02, .03); f.rotation.y = cos(k) * f.userData.v > 0 ? 0 : PI; }
     blob.material.opacity = .85 - night * .3;
@@ -314,7 +352,7 @@ export function createStage(host, hooks) {
   }
   const C1 = new T.Color('#7f93d6'), C2 = new T.Color('#9fb4ff'), C3 = new T.Color('#1c2b5e'), C4 = new T.Color(.2, .25, .5), C5 = new T.Color(.32, .36, .62), C6 = new T.Color(.2, .17, .28);
   const tanFit = width => max((h < 330 ? 2.75 : 3.45) / (2 * .268), width / (2 * .268 * max(.2, w / h)));
-  const screen = p => { p.project(cam); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; };
+  const screen = p => { p.project(cam); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * full - pad]; };
   requestAnimationFrame(frame);
 
   /* ---------- Portre: panellerdeki kedi resimleri ---------- */
@@ -329,6 +367,7 @@ export function createStage(host, hooks) {
   return {
     canvas, set, start, cancel, eat, portrait, sparkle: () => cat && sparkle(headPos(), 22), hearts: n => cat && hearts(headPos().add(V(0, .7, .2)), n),
     finishMeal() { const e = eating; if (!e) return; eating = null; bowl.visible = false; Object.assign(cat, { mode: 'idle', jaw: 0, chewing: false, licking: false }); e.done?.(); },
+    get loo() { return loo && { kind: loo.kind, step: loo.step }; }, fresh() { endLoo(); fresh = true; },
     get job() { return job?.kind ?? (eating ? 'eat' : null); }, auto() { if (job) auto = { t: 0 }; },
     tapEgg(warm) { eggIn.userData.v = (random() < .5 ? -1 : 1) * (2.4 + warm * .02); state.warmth = warm; paintEgg(warm); snd.eggTap(warm); burst(V((random() - .5) * .5, 1.5, .9), ['#fffaf0', '#ffc53d'], 4); },
     cheer(m, sec) { moodHold(m, sec, true); cat?.boing(1); }, pause(v) { paused = v; }, onScreen: name => cat ? screen(name === 'head' ? headPos() : at(name)) : null,

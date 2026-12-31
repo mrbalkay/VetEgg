@@ -111,7 +111,7 @@ export function waiting(s, i) {
   if (s.asleep) return 'Kedin uyuyor';
   if (k === 'feed') return E.feed(c, 'kuru').coins ? '' : 'Şu an tok, acıkınca gel';
   if (k === 'play') return E.play(c, 'top').coins ? '' : s.stats.mutlu >= 80 ? 'Şu an keyfi yerinde' : 'Önce dinlenip iyileşmeli';
-  if (k === 'clean') return s.poops ? '' : 'Kum kabı şu an temiz';
+  if (k === 'clean') return E.dirt(s) ? '' : 'Kum kabı şu an temiz';
   return k === 'catch' && !E.play(c, 'top').ok ? 'Önce dinlenip iyileşmeli' : '';
 }
 export const claimable = s => s.vet.tasks.some((_, i) => taskDone(s, i) && !s.vet.got[i]) || giftReady(s);

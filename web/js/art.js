@@ -87,6 +87,8 @@ const ICON = {
   kuru: P('M10 6h20l3 29H7z', '#0f7c86') + '<circle cx="20" cy="22" r="7" fill="#ffc53d"/>',
   yas: P('M5 13h30v17q-15 6-30 0z', '#3bb58a') + '<ellipse cx="20" cy="13" rx="15" ry="5" fill="#d98a5a"/>',
   tavuk: P('M8 24C6 10 24 2 32 12c6 9-6 18-14 16l-6 6a3 3 0 0 1-5-2 3 3 0 0 1-1-5z', '#f0b469'),
+  su: P('M8 14h24l-3 20H11z', '#fff') + P('M10 20h20l-2 11H12z', '#6fd0ea') + P('M20 3q5 6 0 9-5-3 0-9z', '#6fd0ea'),
+  tirmik: P('M18 4h4v20h-4z', '#ffc53d') + P('M8 23h24v5H8z', '#ef5a45') + P('M9 28h3v7H9zM18 28h4v7h-4zM28 28h3v7h-3z', '#ef5a45'),
   sut: P('M12 13l4-8h8l4 8v22H12z', '#fff') + P('M12 21h16v8H12z', '#6fd0ea'),
   fare: P('M6 26c0-14 22-16 26 0z', '#9fb0ba') + '<circle cx="14" cy="14" r="5" fill="#ff9d9d"/>' + P('M32 26q6 0 4-10M11 21v.1'),
   olta: P('M5 35L24 6q8 0 8 12') + P('M32 18c7 6 5 14 0 17-5-3-7-11 0-17z', '#ef5a45'),
@@ -116,8 +118,9 @@ const ICON = {
 };
 export const icon = id => `<svg class="icon" viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ICON[id]}</svg>`;
 
-export const tray = n => `<svg viewBox="0 0 220 120" aria-hidden="true"><ellipse cx="110" cy="108" rx="104" ry="10" fill="${INK}" opacity=".18"/>
+export const tray = (n, pees = 0, bare = false) => `<svg viewBox="0 0 220 120" aria-hidden="true"><ellipse cx="110" cy="108" rx="104" ry="10" fill="${INK}" opacity=".18"/>
 <path fill="#f3e2b8" stroke="${INK}" stroke-width="5" d="M18 48q92-30 184 0l-6 22H24z"/>
+${[[50, 50], [166, 50], [106, 56]].slice(0, pees).map(([x, y], i) => `<ellipse cx="${x}" cy="${y}" rx="17" ry="8" fill="${bare && !n && i === pees - 1 ? '#d9a93a' : '#cdb070'}" stroke="${INK}" stroke-width="3"/>`).join('')}
 ${[[74, 48], [138, 52], [106, 38]].slice(0, n).map(([x, y]) => `<g transform="translate(${x} ${y})"><path fill="#8a5a34" stroke="${INK}" stroke-width="4" stroke-linejoin="round" d="M-22 12c-4-12 6-12 8-14-2-12 10-10 12-22 10 6 12 14 8 20 10 2 14 14 8 18-8 6-30 6-36-2z"/><path class="stink" fill="none" stroke="#5b7d2a" stroke-width="4" stroke-linecap="round" d="M-14-22q-6-8 0-16M14-24q6-8 0-16"/></g>`).join('')}
 <path fill="#ef5a45" stroke="${INK}" stroke-width="5" stroke-linejoin="round" d="M12 52q98 32 196 0l-10 50q-88 12-176 0z"/></svg>`;
 

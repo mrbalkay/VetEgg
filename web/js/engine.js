@@ -10,6 +10,7 @@ export const STAGES = [
   { id: 'yetiskin', name: 'Yetişkin', from: 280 },
 ];
 
+export const WATER = { name: 'Temiz su', note: 'Her zaman var, ücretsiz. En sağlıklı içecek' };
 export const FOODS = {
   kuru: { name: 'Kuru mama', tok: 25, mutlu: 0, price: 0, note: 'Her zaman var, ücretsiz' },
   yas: { name: 'Yaş mama', tok: 35, mutlu: 8, price: 12, note: 'Doyurur ve sevindirir' },
@@ -69,6 +70,12 @@ export const ILLNESSES = {
     learn: 'Kediler yalanırken tüy yutar. Düzenli taramak yumağı azaltır.',
   },
   // Yalnızca klinikte, seviye yükseldikçe görülenler
+  idrar: {
+    name: 'İdrar yolu sorunu', from: 3, sign: 'kum kabına sık gidiyor ama az çiş yapıyor',
+    find: { termometre: 'Ateşi 38,7 derece. Normal.', el: 'Karnının alt kısmı sert. Dokununca miyavlıyor.' },
+    cure: 'Tedavi ve bol su', hint: 'Kum kabında ne oluyor? Karnının altına da bak.',
+    learn: 'Kum kabına gidip çiş yapamayan kedi beklemez, hemen veterinere götürülür. Bol su içmek bu sorunu azaltır.',
+  },
   kulak: {
     name: 'Kulak uyuzu', from: 2, sign: 'başını sallayıp kulağını kaşıyor',
     find: { buyutec: 'Kulağının içinde kahve telvesi gibi koyu kir var.', el: 'Kulağına dokununca başını kaçırıyor.' },
@@ -112,6 +119,8 @@ const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 const yes = (msg, extra) => ({ ok: true, msg, ...extra });
 const no = msg => ({ ok: false, msg });
 const add = (s, k, n) => { s.stats[k] = clamp(s.stats[k] + n, k === 'saglik' ? 10 : 0); };
+export const dirt = s => s.poops + s.pees; // kum kabında temizlenecek topak sayısı
+export const smelly = s => s.poops > 0 || s.pees > 1;
 const earn = (s, n) => { s.coins += n; };
 
 export const dayOf = s => Math.floor(s.clock / DAY) + 1;
@@ -123,7 +132,7 @@ export function newGame(now, rnd = Math.random) {
     v: 1, phase: 'egg', warmth: 0, name: '', coat: COATS[Math.floor(rnd() * COATS.length)],
     stats: { tok: 60, temiz: 90, mutlu: 70, enerji: 85, saglik: 90 },
     clock: 0, seen: now, growth: 0, coins: 20, asleep: false,
-    poops: 0, digest: [], filth: 0, overfed: 0, tired: 0, tangle: 0,
+    poops: 0, pees: 0, bladder: 40, thirst: 20, bare: false, digest: [], filth: 0, overfed: 0, tired: 0, tangle: 0,
     ill: null, nextCase: 4 + rnd() * 2, exam: null, checkup: 0, cured: 0,
     pantry: { yas: 1, tavuk: 0, sut: 0 }, toys: ['top'], extras: [], vaccines: [],
     look: '', theme: 'sari', den: [], vet: null,
@@ -157,12 +166,18 @@ export function tick(s, now, rnd = Math.random) {
 
   s.clock += min;
   add(s, 'tok', -(s.asleep ? 1.5 : 4) * min);
-  add(s, 'temiz', -(1.5 + s.poops * 4) * min);
+  add(s, 'temiz', -(1.5 + (s.poops * 4 + s.pees * 1.5) * (s.bare ? 1.5 : 1)) * min);
   add(s, 'mutlu', -(s.asleep ? 0 : 3 + (s.ill ? 3 : 0)) * min);
   add(s, 'enerji', (s.asleep ? 25 : -2.5) * min);
   if (s.asleep && s.stats.enerji >= 100) s.asleep = false;
 
-  while (s.digest.length && s.digest[0] <= s.clock) { s.digest.shift(); s.poops = Math.min(3, s.poops + 1); }
+  // Kum kabı: uyurken gitmez. Kap doluysa çişini tutar ve huzursuz olur. Yavrular üstünü örtmeyi bazen unutur.
+  s.thirst = clamp(s.thirst + (s.asleep ? 3 : 7) * min); s.bladder = clamp(s.bladder + (s.asleep ? 3 : 9) * min);
+  if (!s.asleep) {
+    const went = () => { s.bare = rnd() < { yavru: .4, genc: .15 }[stageOf(s).id]; };
+    while (s.digest.length && s.digest[0] <= s.clock) { s.digest.shift(); if (s.poops < 3) { s.poops++; went(); } }
+    if (s.bladder >= 100) { if (s.pees < 3) { s.pees++; s.bladder = 0; went(); } else add(s, 'mutlu', -3 * min); }
+  }
 
   // Bakım eksikleri birikir ve belirli bir hastalığa dönüşür.
   s.filth = s.poops ? s.filth + s.poops * min : 0;
@@ -187,10 +202,25 @@ function away(s, min) {
   for (const k of ['tok', 'temiz', 'mutlu']) s.stats[k] = Math.max(Math.min(s.stats[k], 25), s.stats[k] - drop);
   add(s, 'enerji', min * 0.5);
   s.asleep = false;
-  if (min > 60 && !s.poops) { s.poops = 1; s.digest = []; }
+  s.thirst = Math.max(s.thirst, Math.min(70, s.thirst + min * .5));
+  if (min > 60) { if (!s.poops) { s.poops = 1; s.digest = []; } if (!s.pees) { s.pees = 1; s.bladder = 30; } }
 }
 
 const busy = s => s.phase !== 'home' ? no('Önce yavrun yumurtadan çıkmalı.') : s.asleep ? no(`${s.name} uyuyor. Önce uyandır.`) : null;
+
+export function drink(s) {
+  const b = busy(s); if (b) return b;
+  if (s.thirst < 20) return no(`${s.name} şu an susamadı.`);
+  const coins = s.thirst >= 55 ? 3 : 0;
+  s.thirst = 0; s.bladder = clamp(s.bladder + 45); add(s, 'mutlu', 4); earn(s, coins);
+  return yes(`${s.name} kana kana su içti. Birazdan kum kabına gider.`, { coins });
+}
+export function cover(s) {
+  const b = busy(s); if (b) return b;
+  if (!s.bare || !dirt(s)) return no('Kum zaten örtülü.');
+  s.bare = false; add(s, 'mutlu', 4); add(s, 'temiz', 4); earn(s, 3);
+  return yes('Örttün! Kediler kokularını saklamak için üstünü kumla örter.', { coins: 3 });
+}
 
 export function feed(s, id) {
   const b = busy(s); if (b) return b;
@@ -201,6 +231,7 @@ export function feed(s, id) {
   const full = s.stats.tok >= 85, hungry = s.stats.tok < 60;
   add(s, 'tok', f.tok); add(s, 'mutlu', f.mutlu);
   if (s.digest.length < 3) s.digest.push(s.clock + 1.2);
+  const wet = id === 'yas' || id === 'sut'; s.thirst = clamp(s.thirst + (wet ? -20 : 15)); if (wet) s.bladder = clamp(s.bladder + 15);
   if (id === 'sut' && !s.ill) { sicken(s, 'mide'); return yes(`${s.name} sütü içti ama karnı ağrımaya başladı.`); }
   if (full) {
     if (++s.overfed >= 2) { sicken(s, 'mide'); return yes(`Çok fazla oldu! ${s.name} karnını tutuyor.`); }
@@ -213,9 +244,11 @@ export function feed(s, id) {
 
 export function cleanPoop(s) {
   if (s.phase !== 'home') return no('');
-  if (!s.poops) return no('Kum kabı tertemiz.');
-  s.poops--; add(s, 'temiz', 22); earn(s, 5);
-  return yes(s.poops ? 'Biri gitti, devam et!' : 'Kum kabı tertemiz oldu. Ellerini yıkamayı unutma!', { coins: 5 });
+  if (!dirt(s)) return no('Kum kabı tertemiz.');
+  const big = s.poops > 0, coins = big ? 5 : 3;
+  if (big) s.poops--; else s.pees--;
+  add(s, 'temiz', big ? 22 : 10); earn(s, coins); s.bare = false;
+  return yes(dirt(s) ? 'Biri gitti, devam et!' : 'Kum kabı tertemiz oldu. Ellerini yıkamayı unutma!', { coins });
 }
 
 export function play(s, id) {
@@ -367,7 +400,8 @@ function restore(d, top) {
   for (const k in s.stats) s.stats[k] = num(d.stats?.[k], s.stats[k], k === 'saglik' ? 10 : 0, 100);
   for (const k of ['clock', 'growth', 'coins', 'filth', 'overfed', 'tired', 'tangle', 'checkup', 'cured', 'nextCase']) s[k] = num(d[k], s[k]);
   s.seen = num(d.seen, 0, 0, 1e15);
-  s.warmth = num(d.warmth, 0, 0, 100); s.poops = Math.floor(num(d.poops, 0, 0, 3));
+  s.warmth = num(d.warmth, 0, 0, 100); s.poops = Math.floor(num(d.poops, 0, 0, 3)); s.pees = Math.floor(num(d.pees, 0, 0, 3));
+  s.bladder = num(d.bladder, s.bladder, 0, 100); s.thirst = num(d.thirst, s.thirst, 0, 100); s.bare = d.bare === true && dirt(s) > 0;
   s.digest = Array.isArray(d.digest) ? d.digest.filter(Number.isFinite).slice(0, 3) : [];
   for (const k in s.pantry) s.pantry[k] = Math.floor(num(d.pantry?.[k], 0, 0, 999));
   s.toys = [...new Set(['top', ...list(d.toys, TOYS)])];

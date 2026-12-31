@@ -71,6 +71,9 @@ export const bounce = play(v => { tone(170 + v * 40, .14, { to: 85, vol: Math.mi
 export const squeak = play(() => { tone(1500, .1, { to: 2300, vol: .08, type: 'triangle' }); tone(2200, .1, { to: 1500, vol: .07, at: .1, type: 'triangle' }); });
 export const swish = play(() => hiss(.16, { f: 900, to: 3200, q: 1.2, vol: .24, a: .05 }));
 export const scoop = play(() => { hiss(.22, { f: 1500, to: 3600, q: .8, vol: .18, a: .05 }); tone(260, .12, { to: 420, vol: .1, at: .16 }); });
+export const pee = play(() => { hiss(.16, { f: r(1500, 2300), to: r(900, 1300), q: 3, vol: .13, a: .03 }); tone(r(700, 1100), .05, { to: r(500, 700), vol: .03 }); });
+export const dig = play(() => { hiss(.17, { f: 2600, to: 900, q: .7, vol: .24, a: .02 }); hiss(.1, { f: 4200, q: 1.5, vol: .08, at: .07 }); });
+export const plop = play(() => tone(240, .12, { to: 120, vol: .2 }));
 export const coin = play(() => { tone(988, .12, { type: 'triangle', vol: .12 }); tone(1319, .4, { type: 'triangle', vol: .12, at: .08 }); });
 export const win = play(() => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .55, { vol: .12, at: i * .09, type: 'triangle' })));
 export const oops = play(() => { tone(330, .2, { to: 260, vol: .1, type: 'triangle' }); tone(247, .3, { to: 196, vol: .1, at: .16, type: 'triangle' }); });

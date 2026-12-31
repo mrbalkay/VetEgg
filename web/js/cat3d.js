@@ -233,7 +233,7 @@ export class Cat {
     const wm = new T.MeshBasicMaterial({ color: k.tuxedo ? '#ffffff' : '#fffdf6', transparent: true, opacity: .85 });
     for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const a = onFace(d * .17, -.17 - i * .04); this.headG.add(tube([a, new T.Vector3(d * .42, a.y + .05 - i * .035, a.z - .02), new T.Vector3(d * .72, a.y + .05 - i * .09, a.z - .2)], .004, wm, 10)); }
 
-    this.look = null; this.mode = 'idle'; this.mood = 'normal'; this.p = { yaw: 0, pitch: 0, roll: 0, lid: 0, happy: 0, bend: 0, sleep: 0, jaw: 0, lick: 0, squash: 0, vs: 0, paw: [0, 0], ear: [0, 0], curl: 0, round: 0, turn: 0, lean: 0 };
+    this.look = null; this.mode = 'idle'; this.mood = 'normal'; this.p = { yaw: 0, pitch: 0, roll: 0, squat: 0, lid: 0, happy: 0, bend: 0, sleep: 0, jaw: 0, lick: 0, squash: 0, vs: 0, paw: [0, 0], ear: [0, 0], curl: 0, round: 0, turn: 0, lean: 0 };
     this.t = random() * 9; this.next = { blink: 2, ear: 3, glance: 2 }; this.glance = [0, 0]; this.hops = []; this.heading = 0; this.mess = 0;
     this.sync(0);
   }
@@ -261,7 +261,7 @@ export class Cat {
     if (mess > this.mess + .12 || mess < this.mess - .4) { this.mess = mess; for (const f of this.furs) f.setMess(mess); }
   }
   hop(to, high = .35, time = .42) { this.hops.push({ to, high, time, t: 0 }); }
-  goTo(x, z) { const p = this.root.position, last = this.hops.at(-1)?.to ?? p, d = hypot(x - last.x, z - last.z); if (d < .08) return; const n = Math.ceil(d / .8); for (let i = 1; i <= n; i++) this.hop({ x: last.x + (x - last.x) * i / n, z: last.z + (z - last.z) * i / n }, .28, .34); }
+  goTo(x, z, y = 0) { const p = this.root.position, last = this.hops.at(-1)?.to ?? p, d = hypot(x - last.x, z - last.z); if (d < .08 && abs(p.y - y) < .01) return; const n = Math.max(1, Math.ceil(d / .8)); for (let i = 1; i <= n; i++) this.hop({ x: last.x + (x - last.x) * i / n, z: last.z + (z - last.z) * i / n, y: i === n ? y : 0 }, i === n && y ? .5 : .28, .34); }
   get busy() { return this.hops.length > 0; }
   boing(v = 1) { this.p.vs += v * 3.2; }
   swat(i, amount = 1) { this.p.paw[i] = amount; this.pawT = .22; }
@@ -273,8 +273,8 @@ export class Cat {
     const h = this.hops[0]; let air = 0;
     if (h) {
       if (!h.from) { h.from = this.root.position.clone(); const dx = h.to.x - h.from.x, dz = h.to.z - h.from.z; if (hypot(dx, dz) > .05) this.heading = clamp(Math.atan2(dx, dz + .5), -1.1, 1.1); }
-      h.t = min(1, h.t + dt / h.time); air = sin(h.t * PI); this.root.position.set(h.from.x + (h.to.x - h.from.x) * h.t, air * h.high, h.from.z + (h.to.z - h.from.z) * h.t);
-      if (h.t === 1) { this.hops.shift(); this.p.vs -= 2.6; this.onLand?.(); if (!this.hops.length) this.root.position.y = 0; }
+      h.t = min(1, h.t + dt / h.time); air = sin(h.t * PI); this.root.position.set(h.from.x + (h.to.x - h.from.x) * h.t, h.from.y + ((h.to.y ?? 0) - h.from.y) * h.t + air * h.high, h.from.z + (h.to.z - h.from.z) * h.t);
+      if (h.t === 1) { this.hops.shift(); this.p.vs -= 2.6; this.onLand?.(); if (!this.hops.length) this.root.position.y = h.to.y ?? 0; }
     } else if (!this.stay) this.heading = ease(this.heading, 0, 3, dt);
     p.turn = ease(p.turn, this.heading, 9, dt);
     // Yaylanma
@@ -297,18 +297,18 @@ export class Cat {
     this.eyeU.uGaze.value.set(ease(this.eyeU.uGaze.value.x, gx || yaw * .12, 10, dt), ease(this.eyeU.uGaze.value.y, gy || -pitch * .1, 10, dt));
     p.jaw = ease(p.jaw, this.jaw ?? 0, 22, dt); p.lick = ease(p.lick, this.licking ? .5 + .5 * sin(t * 13) : 0, 18, dt);
     this.pawT = max(0, (this.pawT ?? 0) - dt); for (const i of [0, 1]) { if (!this.pawT) p.paw[i] = ease(p.paw[i], 0, 7, dt); p.ear[i] = ease(p.ear[i], 0, 7, dt); }
-    p.round = ease(p.round, this.ill === 'mide' || this.ill === 'parazit' ? 1 : 0, 3, dt); p.lean = ease(p.lean, this.leanTo ?? 0, 5, dt);
+    p.squat = ease(p.squat, this.squat ?? 0, 5, dt); p.round = ease(p.round, this.ill === 'mide' || this.ill === 'parazit' ? 1 : 0, 3, dt); p.lean = ease(p.lean, this.leanTo ?? 0, 5, dt);
     this.sync(air);
   }
   sync(air) {
     const p = this.p, t = this.t, b = p.bend, z = p.sleep, breath = sin(t * (z > .5 ? 1.5 : 2.6)) * (z > .5 ? .026 : .013), sq = p.squash - air * .06;
-    this.root.rotation.y = p.turn; this.pose.rotation.z = -p.lean * .12;
+    this.root.rotation.y = p.turn; this.pose.rotation.z = -p.lean * .12 + p.squat * sin(t * 38) * .006; const q = p.squat;
     this.pose.scale.set(this.size * (1 - sq * .5), this.size * (1 + sq), this.size * (1 - sq * .5));
-    this.bodyG.rotation.x = b * .4 + z * .2; const fat = 1 + p.round * .12; this.bodyG.scale.set((1 + breath * .8 + z * .1) * fat, 1 + breath - z * .28, (1 + breath + z * .1) * fat); this.bodyG.position.y = .3 - z * .08;
+    this.bodyG.rotation.x = b * .4 + z * .2; const fat = 1 + p.round * .12; this.bodyG.scale.set((1 + breath * .8 + z * .1) * fat, 1 + breath - z * .28 - q * .17, (1 + breath + z * .1) * fat); this.bodyG.position.y = .3 - z * .08;
     const chew = b * p.jaw * .05;
-    this.neck.position.set(p.lean * .05, 1.52 + breath * .8 - b * .8 - z * .96 - chew + this.headSize * .06 - .06, 0.17 + b * .5 + z * .52);
+    this.neck.position.set(p.lean * .05, 1.52 + breath * .8 - b * .8 - z * .96 - q * .2 - chew + this.headSize * .06 - .06, 0.17 + b * .5 + z * .52);
     this.headG.rotation.set(p.pitch + b * .34 + z * .12, p.yaw + z * .25, p.roll - p.lean * .2 + z * .22);
-    this.legs.forEach((g, i) => { const lift = p.paw[i]; g.rotation.set(-lift * 1.75 - z * 1.25 - b * .1, 0, (i ? -1 : 1) * lift * .25); g.position.y = .77 - z * .5; g.position.z = .4 + z * .12 + lift * .08; });
+    this.legs.forEach((g, i) => { const lift = p.paw[i]; g.rotation.set(-lift * 1.75 - z * 1.25 - b * .1, 0, (i ? -1 : 1) * lift * .25); g.position.y = .77 - z * .5 - q * .06; g.position.z = .4 + z * .12 + lift * .08; });
     this.ears.forEach((g, i) => { g.rotation.z = g.userData.z + (i ? -1 : 1) * (p.ear[i] * sin(t * 34) * .16 + (this.mood === 'sad' || this.mood === 'sick' ? .38 : 0) * (1 - z)); });
     this.open.scale.set(.06 + p.jaw * .012, .004 + p.jaw * .055, .03); this.open.visible = p.jaw > .04; this.mouth.position.y = p.jaw * .008; this.tongue.visible = p.lick > .05; this.tongue.rotation.x = 1.1 - p.lick * 1.8;
     if (this.drip) { const k = t * .45 % 1; this.drip.position.set(.02, -.15 - k * .14, this.nose.position.z + .03 - k * .02); this.drip.scale.setScalar(.6 + k * .8 - step(.85, 1, k)); }
@@ -321,7 +321,7 @@ export class Cat {
     let x = 0, y = 0, zz = 0, az = 0, up = -.35; const ds = 1.25 / n;
     for (let i = 0; i <= n; i++) {
       const v = i / n, sway = sin(t * 1.5 * happy - v * 2.6) * .5 * v * (1 - z * .8);
-      up = -.15 + v * 2.1 * (1 - z) - z * .1; az = .9 + v * 1.5 + z * v * 1.9 + sway;
+      up = -.15 + v * 2.1 * (1 - z) - z * .1 + this.p.squat * .7; az = .9 + v * 1.5 + z * v * 1.9 + sway;
       const cu = cos(up), dir = [sin(az) * cu, sin(up), -cos(az) * cu]; if (y < .02 && dir[1] < 0) dir[1] = 0;
       const sx = [cos(az), 0, sin(az)], sy = [dir[2] * sx[1] - dir[1] * sx[2], dir[0] * sx[2] - dir[2] * sx[0], dir[1] * sx[0] - dir[0] * sx[1]];
       for (let j = 0; j < m; j++) { const k = (i * m + j) * 3, a = R[k], c = R[k + 2], na = RN[k], nb = RN[k + 1], nc = RN[k + 2]; for (let q = 0; q < 3; q++) { P[k + q] = [x, y, zz][q] + sx[q] * a + sy[q] * c; N[k + q] = sx[q] * na + sy[q] * nc + dir[q] * nb; } }

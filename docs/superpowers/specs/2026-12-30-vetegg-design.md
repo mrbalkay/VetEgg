@@ -81,3 +81,13 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Dükkân:** seviyeyle açılan oda eşyaları (yatak, bayrak, tırmalama direği, akvaryum, yıldız fener) ve aksesuarlar (fular, veteriner kepi). Hiçbiri Pro istemez.
 - **Telefon:** Klinik, Görev ve Mini oyun başparmağın yetiştiği yerde. Balon sıradaki işi söyler ve tek dokunuşla açar. Android'de titreşim vardır, menüden kapanır (iPhone tarayıcısı titreşimi desteklemez). 320 piksel genişliğe ve yatay ekrana göre düzen.
 - **Kurallar** `klinik.js` içinde, DOM'suz ve testlidir. Kariyer `vet` alanında saklanır, bütün kediler için ortaktır. Eski kayıtlar kariyere baştan başlar, kedi ve altınlar korunur.
+
+## Sürüm 6: Kum kabı alışkanlığı, su ve geniş telefon ekranı
+
+- **Çiş:** mesane zamanla, su ve yaş mamayla daha hızlı dolar. Kedi dolunca kum kabına yürür, eşeler, yapar, üstünü kumla örter ve döner. Uyurken gitmez; kapta üç çiş topağı varsa tutar ve mutluluğu azalır.
+- **Örtme:** yavru kedi bazen (10'da 4), genç kedi seyrek unutur, yetişkin unutmaz. Açıkta kalan daha çok kokar; oyuncu tırmıkla örter ve 3 altın alır.
+- **Temizlik:** kaka (5 altın) ve çiş topağı (3 altın) kürekle ayrı alınır. Tek çiş topağı için uyarı çıkmaz.
+- **Su:** ücretsiz. Susuzluk ayrı bir gösterge değildir, balonda söylenir. Susuz kalmak kediyi hasta etmez.
+- **Klinik:** 3. seviyede "İdrar yolu sorunu". Öğrettiği: çiş yapamayan kedi beklemeden veterinere götürülür.
+- **Animasyon** `stage3d.js` içindedir, sayılar `engine.js`'te hemen işlenir. Oyuncu araya girerse animasyon biter, kayıt bozulmaz.
+- **Dik telefon:** oda üst ve alt düğmelerin arkasına uzanır, göstergeler tek satırdır (dokununca adı ve yüzdesi söylenir), Klinik, Görev ve Mini oyun sağda yüzer. Kamera daha geniş açıdan bakar, kum kabı bütün görünür. Yatay ve tablet düzeni aynı kaldı.
