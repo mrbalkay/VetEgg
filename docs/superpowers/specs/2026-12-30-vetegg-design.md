@@ -149,7 +149,7 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 ## Sürüm 13: fotoğraf makinesi ve albüm
 
 - **Çekim:** Sol alttaki mor makine düğmesi oyunu durdurmadan o anı çeker; bakım ve oyun sırasında da çalışır. Ayrı bir kamera kediyi ortalar, 4:5 fotoğraf üretir. Çekilmemiş bir an yaşanırken düğme sarıya döner.
-- **Albüm:** 20 an, dört sayfa (`SHOTS`, `PAGES`). Yeni an 5 altın ve 3 deneyim, sayfayı dolduran an 25 altın ve 8 deneyim verir; her an bir kez ödüllenir. Aynı an yeniden çekilince eskisi ancak "Albüme koy" ile değişir.
+- **Albüm:** 25 an, beş sayfa (`SHOTS`, `PAGES`). Yeni an 5 altın ve 3 deneyim, sayfayı dolduran an 25 altın ve 8 deneyim verir; her an bir kez ödüllenir. Aynı an yeniden çekilince eskisi ancak "Albüme koy" ile değişir.
 - **Mahremiyet:** Kedi kum kabındayken fotoğraf çekilmez. Resimler yalnızca cihazda (IndexedDB, `foto.js`) durur; kayda ve sunucuya yalnızca `vet.photos[an] = { t, n, d, y }` gider. Başka cihazda resim yerine bilgi yazısı görünür. Paylaşma düğmesi yoktur.
 - 2B sürümde çekim yoktur, albüm açılır.
 - **Gerçek sesler:** Miyav, mırlama, hapşırık, yalanma ve çiğneme gerçek kedilerden; su içme, kum, tırmalama, oyuncak ve banyo gerçek kayıtlardan gelir (41 kayıt, hepsi CC0). Hepsi tek dosyada (`ses/ses-<iz>.mp3`, yaklaşık 600 KB), yerleri `sesler.js` içindedir. Aynı çeşit art arda çalmaz, yavru kedi daha ince ses çıkarır. Dosya inene kadar eski üretilen ses çalar.
@@ -162,3 +162,13 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Hasat:** Kedi çimi kemirir, büyük kedi naneye yuvarlanır (yavru umursamaz), ayçiçeği çekirdeğine kuş gelir. Çim günde en çok beş kez altın verir.
 - **Bitki defteri:** Her gün bir bitki gelir, çocuk kediye güvenli mi zararlı mı karar verir. Yanlış cevapta ceza yoktur, doğrusu anlatılır. 12 bitki, bilgiler ASPCA listesiyle uyumludur.
 - **Kayıt:** `vet.garden = { pots, book, day, kept, cut }`, kediler arasında ortaktır. Herkese açıktır, Pro istemez. 3B yoksa aynı işler panelden yapılır.
+
+## Sürüm 15: misafir kedi
+
+- **Davet:** Klinikte iyileşen kedi, "Oyna" içindeki "Arkadaş çağır" ya da Menü > Arkadaşlar ile eve gelir. Odada ilk kez iki 3B kedi birlikte durur (`misafir.js`). Misafir taşıma çantasıyla gelir, kapağı çocuk açar, kedi kendi isteğiyle çıkar. "Uğurla" ile çantasına döner.
+- **Beş adım:** Koku (mendili misafirin yanağına sür, kedine koklat), Ödül (sırayla at), Oyun (tüyü sırayla yakalasınlar), Sev (ikisini de okşa, kedin arkadaşını yalar), Uyku (yatağı sürükle, birlikte uyurlar). Hepsinde "Kendiliğinden" ve "Vazgeç" vardır.
+- **Arkadaşlık:** 0-24 puan, dört düzey: Yeni tanıştılar, Tanıdık (4), Arkadaş (12), Can dostu (24). Bir adım aynı arkadaşla günde bir kez 2 puan verir; can dostluğu birkaç gün sürer. Puan hiç azalmaz. Düzey arttıkça kediler daha yakın oturur; burun buruna koklaşma, kafa tokuşturma, kovalamaca ve yalama kendiliğinden başlar.
+- **Kurallar:** Uyuyan, hasta, aşı günü gelmiş ya da çok yorgun kedi misafir ağırlamaz. Misafir varken kum, açlık ve susuzluk yine hatırlatılır. Günde en çok 12 adım altın verir.
+- **Defter ve albüm:** Her adımın ilk seferi arkadaşlık defterine kedi tanıştırma bilgisi ekler. Albüme beşinci sayfa ("İki kedi") gelir.
+- **Kayıt:** `vet.friends = { p, notes, day, did, paid }`. `p` ve `did` anahtarı `renk:ad/misafir` biçimindedir; evdeki her kedi misafirle baştan tanışır, defter ortaktır. Herkese açıktır, Pro istemez. 3B yoksa adımlar panelden yapılır.
+- Sunucu, eski sürümün tanımadığı fotoğraf anlarını ve arkadaşları kayıttan düşürmez.

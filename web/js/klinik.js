@@ -2,6 +2,7 @@
 // Hepsi s.vet içindedir ve kediler arasında ortaktır. Gün kaçırmanın cezası yoktur.
 import * as E from './engine.js';
 import * as B from './bahce.js';
+import * as F from './arkadas.js';
 
 export const LEVELS = [
   [0, 'Stajyer'], [30, 'Veteriner yardımcısı'], [80, 'Genç veteriner'], [150, 'Veteriner'], [250, 'Usta veteriner'],
@@ -52,8 +53,10 @@ export const SHOTS = {
   kuyruk: { name: 'Selam kuyruğu', page: 2, hint: 'Kuyruğu dikken çek' }, gobek: { name: 'Göbek açık', page: 2, hint: 'Göbeğini açınca çek' },
   kopuk: { name: 'Köpük canavarı', page: 3, hint: 'Köpük içindeyken çek' }, silkele: { name: 'Su fıskiyesi', page: 3, hint: 'Banyoda silkelenirken çek' }, kirp: { name: 'Kedi öpücüğü', page: 3, hint: 'Yavaşça göz kırparken çek' },
   yala: { name: 'Süslenme vakti', page: 3, hint: 'Yalanırken çek' }, yeter: { name: 'Yeter ama!', page: 3, hint: 'Kulaklarını yatırınca çek' },
+  yanyana: { name: 'Yan yana', page: 4, hint: 'Misafir kediyle otururken çek' }, tanis: { name: 'Merhaba burnu', page: 4, hint: 'Burun buruna koklaşırken çek' }, yaris: { name: 'Pati takımı', page: 4, hint: 'Misafirle tüy avlarken çek' },
+  dostyala: { name: 'Dost yıkaması', page: 4, hint: 'Arkadaşını yalarken çek' }, yumak: { name: 'Uyku yumağı', page: 4, hint: 'Can dostuyla uyurken çek' },
 };
-export const PAGES = ['Evde bir gün', 'Kedi keyfi', 'Hareketli anlar', 'Yakalaması zor'];
+export const PAGES = ['Evde bir gün', 'Kedi keyfi', 'Hareketli anlar', 'Yakalaması zor', 'İki kedi'];
 export const onPage = (s, i) => Object.keys(SHOTS).filter(id => SHOTS[id].page === i && s.vet.photos[id]).length;
 const info = d => ({ t: int(d.t, 1e15), n: String(d.n ?? '').slice(0, 14), d: Math.max(1, int(d.d, 99999)), y: String(d.y ?? '').slice(0, 10) });
 // Yeni an albüme girer. Çekilmiş anın fotoğrafı ancak istenirse değişir (swap).
@@ -65,7 +68,7 @@ export function snap(s, id, now, swap = false) {
 const POOL = [['feed', 2], ['brush', 1], ['play', 2], ['clean', 2], ['check', 1], ['catch', 15]];
 const WAIT = 3 * 60e3, SOON = 60e3, ROOM = 3;
 
-const blank = () => ({ xp: 0, album: {}, queue: [], next: 0, day: '', tasks: [], n: {}, got: [], gift: false, stamps: 0, best: 0, cases: {}, signs: {}, photos: {}, garden: B.blank() });
+const blank = () => ({ xp: 0, album: {}, queue: [], next: 0, day: '', tasks: [], n: {}, got: [], gift: false, stamps: 0, best: 0, cases: {}, signs: {}, photos: {}, garden: B.blank(), friends: F.blank() });
 const int = (v, hi = 1e9) => Number.isFinite(v) ? Math.floor(Math.min(hi, Math.max(0, v))) : 0;
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 
@@ -85,7 +88,7 @@ export function ready(s, now, today, rnd = Math.random) {
   for (const id in E.ILLNESSES) if (own(d.cases ?? {}, id) && int(d.cases[id])) v.cases[id] = int(d.cases[id], 9999);
   for (const id in SIGNS) if (own(d.signs ?? {}, id) && int(d.signs[id])) v.signs[id] = int(d.signs[id], 9999);
   for (const id in SHOTS) if (own(d.photos ?? {}, id) && int(d.photos[id]?.t, 1e15)) v.photos[id] = info(d.photos[id]);
-  v.garden = B.fix(d.garden); B.tick(s, now);
+  v.friends = F.fix(d.friends, PATIENTS.map(p => p.id)); v.garden = B.fix(d.garden); B.tick(s, now);
   if (Array.isArray(d.queue)) for (const q of d.queue) if (patient(q?.id) && (q.ill === null || own(E.ILLNESSES, q.ill)) && !v.queue.some(x => x.id === q.id) && v.queue.length < ROOM) v.queue.push({ id: q.id, ill: q.ill });
   v.next = Number.isFinite(d.next) ? d.next : 0;
   if (Array.isArray(d.tasks)) v.tasks = d.tasks.filter(t => Array.isArray(t) && own(TASKS, t[0]) && int(t[1]) > 0).slice(0, 3).map(([k, n]) => [k, int(n, 99)]);

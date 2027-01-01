@@ -93,6 +93,8 @@ npm test
 
 Balkon: kurallar `web/js/bahce.js`, sahne ve bitki modelleri `web/js/balkon.js`.
 
+Misafir kedi: kurallar `web/js/arkadas.js`, iki kedinin sahnesi `web/js/misafir.js`.
+
 `web/js/three.js`, three.js 0.188 (MIT) sürümünün yalnızca kullanılan sınıflarıdır. Yeni bir sınıf gerekirse aşağıdaki listeye ekleyip boş bir klasörde yeniden üret:
 
 ```bash

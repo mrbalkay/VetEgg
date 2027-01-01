@@ -73,7 +73,8 @@ function save(?string $old = null): string {
     $s = $keep($s);
     foreach ($den($s) as $i => $c) $s['den'][$i] = $keep($c);
   }
-  foreach (['cases', 'signs', 'photos', 'garden'] as $k) if (is_array($o['vet'][$k] ?? null) && is_array($s['vet'] ?? null) && !array_key_exists($k, $s['vet']) && ($s['vet']['xp'] ?? 0) >= ($o['vet']['xp'] ?? 0)) $s['vet'][$k] = (object) $o['vet'][$k]; // hastalık defteri, kedi dili, albüm ve balkon; deneyimi azalmışsa baştan başlamıştır
+  foreach (['cases', 'signs', 'photos', 'garden', 'friends'] as $k) if (is_array($o['vet'][$k] ?? null) && is_array($s['vet'] ?? null) && !array_key_exists($k, $s['vet']) && ($s['vet']['xp'] ?? 0) >= ($o['vet']['xp'] ?? 0)) $s['vet'][$k] = (object) $o['vet'][$k]; // hastalık defteri, kedi dili, albüm, balkon ve arkadaşlar; deneyimi azalmışsa baştan başlamıştır
+  if (is_array($o['vet']['photos'] ?? null) && is_array($s['vet']['photos'] ?? null) && ($s['vet']['xp'] ?? 0) >= ($o['vet']['xp'] ?? 0)) $s['vet']['photos'] = (object) ($s['vet']['photos'] + $o['vet']['photos']); // eski sürüm yeni anları tanımaz, albümden düşürmesin
   if (is_array($o) && !array_key_exists('vet', $s)) {
     $ids = fn($v) => is_array($v) ? array_filter($v, 'is_string') : [];
     if (is_array($o['vet'] ?? null)) { $s['vet'] = $o['vet']; $s['extras'] = array_values(array_unique([...$ids($s['extras'] ?? null), ...$ids($o['extras'] ?? null)])); }

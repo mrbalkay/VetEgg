@@ -2,6 +2,7 @@
 import * as T from './three.js';
 import { Cat, Fur, LIGHT, QUALITY, clamp, ease, shiny } from './cat3d.js';
 import { createBalcony, plantModel } from './balkon.js';
+import { createPals } from './misafir.js';
 import * as snd from './sound.js';
 
 const { sin, cos, atan2, PI, random, hypot, min, max, abs } = Math;
@@ -118,7 +119,7 @@ export function createStage(host, hooks) {
   }
   function settleItems(dt) {
     unstack();
-    for (const id in SPOT) { const g = thing(id); if (!g) continue; if (id === 'agac') g.visible = phase !== 'home' || state.clinic || !tall || !!own(id); const p = arr?.id === id ? arr.at : goal(id), k = arr ? 1 - Math.exp(-16 * dt) : 1; g.position.x += (p[0] - g.position.x) * k; if (!wall(id)) g.position.z += (p[1] - g.position.z) * k; }
+    for (const id in SPOT) { const g = thing(id); if (!g) continue; if (id === 'agac') g.visible = !state.pals && (phase !== 'home' || state.clinic || !tall || !!own(id)); const p = arr?.id === id ? arr.at : goal(id), k = arr ? 1 - Math.exp(-16 * dt) : 1; g.position.x += (p[0] - g.position.x) * k; if (!wall(id)) g.position.z += (p[1] - g.position.z) * k; }
     room.userData.tree.userData.body.scale.x = sideOf(room.userData.tree.position.x); if (HOME.tahta) HOME.tahta.rotation.y = SIDE * sideOf(HOME.tahta.position.x) + PI;
     for (const id of floorItems()) if (own(id)) { const p = goal(id); if (p[1] > -.75) span = min(span, max(.75, abs(p[0]) - .45)); } // oyun alanı eşyalara göre daralır
   }
@@ -259,6 +260,13 @@ export function createStage(host, hooks) {
   const at = name => spot[name].clone().multiplyScalar(cat?.size ?? 1).add(cat ? cat.root.position : V());
   const headPos = () => cat.headG.getWorldPosition(V());
 
+  /* ---------- Misafir kedi ---------- */
+  let pals = null; const two = () => state.pals && pals?.on;
+  function enterPals(next) {
+    pals ??= createPals({ world, cam, host: () => cat, onPlane, put, box, std, ball, bit, hearts, sparkle, calm, happy: sec => moodHold('happy', sec, true), hooks: { onProgress: v => hooks.onProgress(v), onPal: k => hooks.onPal?.(k), onScene: id => hooks.onScene?.(id), onZ: p => hooks.onZ?.(screen(p)), onTouch: () => hooks.onTouch?.(), onPurr: () => { purrT -= .03; if (purrT < 0) { purrT = .13; hooks.onPurr?.(); } }, shade: blob.material, groom: (c, h, d) => { const f = h.object.userData.fur, q = f.skin.getWorldQuaternion(new T.Quaternion()).invert(), sc = 1 / c.size; f.stroke(f.group.worldToLocal(h.point.clone()), d.clone().normalize().applyQuaternion(q), .26 * sc, .3); } } });
+    if (pals.on) pals.leave(); joy = 0; touchP = null; wantOrbit = wantTip = 0; if (next) pals.enter(next);
+  }
+
   /* ---------- Balkon ---------- */
   let yard = null, snack = null; // snack: kedinin balkonda yaptığı şey
   function enterYard(on) {
@@ -280,16 +288,16 @@ export function createStage(host, hooks) {
   }
 
   function set(next) {
-    const was = phase, step2 = !!state.yard !== !!next.yard, moved = !!state.clinic !== !!next.clinic || state.who !== next.who; if (state.asleep && !next.asleep && !moved) { wish = 'gerin'; momT = 1.4; } state = next; phase = next.phase; skin(next.theme); wantNight = next.asleep ? 1 : 0;
-    eggG.visible = phase === 'egg'; nest.visible = phase === 'egg'; shellG.visible = phase === 'naming'; tray.visible = phase === 'home' && !next.clinic; furnish(phase === 'home' && !next.clinic ? [...next.home ?? [], ...((next.home ?? []).includes('tirmalama') ? [] : ['tahta'])] : []);
-    if (phase === 'egg') { paintEgg(next.warmth); if (cat) { cat.dispose(); cat = null; } blob.visible = true; return; }
+    const pal = state.pals?.id !== next.pals?.id, was = phase, step2 = !!state.yard !== !!next.yard, moved = !!state.clinic !== !!next.clinic || state.who !== next.who; if (state.asleep && !next.asleep && !moved) { wish = 'gerin'; momT = 1.4; } state = next; phase = next.phase; skin(next.theme); wantNight = next.asleep ? 1 : 0;
+    eggG.visible = phase === 'egg'; nest.visible = phase === 'egg'; shellG.visible = phase === 'naming'; tray.visible = phase === 'home' && !next.clinic; furnish(next.pals ? (next.home ?? []).filter(id => !floorIds.includes(id)) : phase === 'home' && !next.clinic ? [...next.home ?? [], ...((next.home ?? []).includes('tirmalama') ? [] : ['tahta'])] : []);
+    if (pal && !next.pals) enterPals(null); if (phase === 'egg') { paintEgg(next.warmth); if (cat) { cat.dispose(); cat = null; } blob.visible = true; return; }
     if ((loo || scr || mom) && (next.clinic || next.asleep || phase !== 'home')) endLoo();
     stage = phase === 'naming' ? 'yavru' : next.stage; const key = next.coat + stage;
     if (!cat || cat.key !== key) { endLoo(); const old = cat; cat?.dispose(); cat = new Cat({ coat: next.coat, stage }); cat.route = route; world.add(cat.root); snd.setVoice({ yavru: 1.35, genc: 1.15, yetiskin: 1 }[stage]); cat.onLand = () => snd.land(); cat.onStep = () => snd.step(); if (old && was === 'home' && moved) { if (!next.clinic && !next.asleep) { cat.root.position.set(-1.9, 0, .2); cat.goTo(0, 0); } } else if (old && was === 'home') { sparkle(headPos(), 24); cat.boing(1); } if (job?.kind === 'banyo') regrow(job); if (was === 'egg') { burst(V(0, 1, .5), ['#fffaf0', '#ffffff', '#ef5a45'], 26, 'chip'); snd.crack(); cat.boing(1.2); } }
     cat.root.position.z = phase === 'naming' ? .28 : cat.root.position.z; if (phase === 'naming') cat.root.position.y = .1;
     cat.dress({ ill: next.ill, look: next.look, mess: clamp(.12 + next.tangle / 9, 0, 1), mud: next.mud ?? 0 }); for (const g of job?.hid ?? []) g.visible = false; for (const k of ['poops', 'pees']) if (fresh || was !== 'home' || moved || next.asleep || next[k] < shown[k]) shown[k] = next[k]; // artanı kedi kendisi yapar
     fresh = false; if (!loo && job?.kind !== 'scoop' && job?.kind !== 'cover') drawDirt();
-    if (step2) enterYard(!!next.yard); moodNow = next.mood; if (!eating && !snack) cat.mode = next.asleep ? 'sleep' : 'idle';
+    if (step2) enterYard(!!next.yard); if (pal && next.pals) enterPals(next.pals); else if (next.pals) pals.level(next.pals.lv); moodNow = next.mood; if (!eating && !snack && !two()) cat.mode = next.asleep ? 'sleep' : 'idle';
   }
 
   /* ---------- Bakım işleri ---------- */
@@ -550,7 +558,9 @@ export function createStage(host, hooks) {
     if (j.turn > (j.step ? 2.1 : .9)) { cat.wash(null, 0, j.step, 1); j.turn = 0; j.sum = 0; j.step++; j.last = null; j.hit = null; g.visible = false; j.g = TOOL[WET[j.step]]; j.g.visible = true; j.g.rotation.set(0, 0, 0); if (j.step === 2) { cat.boing(1); snd.trill(); } snd.pop(520); hooks.onWash?.(j.step); }
   }
   const MUD = new T.Color('#a98a63');
+  const floorIds = ['minder', 'tirmalama', 'tahta'];
   function start(kind, opt = {}) {
+    if (kind.startsWith('dost-')) return pals?.start(kind.slice(5), opt.onDone);
     const late = endSnack(); if (late) setTimeout(late); endLoo(); shown = { poops: state.poops, pees: state.pees }; drawDirt(); cancel(); job = { kind, n: 0, need: opt.need ?? NEED[kind], tool: opt.tool ?? opt.food ?? kind, act: opt.act, spot: opt.spot, at: null, wait2: .5, idle: 0, i: -1, score: 0, wait: kind === 'egit' ? 1300 : kind === 'rontgen' ? 900 : kind === 'tedavi' ? 500 : undefined, next: kind === 'gosteri', tilt: 0, path: null, vel: V(), last: null, t: 0, cool: .4, ...opt };
     const g = TOOL[job.tool]; g.visible = true; job.g = g; ring.material.color.set('#ffffff'); g.rotation.set(0, 0, 0); job.pos = kind === 'top' ? V(.75, .3, 1.35) : kind === 'pour' ? V(.95, 1.1, 1.15) : kind === 'scoop' || kind === 'cover' ? tray.position.clone().add(V(.55, .9, .4))   : V(min(.95, span * .72), 1, 1.35); g.position.copy(job.pos);
     if (kind === 'rontgen' || job.act === 'cikar') { cat.bones(); fitPlate(kind === 'rontgen' ? .95 : 1.5 * size() + .1, kind === 'rontgen' ? .95 : 2.05 * size(), kind === 'rontgen'); } if (cures(kind)) cat.root.position.set(0, 0, 0), cat.hops = [], cat.heading = cat.p.turn = 0; if (job.act === 'sar') cat.wrap(0);
@@ -558,7 +568,7 @@ export function createStage(host, hooks) {
     if (kind === 'banyo') bathOn(job);
     ring.visible = !!job.spot || kind === 'pour'; hooks.onProgress(0); snd.pop(420);
   }
-  function cancel(done) { if (!job) return; job.g.visible = false; if (job.kind === 'banyo') bathOff(job); plate.visible = false; if (cat && job.kind === 'tedavi') cat.xr?.button.position.set(0, .56, .34); if (cat && job.kind === 'tedavi' && !done) { cat.wet = 1; cat.sign?.scale.setScalar(1); if (cat.sign) cat.sign.children[0].visible = true; if (job.act === 'sar') cat.wrap(0); } ring.visible = false; if (job.kind === 'pour' && !eating) bowl.visible = false; job = auto = null; if (cat) { cat.look = null; cat.stay = false; cat.jaw = 0; cat.tilt = 0; cat.loaf = 0; cat.stalk = false; cat.goTo(0, 0); } }
+  function cancel(done) { if (two()) pals.cancel(); if (!job) return; job.g.visible = false; if (job.kind === 'banyo') bathOff(job); plate.visible = false; if (cat && job.kind === 'tedavi') cat.xr?.button.position.set(0, .56, .34); if (cat && job.kind === 'tedavi' && !done) { cat.wet = 1; cat.sign?.scale.setScalar(1); if (cat.sign) cat.sign.children[0].visible = true; if (job.act === 'sar') cat.wrap(0); } ring.visible = false; if (job.kind === 'pour' && !eating) bowl.visible = false; job = auto = null; if (cat) { cat.look = null; cat.stay = false; cat.jaw = 0; cat.tilt = 0; cat.loaf = 0; cat.stalk = false; cat.goTo(0, 0); } }
   function progress(d) { const j = job; j.n = min(j.need, j.n + d); hooks.onProgress(j.n / j.need); if (j.n >= j.need - 1e-6 && !j.over) { j.over = true; setTimeout(() => { if (job !== j) return; const { onDone } = j; cancel(true); onDone?.(); }, j.wait ?? 250); } }
 
   const ray = new T.Raycaster(), ndc = new T.Vector2(), plane = new T.Plane(), hitP = V();
@@ -599,17 +609,19 @@ export function createStage(host, hooks) {
     if (arr) { ptr.on = grab() ? 'arr' : 'none'; return; }
     if (job) { if (job.kind === 'top') { const p = onPlane(Z, 1.1); if (p && p.distanceTo(job.g.position) < .75) { job.ball.held = true; job.to = p; } } ptr.on = 'job'; trace(x, y, true); move(x, y, true); return; }
     if (phase === 'egg') { if (ray.intersectObject(eggIn, true).length) { ptr.on = 'egg'; hooks.onEgg(); } else ptr.on = 'orbit'; return; }
+    if (two()) { ptr.on = pals.down(ray) ? 'pals' : 'orbit'; return; }
     if (state.yard && yard && !snack) { const c = hitCat(), q = yard.down(ray); if (q && !(c && c.distance < q.d)) { ptr.on = 'yard'; ptr.pick = q; return; } yard.up(); }
     if (phase === 'home' && !state.clinic) { const { o, d } = nearHit([tray, post(), HOME.minder, seen('agac') && room.userData.tree]), c = hitCat(); if (o && !(c && c.distance < d)) { if (o === tray) { ptr.on = 'tray'; return; } if (o === post()) { ptr.on = 'post'; return; } } }
     ptr.on = hitCat() ? 'cat' : 'orbit'; if (ptr.on === 'cat') { cat.boing(.25); move(x, y, true); }
   });
   canvas.addEventListener('pointermove', e => {
     if (ptr.down && e.pointerId !== ptr.id) return; const [x, y] = local(e); if (e.pointerType === 'mouse' || ptr.down) { hover = [x, y]; hoverT = 1.2; } if (!ptr.down) return; ptr.moved = max(ptr.moved, hypot(x - ptr.sx, y - ptr.sy));
-    if (ptr.on === 'yard') { aim(x, y); if (ptr.pick.pour) yard.drag(ray); } else if (ptr.on === 'arr') { aim(x, y); carry(); } else if (ptr.on === 'none') { /* boş yere dokundu */ } else if (ptr.on === 'orbit') { wantOrbit = clamp(wantOrbit - (x - ptr.x) * .55, -.6, .6); wantTip = clamp(wantTip - (y - ptr.y) * .18, -.06, .22); } else { trace(x, y); move(x, y, true); } ptr.x = x; ptr.y = y;
+    if (ptr.on === 'pals') { aim(x, y); pals.drag(ray); } else if (ptr.on === 'yard') { aim(x, y); if (ptr.pick.pour) yard.drag(ray); } else if (ptr.on === 'arr') { aim(x, y); carry(); } else if (ptr.on === 'none') { /* boş yere dokundu */ } else if (ptr.on === 'orbit') { wantOrbit = clamp(wantOrbit - (x - ptr.x) * .55, -.6, .6); wantTip = clamp(wantTip - (y - ptr.y) * .18, -.06, .22); } else { trace(x, y); move(x, y, true); } ptr.x = x; ptr.y = y;
   });
   const up = e => {
     if (!ptr.down || e.pointerId !== ptr.id) return; // yalnızca son dokunan parmak izlenir
     ptr.down = false; if (ptr.on === 'arr') { drop(); return; } lift(); if (job) move(ptr.x, ptr.y, false); touchP = null;
+    if (ptr.on === 'pals') { pals.up(e.type === 'pointerup' && ptr.moved < .05); return; }
     if (ptr.on === 'yard') { yard?.up(); const q = ptr.pick; if (e.type !== 'pointerup' || ptr.moved > .05) return; if (q.pot === undefined) pounce(q.fly); else if (q.pour) hooks.onPot?.(q.pot, true); else hooks.onPot?.(q.pot); return; }
     if (ptr.moved < .05 && ptr.on === 'tray') hooks.onTray(); if (ptr.moved < .05 && ptr.on === 'post') { const was = mom; if (was) { endMoment(); cat.hops = []; } if (!goScratch(post()) && was) cat.goTo(0, 0); }
     if (ptr.moved < .05 && ptr.on === 'cat' && phase === 'home' && !ptr.hold) poke();
@@ -709,15 +721,15 @@ export function createStage(host, hooks) {
     if (dead) return; requestAnimationFrame(frame); const raw = (now - last) / 1000; if (raw < 1 / 70) return; last = now; if (document.hidden || !w || paused === 'dur') return; if (paused && ++skip % 3) return;
     const dt = min(.05, raw * (paused ? 1 : 1)); clock += dt; LIGHT.uTime.value = clock;
     // Yavaş telefonda önce tüy katmanı, sonra çözünürlük azalır
-    if (!paused && raw < .3) { slow = slow * .96 + raw * .04; if (++frames > 70 && slow > .027) { frames = 0; if (QUALITY.shells > 12) { QUALITY.shells -= 4; cat?.furs.forEach(f => f.quality()); rug.quality(); } else if (dpr > 1) { dpr = max(1, dpr - .35); layout(); } else if (gl.shadowMap.enabled && sun.castShadow) sun.castShadow = false; else if (QUALITY.shells > 7) { QUALITY.shells = 7; cat?.furs.forEach(f => f.quality()); } } }
-    const portrait = w / h < .95, k = size() * .55 + .45, fit = tanFit(wide), m = portrait ? k : 1; grow = m; reach = tanFit(4.5) * k; if (tall !== portrait) { const first = tall === null; tall = portrait; if (!first) { endLoo(); if (arr) arr.id = null; hooks.onTurn?.(); } } tray.position.y = .02; tray.rotation.y = .25; tray.scale.setScalar(portrait ? 1.17 * m : 1.4); bowl.position.set(0, .1, (cat?.size ?? .8) * .98 + .16); bowl.scale.setScalar(.25 + .75 * (cat?.size ?? 1)); span = portrait ? 1.05 : 1.8; settleItems(dt); arrTick();
+    if (!paused && raw < .3) { slow = slow * .96 + raw * .04; if (++frames > 70 && slow > .027) { frames = 0; if (QUALITY.shells > 12) { QUALITY.shells -= 4; cat?.furs.forEach(f => f.quality()); pals?.furs.forEach(f => f.quality()); rug.quality(); } else if (dpr > 1) { dpr = max(1, dpr - .35); layout(); } else if (gl.shadowMap.enabled && sun.castShadow) sun.castShadow = false; else if (QUALITY.shells > 7) { QUALITY.shells = 7; cat?.furs.forEach(f => f.quality()); pals?.furs.forEach(f => f.quality()); } } }
+    const portrait = w / h < .95, k = max(size(), two() ? pals.size * .94 : 0) * .55 + .45, fit = tanFit(wide), m = portrait ? k : 1; grow = m; reach = tanFit(4.5) * k; if (tall !== portrait) { const first = tall === null; tall = portrait; if (!first) { endLoo(); if (arr) arr.id = null; hooks.onTurn?.(); } } tray.position.y = .02; tray.rotation.y = .25; tray.scale.setScalar(portrait ? 1.17 * m : 1.4); bowl.position.set(0, .1, (cat?.size ?? .8) * .98 + .16); bowl.scale.setScalar(.25 + .75 * (cat?.size ?? 1)); span = portrait ? 1.05 : 1.8; settleItems(dt); arrTick();
     const atTray = job?.kind === 'scoop' || job?.kind === 'cover' || (loo && loo.step !== 'leave');
-    const room4 = phase === 'home' && (!state.clinic || state.yard) && (!job || atTray || job.kind === 'gosteri') && !eating ? 4.5 : 3.5; wide = ease(wide, room4, 3, dt);
+    const room4 = phase === 'home' && (!state.clinic || state.yard || state.pals) && (!job || atTray || job.kind === 'gosteri') && !eating ? 4.5 : 3.5; wide = ease(wide, room4, 3, dt);
     if (!ptr.down || ptr.on !== 'orbit') { wantOrbit *= 1 - dt * .5; wantTip *= 1 - dt * .5; } orbit = ease(orbit, wantOrbit, 7, dt); near = ease(near, eating ? 1 : job?.kind === 'dis' ? 1.7 : job?.kind === 'tirnak' ? 1 : job?.kind === 'tedavi' ? job.act === 'cikar' ? .3 : 1.2 : job?.kind === 'rontgen' ? .2 : job?.kind === 'brush' || job?.spot ? .6 : job?.kind === 'banyo' ? .35 : atTray ? 1.5 : 0, 2.5, dt); pan = ease(pan, atTray ? tray.position.x * .8 : scr && scr.step !== 'leave' ? scr.g.position.x * .4 : mom?.id === 'agac' || mom?.id === 'minder' ? cat.root.position.x * .35 : 0, 2.5, dt); camZ = ease(camZ, atTray ? tray.position.z - .65 : 0, 2.5, dt); tip = ease(tip, wantTip + (atTray ? .34 : 0), atTray ? 2.2 : 5, dt); low = ease(low, atTray ? 1 : 0, 2.5, dt); // kum kabında kamera yükselip kumun içine bakar
     const dist = fit * (phase === 'home' ? k : .98) * (1 - near * .16), ty = (phase === 'egg' ? 1.2 : 1.22 * k) - near * .22 * k - low * .22 * k + (h < 330 ? -.08 : 0), a = orbit + (calm ? 0 : sin(clock * .25) * .02); cam.position.set(pan + sin(a) * dist, ty + dist * (.13 + tip + near * .06), cos(a) * dist + .3 + camZ); cam.lookAt(pan, ty, camZ);
     const view = `${w}x${h}x${full}${stage}`; if (HOME.fener && view !== hung && abs(wide - 4.5) < .02 && abs(pan) < .02 && abs(orbit) < .05 && near < .02) { hung = view; cam.updateMatrixWorld(); aim(0, .97 - 2 * pad / full); const p = onPlane(Z, -1.7); if (p) HOME.fener.position.y = min(2.5, p.y - .3); }
-    if (state.yard) yard?.fit(portrait, m); night = ease(night, state.yard && yard ? yard.night : wantNight, 2.2, dt); hemi.intensity = 2.1 - night * 1.45; hemi.color.set('#fffaf0').lerp(C1, night); sun.intensity = 2.6 - night * 2.1; sun.color.set('#fff3dc').lerp(C2, night); skyMat.color.set('#ffffff').lerp(C3, night); LIGHT.uKey.value.setRGB(1.15, 1.05, .92).lerp(C4, night); LIGHT.uSky.value.setRGB(.8, .84, .92).lerp(C5, night); LIGHT.uGround.value.setRGB(.52, .43, .36).lerp(C6, night);
-    hoverT = max(0, hoverT - dt); joy = max(0, joy - dt * (ptr.down ? .1 : .3)); snd.purr(state.asleep ? .3 : joy);
+    if (state.yard) yard?.fit(portrait, m); night = ease(night, state.yard && yard ? yard.night : two() ? pals.dark : wantNight, 2.2, dt); hemi.intensity = 2.1 - night * 1.45; hemi.color.set('#fffaf0').lerp(C1, night); sun.intensity = 2.6 - night * 2.1; sun.color.set('#fff3dc').lerp(C2, night); skyMat.color.set('#ffffff').lerp(C3, night); LIGHT.uKey.value.setRGB(1.15, 1.05, .92).lerp(C4, night); LIGHT.uSky.value.setRGB(.8, .84, .92).lerp(C5, night); LIGHT.uGround.value.setRGB(.52, .43, .36).lerp(C6, night);
+    hoverT = max(0, hoverT - dt); joy = max(0, joy - dt * (ptr.down ? .1 : .3)); snd.purr(state.asleep ? .3 : two() ? max(joy, pals.purr) : joy);
     if (phase === 'egg') { const e = eggIn.userData; e.v = (e.v ?? 0) + (-(e.a ?? 0) * 140 - (e.v ?? 0) * 5) * dt; e.a = (e.a ?? 0) + e.v * dt; eggIn.rotation.z = e.a + (calm ? 0 : sin(clock * 2) * .015 * (1 + state.warmth / 30)); eggIn.scale.setScalar(1 + abs(e.a) * .06); blob.position.set(0, .104, .2); }
     if (cat) {
       if (!job && !eating && !cat.busy) cat.look = null;
@@ -725,7 +737,7 @@ export function createStage(host, hooks) {
       const holding = clock < moodUntil; cat.mood = holding ? moodNow : state.asleep ? 'sleep' : joy > .25 && !state.ill ? 'happy' : state.mood; if (!holding) moodNow = state.mood;
       if (!job) { cat.leanTo = touchP ? clamp(touchP.x * 1.6, -1, 1) : 0; cat.tilt = touchP && touchHead ? clamp(-touchP.x * .7, -.3, .3) : 0; if (touchP) cat.look = null; }
       for (const f of cat.furs) { const t = job && job.active && job.hit && job.kind !== 'brush' && job.kind !== 'banyo' ? job.pos : touchP; f.press(t, .3); }
-      eatTick(dt); looTick(dt); scratchTick(dt); momentTick(dt); petTick(dt); if (state.yard && yard) { yard.tick(dt); snackTick(dt); } work(dt); cat.update(dt, night > .5); blob.position.set(cat.root.position.x, .104, cat.root.position.z + .05); const s = cat.size * max(.2, 1 - cat.root.position.y * .5); blob.scale.set(s, s, s);
+      eatTick(dt); looTick(dt); scratchTick(dt); momentTick(dt); petTick(dt); if (state.yard && yard) { yard.tick(dt); snackTick(dt); } if (two()) pals.tick(dt, night > .5); work(dt); cat.update(dt, night > .5); blob.position.set(cat.root.position.x, .104, cat.root.position.z + .05); const s = cat.size * max(.2, 1 - cat.root.position.y * .5); blob.scale.set(s, s, s);
       if (state.asleep) { snoreT -= dt; if (snoreT < 0) { snoreT = 4.1; snd.snore(); } zzT -= dt; if (zzT < 0) { zzT = 1.5; hooks.onZ?.(screen(headPos().add(V(.35, .35, .3)))); } } else if (state.ill === 'nezle' && (snoreT -= dt) < 0) { snoreT = 7 + random() * 5; if (!job && !eating) { snd.sneeze(); cat.boing(-.8); } }
       if (phase === 'home' && tray.visible && shown.poops && (stinkT -= dt) < 0) { stinkT = state.bare ? .35 : .8; const q = poops.filter(o => o.visible); if (q.length) bit('dot', '#9fbf4d', q[random() * q.length | 0].getWorldPosition(V()).add(V(0, .3, 0)), V((random() - .5) * .2, .45, 0), { life: 1.2, grav: 0, scale: 1.1 }); }
     }
@@ -737,7 +749,7 @@ export function createStage(host, hooks) {
   /* ---------- Fotoğraf ---------- */
   // Kedi şu an ne yapıyor? Albümdeki anın adını verir. 'gizli': kum kabında, çekilmez.
   function doing() {
-    if (phase !== 'home' || state.clinic || !cat) return null; if (loo && loo.step !== 'go' && loo.step !== 'leave') return 'gizli'; if (state.asleep) return 'uyku'; if (eating) return 'mama';
+    if (two()) return pals.doing; if (phase !== 'home' || state.clinic || !cat) return null; if (loo && loo.step !== 'go' && loo.step !== 'leave') return 'gizli'; if (state.asleep) return 'uyku'; if (eating) return 'mama';
     const k = job?.kind; if (k === 'banyo') return cat.shake > .15 || calm && job.step === 1 && job.turn >= .5 && job.turn < 1.9 ? 'silkele' : job.step === 0 && job.n > .3 || job.step === 1 && job.n < 1.5 ? 'kopuk' : 'poz'; if (k === 'egit' || k === 'gosteri') return cat.busy ? 'numara' : 'poz'; if (k === 'top' || k === 'fare' || k === 'olta') return airT > 0 ? 'av' : 'poz'; if (k) return 'poz';
     if (scr) return scr.step === 'scratch' ? 'tirmala' : 'poz'; if (mom) { const y = cat.root.position.y; if (mom.id === 'agac') return y > 1 && !cat.hops.length ? 'agac' : 'poz'; if (mom.id === 'minder') return y > .15 && !cat.hops.length ? 'minder' : 'poz'; if (mom.id === 'pencere') return bird?.visible ? 'pencere' : 'poz'; if (mom.id in LONG) return mom.id; }
     return rubbing && joy > .45 || mirT > 0 ? 'mir' : 'poz'; // elini çekip düğmeye basana kadar sürer
@@ -745,7 +757,7 @@ export function createStage(host, hooks) {
   const eye = new T.PerspectiveCamera(30, 1, .1, 60); let airT = 0, mirT = 0;
   // Kediyi ortalayan ayrı bir gözle çizer, 4:5 keser.
   function photo() {
-    const id = doing(); if (!id || id === 'gizli') return { id }; const s = size(), W = canvas.width, H = canvas.height, ch = Math.floor(min(H, W * 1.25)), cw = Math.floor(ch * .8), tub2 = tub.visible ? 1.22 : 1, at = V(cat.root.position.x, cat.root.position.y + (1.02 - (tub2 - 1) * .5) * s, cat.root.position.z), d = cam.position.clone().sub(at); d.y = clamp(d.y, .35, d.length() * .45); const D = 5.4 * s;
+    const id = doing(); if (!id || id === 'gizli') return { id }; const s = size() * (two() ? 1.5 : 1), W = canvas.width, H = canvas.height, ch = Math.floor(min(H, W * 1.25)), cw = Math.floor(ch * .8), tub2 = tub.visible ? 1.22 : 1, at = two() ? pals.mid.setY(.72 * s) : V(cat.root.position.x, cat.root.position.y + (1.02 - (tub2 - 1) * .5) * s, cat.root.position.z), d = cam.position.clone().sub(at); d.y = clamp(d.y, .35, d.length() * .45); const D = 5.4 * s;
     eye.aspect = W / H; eye.fov = 2 * Math.atan(1.34 * s * tub2 * H / ch / D) * 180 / PI; eye.position.copy(at).addScaledVector(d.normalize(), D); eye.lookAt(at); eye.updateProjectionMatrix();
     const off = [ring, mark, plate, halo].filter(o => o?.visible); for (const o of off) o.visible = false; gl.render(world, eye);
     const c = document.createElement('canvas'); c.width = 560; c.height = 700; const q = c.getContext('2d'); q.drawImage(canvas, (W - cw) / 2, (H - ch) / 2, cw, ch, 0, 0, 560, 700); for (const o of off) o.visible = true; gl.render(world, cam);
@@ -774,7 +786,8 @@ export function createStage(host, hooks) {
     garden(...a) { garden = a; if (state.yard) yard?.set(...a); }, pour: i => yard?.pour(i), offer, get yardBusy() { return snack ? 'kedi' : yard?.busy ? 'su' : ''; }, plant: plantPic,
     photo, get doing() { return doing(); }, arrange, get tree() { return tall ? !!own('agac') : null; }, putTree(on) { if (!on) { keep('agac', null); return true; } const q = nearest('agac', ...hold('agac', 1.2, -1.6)); if (q) { room.userData.tree.position.set(q[0], 0, q[1]); keep('agac', q); snd.bounce(.6); } return !!q; },
     get scratch() { return scr?.step; }, get loo() { return loo && { kind: loo.kind, step: loo.step }; }, fresh() { endLoo(); fresh = true; },
-    get job() { return job?.kind ?? (eating ? 'eat' : null); }, auto() { if (job) auto = { t: 0 }; },
+    pal: { open: () => pals?.unlock(), bye: f => two() ? pals.farewell(f) : f(), get stage() { return two() ? pals.stage : ''; } },
+    get job() { return job?.kind ?? (eating ? 'eat' : two() ? pals.act : null); }, auto() { if (two()) pals.auto(); if (job) auto = { t: 0 }; },
     tapEgg(warm) { eggIn.userData.v = (random() < .5 ? -1 : 1) * (2.4 + warm * .02); state.warmth = warm; paintEgg(warm); snd.eggTap(warm); burst(V((random() - .5) * .5, 1.5, .9), ['#fffaf0', '#ffc53d'], 4); },
     cheer(m, sec) { moodHold(m, sec, true); cat?.boing(1); }, pause(v) { paused = v; }, unwrap() { cat?.wrap(0); }, onScreen: name => name === 'post' ? post() && screen(post().position.clone().setY(.8)) : cat ? screen(name === 'head' ? headPos() : PLACE[name] ? place(name) : at(name)) : null,
     stop() { dead = true; gl.dispose(); canvas.remove(); },

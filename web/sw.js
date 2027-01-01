@@ -1,6 +1,6 @@
 // Önce ağ, olmazsa önbellek: güncellemeler hemen gelir, oyun çevrimdışı da açılır.
-const CACHE = 'vetegg-15';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/font.css', 'css/style.css', 'js/app.js', 'js/art.js', 'js/bahce.js', 'js/balkon.js', 'js/cat3d.js', 'js/engine.js', 'js/foto.js', 'js/klinik.js', 'js/market.js', 'js/ota.js', 'js/oyun.js', 'js/pwa.js', 'js/sesler.js', 'js/sound.js', 'js/stage3d.js', 'js/store.js', 'js/three.js',
+const CACHE = 'vetegg-16';
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/font.css', 'css/style.css', 'js/app.js', 'js/arkadas.js', 'js/art.js', 'js/bahce.js', 'js/balkon.js', 'js/cat3d.js', 'js/engine.js', 'js/foto.js', 'js/klinik.js', 'js/market.js', 'js/misafir.js', 'js/ota.js', 'js/oyun.js', 'js/pwa.js', 'js/sesler.js', 'js/sound.js', 'js/stage3d.js', 'js/store.js', 'js/three.js',
   'fonts/baloo2-latin.woff2', 'fonts/baloo2-latin-ext.woff2', 'ses/ses-9dbf12a6.mp3', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-180.png'];
 const OURS = new Set(FILES.map(f => new URL(f, self.location).href));
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

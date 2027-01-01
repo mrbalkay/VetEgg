@@ -132,8 +132,8 @@ test('röntgen ve yeni hastalıklar seviyeyle açılır; röntgen ikisini de gö
 test('fotoğraf albümü: her an bir kez ödül verir, sayfa dolunca büyük ödül, bozuk kayıt onarılır', () => {
   const s = fresh(), c = s.coins, a = K.snap(s, 'poz', 5), b = K.snap(s, 'poz', 9); assert.deepEqual([a.fresh, a.coins, a.page, b.fresh, b.coins, b.xp], [true, 5, -1, false, 0, 0]); assert.equal(s.coins, c + 5); assert.equal(s.vet.photos.poz.t, 5);
   K.snap(s, 'poz', 9, true); assert.equal(s.vet.photos.poz.t, 9); assert.equal(s.coins, c + 5); assert.equal(K.snap(s, '__proto__', 1), null); assert.equal(K.snap(s, 'gizli', 1), null);
-  const ids = Object.keys(K.SHOTS).filter(id => id !== 'poz'), all = ids.map(id => K.snap(s, id, 7)); assert.equal(ids.length, 19); assert.equal(all.filter(x => x.page >= 0).length, 4); assert.deepEqual(all.map(x => x.all).filter(Boolean), [true]); assert.equal(s.coins, c + 16 * 5 + 4 * 25);
-  for (let i = 0; i < 4; i++) assert.equal(K.onPage(s, i), 5);
+  const ids = Object.keys(K.SHOTS).filter(id => id !== 'poz'), all = ids.map(id => K.snap(s, id, 7)); assert.equal(ids.length, 24); assert.equal(all.filter(x => x.page >= 0).length, 5); assert.deepEqual(all.map(x => x.all).filter(Boolean), [true]); assert.equal(s.coins, c + 20 * 5 + 5 * 25);
+  for (let i = 0; i < 5; i++) assert.equal(K.onPage(s, i), 5);
   s.vet.photos = { poz: { t: 3, n: 'x'.repeat(40), d: 'a', y: 4 }, av: 7, yok: { t: 1 }, uyku: null }; K.ready(s, T0, DAY, r); assert.deepEqual(s.vet.photos, { poz: { t: 3, n: 'x'.repeat(14), d: 1, y: '4' } });
 });
 

@@ -1,5 +1,6 @@
 import * as E from './engine.js';
 import * as K from './klinik.js';
+import * as F from './arkadas.js';
 import * as B from './bahce.js';
 import { rain, BAD } from './oyun.js';
 import * as A from './art.js';
@@ -16,6 +17,7 @@ const panel = $('panel'), scene = $('scene'), ui = $('ui');
 let sign = null, signEnd = 0, asked = null, askedAt = 0, calmT = 12; // kedinin o an yaptığı hareket, sorulan soru
 let G = null, care = null, hold = false; // 3B sahne, elde tutulan iş, muayene panelini açık say
 let s, code = '', accTab = 'register', open = null, note = '', result = null, sure = false, ask = null, said = '', saidUntil = 0, mood = '', moodUntil = 0, drawn = '', stage = '';
+let pal = null, palGot = null; // evdeki misafir kedi, son buluşma adımının sonucu
 let plotSig = ''; let yard = false, potI = 0, quiz = null; // balkonda mıyız, seçilen saksı, cevaplanan bitki
 let visit = null, game = null, last = null, lastShow = null, risen = 0, late = null; // klinikteki hasta, süren mini oyun, son oyunun sonucu, yeni çıkılan seviye
 
@@ -45,6 +47,7 @@ function need() {
   if (visit) return [`${visit.cat.name} muayeneyi bekliyor.`];
   if (risen) return [`Yeni unvanın: ${K.LEVELS[risen - 1].name}!`, 'Neler açıldı?', 'data-open="career"'];
   if (yard) return yardNeed();
+  if (pal) return palNeed();
   if (s.asleep) return wait ? [`${n} uyuyor. Bu arada kliniğe bakalım mı?`, 'Kliniğe git', 'data-open="clinic"'] : ['Mır mır mır…'];
   const loo = G?.loo; if (loo) return [{ go: `${n} kum kabına gidiyor.`, sniff: 'Kumu kokluyor, yer seçiyor.', dig: 'Patisiyle kumu eşeliyor, çukur açıyor.', turn: 'Çukurun üstüne geçiyor.', back: 'Dönüp bakıyor.', check: 'Dönüp kokluyor.', shake: 'Patisindeki kumu silkeliyor.', squat: loo.kind === 'pees' ? 'Çişini yapıyor. Şşş…' : 'Kakasını yapıyor. Şşş…', cover: 'Şimdi üstünü kumla örtüyor.', leave: 'Oh, rahatladı!' }[loo.step]];
   if (sign && Date.now() > signEnd) sign = null;
@@ -65,6 +68,7 @@ function need() {
   if (K.claimable(s)) return ['Ödülün hazır!', 'Ödülü al', 'data-open="tasks"'];
   const green = B.look(s, Date.now()).find(p => p?.ripe); if (green) return [`Balkondaki ${B.SEEDS[green.id].name.toLocaleLowerCase('tr')} hazır!`, 'Balkona çık', 'data-yard'];
   if (!v.garden.pots.some(Boolean) && !v.garden.day && Object.keys(v.album).length) return ['Balkona bir şeyler ekelim mi?', 'Balkona çık', 'data-yard'];
+  const dost = Math.floor(Date.now() / 12000) % 2 && F.wants(s, Object.keys(v.album), today()); if (dost && !F.why(s)) return [`${K.patient(dost).name} ${F.points(s, dost) ? 'yine oynamak' : 'iyileşti, oyuna gelmek'} istiyor.`, 'Çağır', `data-invite="${dost}"`];
   if (wait) return [Object.keys(v.album).length ? `Klinikte ${wait} hasta bekliyor.` : `İlk hastan geldi! ${K.patient(v.queue[0].id).name} seni bekliyor.`, 'Kliniğe git', 'data-open="clinic"'];
   const fit = t.enerji >= 30, next = Object.keys(E.TRICKS).find(id => E.canLearn(s, id) && (s.tricks[id] ?? 0) < E.LEARNED), lesson = ['Yeni bir numara öğretelim mi?', 'Numaralar', 'data-open="tricks"'];
   if (fit && next && !Object.keys(s.tricks).length) return lesson;
@@ -96,12 +100,12 @@ function face() {
 }
 const picture = o => G ? `<img src="${G.portrait(o)}" alt="">` : A.cat(o);
 const catArt = (m, c = who()) => picture({ coat: c.coat, stage: E.stageOf(c).id, mood: m, ill: c.ill, look: E.lookOf(c, store.isPro()) });
-const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, mud: visit ? 0 : c.mud, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit || yard, yard, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', home: s.extras, place: s.place }); };
+const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, mud: visit ? 0 : c.mud, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit || yard || !!pal, yard, pals: pal && { id: pal.id, coat: pal.coat, stage: pal.stage, lv: F.level(s, pal.id) }, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', home: s.extras, place: s.place }); };
 
 const loginBtn = () => store.cloud.ready && !store.cloud.nick ? '<button class="go" data-acc="login">Hesabım var, kedimi getir</button>' : '';
 
 function build() {
-  K.ready(s, Date.now(), today()); settled(); visit = null; yard = false; risen = 0; document.body.classList.remove('clinic', 'yard');
+  K.ready(s, Date.now(), today()); settled(); visit = null; yard = false; pal = null; risen = 0; document.body.classList.remove('clinic', 'yard', 'pals');
   sign = asked = null; drawn = ''; stage = s.phase === 'home' ? E.stageOf(s).id : ''; // sahne toplanırken ekran yeni kediye göre tazelenir
   endCare(); G?.fresh(); document.body.classList.toggle('g3', !!G);
   document.body.dataset.theme = E.themeOf(s, store.isPro());
@@ -117,7 +121,7 @@ function build() {
   } else {
     ui.innerHTML = `${G ? '' : A.room() + '<div id="home2"></div>'}<div id="say"><span id="said" role="status"></span><button id="hint" hidden></button></div><button id="pet" aria-label="Kediyi sev"></button><button id="tray" aria-label="Kum kabını temizle" data-do="clean"></button>`;
     $('dock').innerHTML = DOCK.map(([id, i, t]) => `<button data-do="${id}" id="do-${id}">${A.icon(i)}<span>${t}</span></button>`).join('')
-      + `<div id="desk">${DESK.map(([id, i, t]) => `<button ${id === 'rain' || id === 'yard' ? `data-${id}` : `data-open="${id}"`} id="to-${id}">${A.icon(i)}<span>${t}</span><b></b></button>`).join('')}</div><div id="snap">${G ? `<button id="cam" data-snap aria-label="Fotoğraf çek">${A.icon('kamera')}</button>` : ''}</div><div id="yard" hidden><button data-open="plants">${A.icon('defter')}<span>Bitki defteri</span></button><button class="ok" data-home>${A.icon('home')}<span>Eve dön</span></button></div><div id="care" hidden></div>`;
+      + `<div id="desk">${DESK.map(([id, i, t]) => `<button ${id === 'rain' || id === 'yard' ? `data-${id}` : `data-open="${id}"`} id="to-${id}">${A.icon(i)}<span>${t}</span><b></b></button>`).join('')}</div><div id="snap">${G ? `<button id="cam" data-snap aria-label="Fotoğraf çek">${A.icon('kamera')}</button>` : ''}</div><div id="yard" hidden><button data-open="plants">${A.icon('defter')}<span>Bitki defteri</span></button><button class="ok" data-home>${A.icon('home')}<span>Eve dön</span></button></div><div id="pals" hidden></div><div id="care" hidden></div>`;
     $('stats').innerHTML = Object.entries(E.STATS).map(([k, t]) => `<div class="stat" id="st-${k}">${A.icon(k)}${t}<i role="meter" aria-label="${t}" aria-valuemin="0" aria-valuemax="100"><b></b></i></div>`).join('') + '<p id="case"></p>';
     $('card').innerHTML = `${A.icon('card')}<span>Sağlık kartı</span>`; $('card').setAttribute('aria-label', 'Sağlık kartı');
     $('menu').innerHTML = A.icon('menu');
@@ -135,7 +139,7 @@ function update() {
   const v = s.vet, got = v.got.filter(Boolean).length, tag = (id, text, due) => { const b = $('to-' + id), n = b.querySelector('b'); if (n.textContent !== text) n.textContent = text; b.classList.toggle('due', due); };
   $('case').textContent = visit ? visit.ill ? `Şikâyeti: ${E.ILLNESSES[visit.ill].sign}` : 'Kontrole geldi' : '';
   tag('clinic', v.queue.length ? String(v.queue.length) : '', false); tag('tasks', v.gift ? '✓' : `${got}/3`, K.claimable(s)); { const n = B.ready(s, today()); tag('yard', n ? String(n) : '', false); }
-  if (yard) G.garden(...plot()); $('yard').hidden = !yard;
+  if (yard) G.garden(...plot()); $('yard').hidden = !yard; palBar();
   if ($('shop').dataset.n !== String(s.coins)) {
     $('shop').dataset.n = s.coins; $('shop').innerHTML = `${A.icon('coin')}<span>${s.coins}</span>${A.icon('shop')}`;
     $('shop').setAttribute('aria-label', `Dükkân, ${s.coins} altının var`);
@@ -190,7 +194,7 @@ function endCare() {
 // Fotoğraf: oyun durmaz, o an çekilir. Yeni an albüme kendiliğinden girer, eskisi istenirse değişir.
 let shot = null, shotT = 0, big = '';
 function snapIt() {
-  if (!G || visit || yard || care?.arrange || s.phase !== 'home' || Date.now() - shotT < 700) return; shotT = Date.now(); const { id, url } = G.photo(), box = $('snap');
+  if (!G || visit || yard || care?.arrange || s.phase !== 'home' || Date.now() - shotT < 700) return; shotT = Date.now(); if (pal && G.pal.stage !== 'hazir') { snd.pop(300); say('Misafir yanına gelince çekelim.', 3000); return update(); } const { id, url } = G.photo(), box = $('snap');
   if (id === 'gizli') { snd.pop(300); say(`${s.name} kum kabında yalnız kalmak ister. Biraz sonra çekelim.`, 4000); return update(); }
   if (!url) return; snd.shutter(); buzz(25); const r = K.snap(s, id, shotT), k = K.SHOTS[id], f = document.createElement('i'); f.id = 'flash'; scene.append(f); setTimeout(() => f.remove(), 450);
   shot = { id, url }; if (r.fresh) { save(id, url); if (r.up) rise(r.up); fx('coin', `+${r.coins}${A.icon('coin')}`); setTimeout(r.page < 0 ? snd.coin : snd.win, 350); if (r.page >= 0) G.sparkle(); }
@@ -202,8 +206,38 @@ async function fillPhotos() { for (const i of panel.querySelectorAll('img[data-i
 // Balkon: kedi sahnede balkona çıkar. 3B yoksa aynı işler panelden yapılır.
 const plot = () => [B.look(s, Date.now()), B.visitor(s, today()) ?? s.vet.garden.kept, new Date().getHours()];
 function goYard() {
-  if (yard || visit || game || s.phase !== 'home' || care || (G?.job && G.job !== 'eat')) return; if (s.asleep) { say(`${s.name} uyuyor. Uyanınca çıkarız.`); return update(); } if (s.ill) { say(`${s.name} hasta. Önce iyileşsin, sonra çıkarız.`); return update(); }
+  if (yard || pal || visit || game || s.phase !== 'home' || care || (G?.job && G.job !== 'eat')) return; if (s.asleep) { say(`${s.name} uyuyor. Uyanınca çıkarız.`); return update(); } if (s.ill) { say(`${s.name} hasta. Önce iyileşsin, sonra çıkarız.`); return update(); }
   if (!G) return show('garden'); if (open) close(); endCare(); G.finishMeal(); sign = null; saidUntil = 0; yard = true; document.body.classList.add('yard'); G.garden(...plot()); snd.tweet(); update(); showWorld();
+}
+// Misafir kedi: klinikte iyileşen bir hasta eve oyuna gelir.
+const due = () => !!E.vaccineDue(s);
+function invite(id) {
+  const p = K.patient(id); if (!p || !s.vet.album[id] || pal || visit || game || s.phase !== 'home' || care || (G?.job && G.job !== 'eat')) return; const no = F.why(s, due()); if (no) { if (open) close(); say(no, 5000); snd.oops(); return update(); }
+  if (yard) leaveYard(); endCare(); G?.finishMeal(); sign = null; saidUntil = 0; pal = p; palGot = null; if (!G) return show('visit'); if (open) close(); document.body.classList.add('pals'); snd.tweet(); update(); showWorld();
+}
+function leavePal(msg) { if (!pal) return; const mine = care; pal = null; if (mine) endCare(); document.body.classList.remove('pals'); saidUntil = 0; if (msg) say(msg, 5000); if (G) { showWorld(); update(); } }
+const PAL_DO = { koku: p => `Mendili ${p.name} kedisinin yanağına sür`, odul: () => 'Sırası gelen kediye dokun, ödülünü at', oyna: () => 'Tüyü yerde gezdir, sırayla yakalasınlar', sev: () => 'İki kediyi de sırayla okşa', uyku: () => 'Yatağı halkanın içine sürükle' };
+const PAL_STEP = { koku1: p => `Şimdi mendili ${s.name} koklasın`, odul0: () => `Sıra ${s.name} kedisinde`, odul1: p => `Sıra ${p.name} kedisinde`, odulSira0: () => `Acele yok, şimdi sıra ${s.name} kedisinde!`, odulSira1: p => `Acele yok, şimdi sıra ${p.name} kedisinde!`, oyna0: () => `Sıra ${s.name} kedisinde, tüyü ona götür`, oyna1: p => `Sıra ${p.name} kedisinde, tüyü ona götür`, oynaYan0: () => `Tüyü ${s.name} tarafına götür`, oynaYan1: p => `Tüyü ${p.name} tarafına götür`, sev0: () => `Şimdi ${s.name} sevilsin`, sev1: p => `Şimdi ${p.name} sevilsin`, uyku1: () => 'Şşş… Uyku vakti' };
+const PAL_SCENE = { kirp: p => 'Yavaşça göz kırpışıyorlar. Bu, "sana zarar vermem" demek.', burun: p => 'Burun buruna koklaşıyorlar. Kediler böyle selamlaşır.', kafa: p => 'Kafa tokuşturdular! Kokularını paylaşıyorlar.', kovala: p => 'Kovalamaca! Sırayla koşuyorlar, bu bir oyun.', yala: p => `${s.name}, ${p.name} arkadaşının başını yalıyor.` };
+const ADVICE = ['Yeni tanışan kedileri aynı odaya hemen bırakmayız, yavaş yavaş görüştürürüz.', 'Misafir kedinin de kendi suyu ve kendi kum kabı olmalı.', 'Korkan kedi saklanmak ister. Çantası açık durur, isterse içine döner.'];
+function palNeed() {
+  const p = pal, st = G?.pal.stage; if (s.ill) return [`${s.name} ${E.ILLNESSES[s.ill].sign}.`, 'Muayene et', 'data-do="exam"']; if (st === 'kutu') return [`${p.name} geldi! Çantasının kapağını aç.`, 'Kapağı aç', 'data-gate']; if (st === 'cikiyor') return [`${p.name} çekingen. Kendi isteğiyle çıksın.`]; if (st === 'gidiyor') return [`${p.name} evine dönüyor. Yine gelecek!`]; if (G?.job) return [`${s.name} ve ${p.name} birlikte.`];
+  if (E.smelly(s)) return ['Kum kabı kirlendi. Temizler misin?', 'Temizle', 'data-do="clean"']; if (s.stats.tok < 35) return [`${s.name} acıktı.`, 'Mama ver', 'data-do="food"']; if (s.thirst >= 55) return [`${s.name} susadı.`, 'Su ver', 'data-water']; if (s.stats.enerji < 15) return [`${s.name} çok uykulu. Misafiri uğurlayalım mı?`, 'Uğurla', 'data-bye'];
+  const a = F.next(s, p.id, today()), A1 = a && F.ACTS[a]; if (a) return [{ koku: F.level(s, p.id) ? 'Yine selamlaşsınlar mı? Önce koku.' : 'Önce kokularını tanıştıralım.', odul: 'Yan yana ödül yesinler mi?', oyna: 'Birlikte oynamak istiyorlar!', sev: 'İkisini de sevelim mi?', uyku: 'İkisinin de uykusu geldi.' }[a], A1.name, `data-pal="${a}"`];
+  const lv = F.LEVELS[F.level(s, p.id) + 1], i = Math.floor(Date.now() / 9000) % 4; if (!G) return [`${p.name} bugün çok eğlendi.`, 'Uğurla', 'data-bye']; return i < 3 ? [ADVICE[i]] : [lv ? 'Arkadaşlık acele istemez. Yarın yine çağır, biraz daha yakınlaşsınlar.' : `${s.name} ve ${p.name} can dostu!`];
+}
+const bond = id => { const n = F.points(s, id), i = F.levelOf(n), a = F.LEVELS[i].at, b = F.LEVELS[i + 1]?.at; return b ? (n - a) / (b - a) * 100 : 100; };
+function palBar() {
+  const box = $('pals'); if (!box) return; box.hidden = !pal || !G; if (!pal || !G) { box.dataset.k = ''; return; }
+  const done = F.did(s, pal.id, today()), lv = F.level(s, pal.id), st = G.pal.stage, k = [pal.id, F.points(s, pal.id), done, st].join(); if (box.dataset.k === k) return; box.dataset.k = k;
+  box.innerHTML = `<p><strong>${pal.name}</strong><span>${F.LEVELS[lv].name}</span><i class="bar" role="img" aria-label="Arkadaşlık: ${F.LEVELS[lv].name}"><b style="width:${bond(pal.id)}%"></b></i></p>${Object.entries(F.ACTS).map(([id, a]) => { const ok = lv >= a.from; return `<button data-pal="${id}" id="pal-${id}" class="${ok ? done.includes(id) ? 'did' : 'new' : 'shut'}" ${st === 'hazir' ? '' : 'disabled'} ${ok ? '' : `aria-label="${a.name}, kilitli"`}>${A.icon(a.icon)}${a.name}</button>`; }).join('')}<button data-bye ${st === 'gidiyor' ? 'disabled' : ''}>${A.icon('home')}Uğurla</button>`;
+}
+function meet(a) {
+  const p = pal, A1 = F.ACTS[a]; if (!p || !A1 || care) return; if (G && (G.pal.stage !== 'hazir' || G.job)) return; if (!F.open(s, p.id, a)) { snd.pop(300); say(`${A1.name} için biraz daha yakın olmalılar: ${F.LEVELS[A1.from].name}.`, 4500); return update(); } if (s.ill || A1.tired && s.stats.enerji < 10) { const m = s.ill ? F.why(s) : `${s.name} yoruldu. Biraz dinlensinler.`; snd.oops(); say(m, 4500); note = m; if (!G) show('visit', true); return update(); }
+  saidUntil = 0; const mine = s; handle(`dost-${a}`, {}, PAL_DO[a](p), () => { if (s !== mine || pal !== p) return; met(a, p); }); update();
+}
+function met(a, p) {
+  const r = F.share(s, p.id, p.name, a, today()); if (!r.ok) { done(r); return; } const x = K.gain(s, r.xp); if (x.up) risen = x.up; palGot = { ...r, act: a, p }; r.msg = r.up ? `${s.name} ve ${p.name} artık "${F.LEVELS[r.up].name}"! ${F.LEVELS[r.up].about}` : r.msg; done(r); if (r.up || x.up) { snd.win(); G?.sparkle(); G?.hearts(6); } note = r.msg; if (G) showWorld(); if (r.page) show('palnote'); else if (!G) show('visit', true);
 }
 function leaveYard() { if (!yard) return; yard = false; document.body.classList.remove('yard'); saidUntil = 0; showWorld(); update(); }
 // Saksıya dokunuldu: boşsa tohum seçilir, susamışsa sulanır, olgunsa toplanır
@@ -386,9 +420,16 @@ const VIEWS = {
   garden: () => head('Balkon') + noteHtml() + `<ul class="items">${B.look(s, Date.now()).map((p, i) => row('saksi', { name: p ? B.SEEDS[p.id].name : 'Boş saksı' }, !p ? 'Bir tohum seç' : p.ripe ? 'Hazır!' : p.dry ? 'Susadı' : `Büyüyor. ${B.soon(p)}`, p && !p.ripe && !p.dry ? '' : `<button class="go" data-pot="${i}" id="pot-${i}">${!p ? 'Ek' : p.ripe ? B.SEEDS[p.id].pick : 'Sula'}</button>`)).join('')}${row('defter', { name: 'Bitki defteri' }, B.visitor(s, today()) ? 'Yeni bir bitki geldi' : `${Object.keys(s.vet.garden.book).length} / ${Object.keys(B.PLANTS).length} bitki`, '<button class="go" data-open="plants">Aç</button>')}</ul>`,
   food: () => head('Ne yesin?') + noteHtml() + `<ul class="items">${row('su', E.WATER, E.WATER.note, '<button class="go" data-water id="feed-su">Ver</button>')}${Object.entries(E.FOODS).map(([id, f]) =>
     row(id, f, f.note + (f.price ? `. Kalan: ${s.pantry[id]}` : ''), f.price && !s.pantry[id] ? `<button class="go" data-open="shop">Dükkân</button>` : `<button class="go" data-feed="${id}" id="feed-${id}">Ver</button>`)).join('')}</ul>`,
-  toy: () => head('Neyle oynasın?') + `<ul class="items">${Object.entries(E.TOYS).map(([id, t]) =>
+  toy: () => head('Neyle oynasın?') + `<ul class="items">${row('kediler', { name: 'Arkadaş çağır' }, Object.keys(s.vet.album).length ? `Misafir kediyle oynasın. Can dostu: ${F.best(s)}` : 'Klinikte iyileşen kediler oyuna gelir', '<button class="go" data-open="friends">Aç</button>')}${Object.entries(E.TOYS).map(([id, t]) =>
     row(id, t, `Mutluluk +${t.mutlu}`, s.toys.includes(id) ? `<button class="go" data-play="${id}">Oyna</button>` : `<button class="go" data-open="shop">Dükkân</button>`)).join('')}${row('odul', { name: 'Numaralar' }, `Öğret ve gösteri yap. Bildiği: ${E.learned(s).length} / ${Object.keys(E.TRICKS).length}`, '<button class="go" data-open="tricks">Aç</button>')}${row('balik', { name: 'Mama yağmuru' }, `Mini oyun. Rekorun: ${s.vet.best}`, '<button class="go" data-rain>Oyna</button>')}</ul>`,
   care: () => head('Bakım') + `<ul class="items">${[['banyo', 'Yıka', s.ill ? 'Önce iyileşsin' : s.mud >= E.MUDDY ? 'Çamur olmuş' : s.mud >= 40 ? 'Yıkanabilir' : 'Tertemiz', 'bath'], ['comb', 'Tüylerini tara', s.tangle > 7 ? 'Tüyleri dolaşmış' : s.tangle >= 2 ? 'Taranabilir' : 'Tüyleri düzgün', 'brush'], ['firca', 'Dişlerini fırçala', s.plaque >= 65 ? 'Zamanı geldi' : s.plaque >= 35 ? 'Fırçalanabilir' : 'Dişleri temiz', 'teeth'], ['makas', 'Tırnaklarını kes', s.claws >= 75 ? 'Çok uzamış' : s.claws >= 40 ? 'Kesilebilir' : 'Tırnakları kısa', 'claws']].map(([i, name, small, act]) => row(i, { name }, small, `<button class="go" data-do="${act}" id="do-${act}">Başla</button>`)).join('')}</ul>${s.extras.includes('tirmalama') ? '<p class="small">Tırmalama direği tırnaklarının daha yavaş uzamasını sağlıyor.</p>' : ''}`,
+  friends: () => {
+    const v = s.vet, ids = Object.keys(v.album).sort((a, b) => F.points(s, b) - F.points(s, a)), no = pal ? '' : F.why(s, due());
+    return head('Arkadaşlar') + (ids.length ? `<p>İyileştirdiğin kediler oyuna gelir. Her gün biraz daha yakın arkadaş olurlar.</p>${no ? `<p class="note">${esc(no)}</p>` : ''}<ul class="items">${ids.map(id => { const p = K.patient(id), lv = F.level(s, id); return `<li class="cat">${A.cat({ coat: p.coat, stage: p.stage, mood: 'happy' })}<div><strong>${p.name}</strong><small>${F.points(s, id) ? F.LEVELS[lv].name : 'Henüz tanışmadılar'}${F.did(s, id, today()).length ? '. Bugün görüştüler' : ''}</small><i class="bar"><b style="width:${F.points(s, id) / F.MAX * 100}%"></b></i></div>${pal?.id === id ? G ? '<strong>Burada</strong>' : '<button class="go" data-open="visit">Aç</button>' : `<button class="go" data-invite="${id}" id="invite-${id}" ${no || pal ? 'disabled' : ''}>Çağır</button>`}</li>`; }).join('')}</ul>` : `<p class="note">Henüz misafirin yok. Klinikte bir kediyi iyileştir, sonra oyuna çağır!</p><button class="go" data-open="clinic">Kliniğe git</button>`)
+      + `<h3>Arkadaşlık defteri: ${Object.keys(v.friends.notes).length} / ${Object.keys(F.ACTS).length}</h3><ul class="items">${Object.entries(F.ACTS).map(([id, a]) => `<li>${A.icon(a.icon)}<div><strong>${v.friends.notes[id] ? a.note : '?'}</strong><small>${v.friends.notes[id] ? a.fact : `${a.name}: ${a.from ? `"${F.LEVELS[a.from].name}" olunca açılır` : 'misafir gelince dene'}`}</small></div></li>`).join('')}</ul>`;
+  },
+  palnote: () => { const g = palGot, a = F.ACTS[g.act]; return head(a.note) + `<div class="verdict yes" role="status"><strong>Arkadaşlık defterine yeni sayfa!</strong><p>${a.fact}</p></div><p>${esc(g.msg)}</p><p class="note">+${g.coins} altın, +${g.xp} deneyim</p>${upHtml(risen)}<button class="go" ${G ? 'data-close' : 'data-open="visit"'}>Devam</button>`; },
+  visit: () => pal ? head(`${pal.name} misafirde`) + noteHtml() + `<p>${F.LEVELS[F.level(s, pal.id)].name}. ${F.LEVELS[F.level(s, pal.id)].about}</p><ul class="items">${Object.entries(F.ACTS).map(([id, a]) => row(a.icon, a, F.open(s, pal.id, id) ? F.did(s, pal.id, today()).includes(id) ? 'Bugün yaptılar, yine yapabilirler' : 'Yeni' : `"${F.LEVELS[a.from].name}" olunca açılır`, `<button class="go" data-pal="${id}" id="pal-${id}" ${F.open(s, pal.id, id) ? '' : 'disabled'}>Başla</button>`)).join('')}</ul><button class="go" data-bye>Uğurla</button>` : VIEWS.friends(),
   tricks: () => {
     const n = E.learned(s).length, age = id => E.STAGES.find(x => x.id === E.TRICKS[id].stage).name.toLocaleLowerCase('tr');
     return head('Numaralar') + `<div class="gift">${A.icon('sahne')}<div><strong>Kedi gösterisi</strong><small>${!G ? 'Gösteri için 3B oda gerekir' : n < 2 ? 'İki numara öğrenince açılır' : `İyileştirdiğin hastalar izler. Rekorun: ${s.showBest} / ${E.SHOW}`}</small></div><button class="go" data-show ${G && n > 1 ? '' : 'disabled'}>Başlat</button></div>
@@ -446,7 +487,7 @@ const VIEWS = {
   }).join('')}</ul><p class="small">VetEgg bir oyundur. Gerçek bir hayvan hastaysa onu mutlaka bir veterinere götürün.</p>`,
   menu: () => {
     const c = store.cloud, pro = store.isPro(), item = (i, t, d, a) => `<li>${A.icon(i)}<div><strong>${t}</strong><small>${d}</small></div><button class="go" ${a}>Aç</button></li>`;
-    return head('Menü') + `<ul class="items">${item('egg', 'Kedilerim', `${s.den.length + 1} kedi`, 'data-open="cats"')}${item('mutlu', 'Kedi dili', `${Object.keys(s.vet.signs).length} / ${Object.keys(K.SIGNS).length} sayfa`, 'data-open="signs"')}${item('kamera', 'Fotoğraf albümü', `${Object.keys(s.vet.photos).length} / ${Object.keys(K.SHOTS).length} an`, 'data-open="photos"')}${G && !visit && s.phase === 'home' ? item('minder', 'Odayı düzenle', 'Eşyaların yerini değiştir', 'data-arrange') : ''}${item('papyon', 'Görünüm', 'Oda ve aksesuar', 'data-open="look"')}
+    return head('Menü') + `<ul class="items">${item('egg', 'Kedilerim', `${s.den.length + 1} kedi`, 'data-open="cats"')}${item('kediler', 'Arkadaşlar', `${F.met(s)} arkadaş, ${F.best(s)} can dostu`, 'data-open="friends"')}${item('mutlu', 'Kedi dili', `${Object.keys(s.vet.signs).length} / ${Object.keys(K.SIGNS).length} sayfa`, 'data-open="signs"')}${item('kamera', 'Fotoğraf albümü', `${Object.keys(s.vet.photos).length} / ${Object.keys(K.SHOTS).length} an`, 'data-open="photos"')}${G && !visit && s.phase === 'home' ? item('minder', 'Odayı düzenle', 'Eşyaların yerini değiştir', 'data-arrange') : ''}${item('papyon', 'Görünüm', 'Oda ve aksesuar', 'data-open="look"')}
       ${c.nick ? item('card', 'Hesabım', esc(c.nick), 'data-acc="home"') : c.ready ? item('card', 'Hesap aç', 'Kedin her cihazda seninle gelsin', 'data-acc="register"') : ''}
       ${item('mutlu', 'Ücretsiz ve Pro', pro ? 'Pro etkin' : 'Şu an ücretsiz sürümdesin', 'data-open="pro"')}${pwa.canInstall() ? item('phone', 'Uygulamayı kur', 'Ana ekrandan tek dokunuşla aç', 'data-open="install"') : ''}
       <li>${A.icon('ses')}<div><strong>Sesler</strong><small>${snd.enabled() ? 'Açık' : 'Kapalı'}</small></div><button class="go" id="sound" data-sound aria-pressed="${snd.enabled()}">${snd.enabled() ? 'Kapat' : 'Aç'}</button></li>
@@ -573,6 +614,7 @@ document.addEventListener('click', e => {
   const st = e.target.closest('.stat'); if (st && s.phase === 'home') { const k = st.id.slice(3); say(`${E.STATS[k]}: %${Math.round(s.stats[k])}`, 2000); return update(); }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
+  if (pal && ('yard' in d || 'online' in d || d.do || d.teach || d.patient || d.vax || d.feed || d.play || d.cat || ['show', 'water', 'cover', 'rain', 'arrange', 'newegg'].some(k => k in d))) leavePal();
   if (yard && (d.do || d.teach || d.patient || d.vax || d.feed || d.play || ['show', 'water', 'cover', 'rain', 'arrange'].some(k => k in d))) leaveYard();
   if (b.id !== 'egg' && b.id !== 'pet') snd.tick();
   if (b.id === 'egg') warmUp();
@@ -582,6 +624,10 @@ document.addEventListener('click', e => {
   else if ('online' in d) online();
   else if ('swap' in d) swapShot(b);
   else if ('yard' in d) goYard();
+  else if (d.invite) invite(d.invite);
+  else if (d.pal) meet(d.pal);
+  else if ('gate' in d) { G?.pal.open(); update(); }
+  else if ('bye' in d) { const p = pal; if (!p || care) return; if (!G) { leavePal(); show('friends'); return; } G.pal.bye(() => { if (pal === p) leavePal(`${p.name} el salladı. Yine gelecek!`); }); update(); }
   else if ('home' in d) { leaveYard(); snd.mew(); }
   else if (d.pot) usePot(+d.pot);
   else if (d.sow) sowSeed(d.sow);
@@ -680,10 +726,10 @@ function keepVet(next) {
   next.vet = s.vet; next.extras = [...new Set([...next.extras, ...s.extras])]; return true;
 }
 async function sync() {
-  if (document.hidden || open || care || G?.job || visit || G?.yardBusy || game) return;
+  if (document.hidden || open || care || G?.job || visit || pal || G?.yardBusy || game) return;
   const r = await store.sync(s);
   if (r.expired) { say(r.msg, 6000); update(); }
-  if (r.state && !open && !care && !G?.job && !visit && !G?.yardBusy && !game) { const mine = keepVet(r.state); adopt(r.state); build(); if (mine) store.write(s); say('Kedin diğer cihazdan geldi.'); update(); }
+  if (r.state && !open && !care && !G?.job && !visit && !pal && !G?.yardBusy && !game) { const mine = keepVet(r.state); adopt(r.state); build(); if (mine) store.write(s); say('Kedin diğer cihazdan geldi.'); update(); }
   else if (r.state) store.forget();
 }
 
@@ -698,7 +744,7 @@ async function openWorld() {
     return createStage($('world'), {
       onEgg: warmUp, onTray: () => { if (!G.job && !visit) s.bare && !s.asleep && !G.loo ? coverUp() : cleanUp(); }, onLoo: () => { if (s.phase !== 'home' || visit) return; update(); }, onPet: () => { buzz(15); if (!visit && E.pet(s).ok) update(); },
       onPot: (i, pour) => { if (!yard || open || care) return; if (pour) return G.pour(i); if (i === B.POTS) { quiz = null; show(B.visitor(s, today()) ? 'plant' : 'plants'); askedAt = performance.now(); } else { usePot(i); if (open) askedAt = performance.now(); } }, onWater: watered,
-      onCall: c => onCall?.(c), onMoment: moment, onWash: washed, onPlace: placed, onTurn: () => { if (care?.arrange) arrangeRoom(); }, onPoke: askSign, onTouch: () => buzz(10), onPurr: () => buzz(6),
+      onCall: c => onCall?.(c), onPal: k => { if (!pal) return; const t = PAL_STEP[k]?.(pal), b = $('care')?.querySelector('p'); if (t && care && b) b.textContent = t; if (k === 'hazir') { update(); } }, onScene: id => { if (!pal || care || Date.now() < saidUntil) return; say(PAL_SCENE[id](pal), 4200); update(); }, onMoment: moment, onWash: washed, onPlace: placed, onTurn: () => { if (care?.arrange) arrangeRoom(); }, onPoke: askSign, onTouch: () => buzz(10), onPurr: () => buzz(6),
       onBoard: () => { if (s.phase !== 'home' || visit || open || game || care) return; show('clinic'); askedAt = performance.now(); },
       onGrab: () => { if (visit) return; sign = null; buzz(45); say(`${s.name} elini yakaladı! Göbeği yerine başını okşa.`, 4500); update(); },
       onSweet: yes => { if (visit) return; if (!yes) { if (!s.fav) { say(`${s.name} bunu sevdi. Ama daha çok sevdiği bir yer var!`, 3500); update(); } return; } const r = E.sweet(s); buzz([20, 40, 40]); if (r.ok) { snd.win(); say(r.msg, 6000); store.write(s); } update(); },
@@ -710,7 +756,7 @@ async function openWorld() {
 for (const e of ['pointerdown', 'keydown', 'touchend', 'click']) addEventListener(e, snd.unlock, { capture: true, passive: true });
 
 // Geç yüklenen 3B oda, oyuncu bir işin ortasındayken araya girmez.
-function enter() { if (!late || visit || game || open || care) return; G = late; late = null; build(); }
+function enter() { if (!late || visit || pal || game || open || care) return; G = late; late = null; build(); }
 
 async function start(saved) {
   if (await ota.apply()) return;
