@@ -20,10 +20,10 @@ function build() {
   const ir = c.createBuffer(2, c.sampleRate * .7, c.sampleRate);
   for (let k = 0; k < 2; k++) { const x = ir.getChannelData(k); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / x.length) ** 4; }
   const cv = c.createConvolver(); cv.buffer = ir; echo = c.createGain(); echo.gain.value = .22; echo.connect(cv).connect(out);
-  c.onstatechange = () => { if (c === ac && c.state === 'interrupted') doubt(c); }; // telefon araması, alarm
+  c.onstatechange = () => { if (c === ac && c.state === 'interrupted') { doubt(c); away = IOS && used; } }; // telefon araması, alarm
 }
 function drop() {
-  const c = ac; if (!c) return; ac = out = echo = purrNode = undefined; for (const k in when) delete when[k]; // yeni bağlantının saati sıfırdan başlar
+  const c = ac; clearTimeout(probe); probe = 0; if (!c) return; ac = out = echo = purrNode = undefined; for (const k in when) delete when[k]; // yeni bağlantının saati sıfırdan başlar
   c.onstatechange = null; try { c.close()?.catch?.(() => {}); } catch { /* zaten kapanmış */ }
 }
 let used = false, stale = false, since = 0, probe = 0, away = false, rise = 0;
@@ -38,10 +38,10 @@ function wake(again = 0) {
 }
 // Tarayıcılar sesi ancak ilk dokunuştan sonra açar.
 // iPhone'da dönüşten sonraki ilk dokunuş bağlantıyı bir kez daha yeniler: sessiz kalan bağlantı dışarıdan anlaşılmaz.
-export function unlock() { used = true; clearTimeout(rise); rise = 0; if (away) { away = false; if (ac) { stale = true; since = Infinity; } } wake(); if (ac) load(); }
+export function unlock() { used = true; clearTimeout(rise); rise = 0; const fresh = away; if (away) { away = false; if (ac) { stale = true; since = Infinity; } } wake(fresh ? 1 : 0); if (ac) load(); }
 const sleep = () => { clearTimeout(probe); clearTimeout(rise); probe = rise = 0; away = IOS && used; drop(); };
 // iPhone'da sayfa, uygulama etkinleşmeden 0,3-0,7 saniye önce görünür. O anda kurulan bağlantı sessiz kalır, bu yüzden beklenir.
-const back = () => { if (document.hidden || rise) return; if (away && !ac) rise = setTimeout(() => { rise = 0; wake(3); }, 1000); else wake(3); };
+const back = () => { if (document.hidden || rise) return; if (away && (!ac || stale)) rise = setTimeout(() => { rise = 0; wake(3); }, 1000); else wake(3); };
 document.addEventListener('visibilitychange', () => document.hidden ? sleep() : back());
 document.addEventListener('resume', back); // uygulama kabuğu öne gelince
 addEventListener('pageshow', back); addEventListener('focus', back);
@@ -119,10 +119,10 @@ export const tick = play(() => tone(900, .05, { type: 'triangle', to: 700, vol: 
 export const bounce = play(v => { if (rec('top', { vol: Math.min(1, .2 + v * .45), rate: .95, spread: .08 })) return; tone(170 + v * 40, .14, { to: 85, vol: Math.min(.3, .08 + v * .08) }); hiss(.03, { f: 900, vol: .05 }); });
 export const squeak = play(() => { if (rec('vik', { vol: .7, rate: 1.1 })) return; tone(1500, .1, { to: 2300, vol: .08, type: 'triangle' }); tone(2200, .1, { to: 1500, vol: .07, at: .1, type: 'triangle' }); });
 export const swish = play(() => { if (rec('vin', { vol: .8 })) return; hiss(.16, { f: 900, to: 3200, q: 1.2, vol: .24, a: .05 }); });
-export const scoop = play(() => { if (rec('kaz', { vol: .55, rate: 1.1 })) return; hiss(.22, { f: 1500, to: 3600, q: .8, vol: .18, a: .05 }); tone(260, .12, { to: 420, vol: .1, at: .16 }); });
+export const scoop = play(() => { if (rec('kum', { vol: .7 })) return; hiss(.22, { f: 1500, to: 3600, q: .8, vol: .18, a: .05 }); tone(260, .12, { to: 420, vol: .1, at: .16 }); });
 export const step = play(() => { if (rec('pati', { vol: .28, rate: size, wet: 0 })) return; tone(r(120, 150), .05, { to: 80, vol: .045, wet: 0 }); hiss(.03, { f: 900, q: .8, vol: .035 }); });
 export const land = play(() => { if (rec('pati', { vol: .9, rate: .7 + size * .2 })) return; tone(150, .1, { to: 85, vol: .1 }); });
-export const scratch = play(() => { if (rec('tirmik', { rate: 1.1, spread: .1, vol: .8 })) return; for (let i = 0; i < 5; i++) hiss(.05, { f: r(1700, 2300), to: r(1100, 1500), q: 1.8, vol: .13, at: i * .032, a: .008 }); });
+export const scratch = play(() => { if (rec('tirmik', { vol: .8, wet: .06 })) return; for (let i = 0; i < 5; i++) hiss(.05, { f: r(1700, 2300), to: r(1100, 1500), q: 1.8, vol: .13, at: i * .032, a: .008 }); });
 // Kuşu gören kedinin kesik kesik çatırdaması
 export const chatter = play(() => { if (rec('mir', { rate: size * 1.25, vol: .5 })) return; for (let i = 0; i < 6; i++) { tone(r(620, 760) * size, .035, { to: 520 * size, vol: .06, at: i * .075, type: 'triangle' }); hiss(.025, { f: 2600, q: 2.5, vol: .07, at: i * .075 }); } });
 export const tweet = play(() => { if (rec('kus', { vol: .6 })) return; for (let i = 0; i < 3; i++) tone(r(2300, 2700), .07, { to: r(3000, 3400), vol: .045, at: i * .12 }); });
@@ -130,7 +130,8 @@ export const bubble = play(() => { if (rec('kopuk', { vol: .5, rate: 1.3 })) ret
 export const rustle = play(() => { if (rec('hisir', { vol: .8 })) return; for (let i = 0; i < 3; i++) hiss(.09, { f: r(2600, 4200), q: .8, vol: .1, at: i * .07, a: .02 }); });
 export const sniff = play(() => { hiss(.09, { f: 1800, to: 2600, q: 1.6, vol: .1, a: .03 }); hiss(.08, { f: 2400, to: 1700, q: 1.6, vol: .07, at: .13, a: .02 }); });
 export const pee = play(() => { if (rec('damla', { gap: .7, rate: 1.1, vol: 1.4 })) return; hiss(.16, { f: r(1500, 2300), to: r(900, 1300), q: 3, vol: .13, a: .03 }); tone(r(700, 1100), .05, { to: r(500, 700), vol: .03 }); });
-export const dig = play(() => { if (rec('kaz', { gap: .24, spread: .1, vol: .62 })) return; hiss(.17, { f: 2600, to: 900, q: .7, vol: .24, a: .02 }); hiss(.1, { f: 4200, q: 1.5, vol: .08, at: .07 }); });
+export const cover = play(() => { if (rec('kum', { gap: .26, vol: .6, wet: .06 })) return; hiss(.17, { f: 2600, to: 900, q: .7, vol: .2, a: .02 }); });
+export const dig = play(() => { if (rec('kaz', { gap: .2, vol: .75, wet: .06 })) return; hiss(.17, { f: 2600, to: 900, q: .7, vol: .24, a: .02 }); hiss(.1, { f: 4200, q: 1.5, vol: .08, at: .07 }); });
 export const scrub = play(() => { if (rec('tarak', { rate: 1.25, vol: .8, gap: .11 })) return; hiss(.09, { f: 3200, to: 2100, q: 1.4, vol: .2, a: .02 }); hiss(.08, { f: 2100, to: 3400, q: 1.4, vol: .16, at: .09, a: .02 }); });
 export const lather = play(() => { if (rec('kopuk', { gap: .16, spread: .15 })) return; for (let i = 0; i < 4; i++) tone(r(300, 900), .035, { to: r(700, 1500), vol: .045, at: i * .022, wet: .1 }); hiss(.1, { f: r(1500, 2300), to: 3000, q: 1.2, vol: .09, a: .03 }); });
 export const shower = play(() => { if (rec('dus', { gap: .42, vol: .9 })) return; hiss(.24, { f: r(3000, 4200), q: .5, vol: .12, a: .07 }); if (Math.random() < .4) tone(r(600, 1100), .05, { to: r(900, 1500), vol: .04 }); });

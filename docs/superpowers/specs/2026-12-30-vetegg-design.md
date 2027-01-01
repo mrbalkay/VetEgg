@@ -152,7 +152,7 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Albüm:** 25 an, beş sayfa (`SHOTS`, `PAGES`). Yeni an 5 altın ve 3 deneyim, sayfayı dolduran an 25 altın ve 8 deneyim verir; her an bir kez ödüllenir. Aynı an yeniden çekilince eskisi ancak "Albüme koy" ile değişir.
 - **Mahremiyet:** Kedi kum kabındayken fotoğraf çekilmez. Resimler yalnızca cihazda (IndexedDB, `foto.js`) durur; kayda ve sunucuya yalnızca `vet.photos[an] = { t, n, d, y }` gider. Başka cihazda resim yerine bilgi yazısı görünür. Paylaşma düğmesi yoktur.
 - 2B sürümde çekim yoktur, albüm açılır.
-- **Gerçek sesler:** Miyav, mırlama, hapşırık, yalanma ve çiğneme gerçek kedilerden; su içme, kum, tırmalama, oyuncak ve banyo gerçek kayıtlardan gelir (41 kayıt, hepsi CC0). Hepsi tek dosyada (`ses/ses-<iz>.mp3`, yaklaşık 600 KB), yerleri `sesler.js` içindedir. Aynı çeşit art arda çalmaz, yavru kedi daha ince ses çıkarır. Dosya inene kadar eski üretilen ses çalar.
+- **Gerçek sesler:** Miyav, mırlama, hapşırık, yalanma, çiğneme, kum eşeleme ve tırmalama gerçek kedilerden; su içme, oyuncak ve banyo gerçek kayıtlardan gelir (42 kayıt, hepsi CC0). Hepsi tek dosyada (`ses/ses-<iz>.mp3`, yaklaşık 600 KB), yerleri `sesler.js` içindedir. Aynı çeşit art arda çalmaz, yavru kedi daha ince ses çıkarır. Dosya inene kadar eski üretilen ses çalar.
 - **Ücretsiz ve Pro:** Menüde her zaman görünür. Ekran hangi sürümde olunduğunu söyler, farkı üç satırda (kedi, oda, aksesuar) gösterir, ikisinde de olanları ayrı sayar. Görünüm ekranında kilitli aksesuarda ya altın fiyatı ya "Pro" yazar.
 
 ## Sürüm 14: balkon
@@ -182,3 +182,15 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Pati izi duvarı:** Taburcu olan hasta karta patisini basar, iz duvara asılır. 24 iz vardır, her 6 izde 30 altın gelir.
 - **Kurallar:** Hasta ne kadar gecikilirse gecikilsin bekler. Aynı anda 4 hasta izlenir, kırık bacak bu sınıra takılmaz. Kontrolü bitmeyen kedi misafirliğe gelmez.
 - **Kayıt:** `vet.care = { hasta: { ill, at, n, slow } }`, `vet.prints = { hasta: hastalık }`. Herkese açıktır, Pro istemez. 3B yoksa adımlar panelden yapılır.
+
+## Sürüm 17: kurtarılan yavru
+
+- **Kutu:** Üç hasta iyileşince kliniğin kapısına bir kutu bırakılır. İçinden 5 günlük, gözleri kapalı bir yavru çıkar, çocuk adını dört öneriden seçer (`kurtarma.js`).
+- **Altı tur:** 5 gün, 1 hafta, 10 gün, 3, 5 ve 8 hafta. Her turda önce bir soru sorulur, sonra iş elle yapılır: havluyla ısıtma, biberon, silme, göz temizliği, ilk mama, dinleme. Her tur tartıyla biter, kilo çizelgesi büyür. Turlar arası 3-6 saattir.
+- **3B:** Yavru turdan tura büyür, üşürken titrer, biberonu emerken patileriyle yoğurur, gözleri üçüncü turda mavi açılır. Tartıda yavru tutulup tablaya bırakılır.
+- **Yuva:** Son turda yavrunun huyuna (oyuncu, sakin, meraklı) uyan yuva seçilir. Yanlış seçim yalnızca ipucu verir. Yuvadan 1, 3 ve 7 gün sonra mektup gelir. Yeni kutu 20 saat sonra gelebilir.
+- **Kurallar:** Gecikmenin cezası yoktur, o sırada klinik nöbetçisi bakar. Herkese açıktır, Pro istemez. 3B yoksa işler panelden yapılır.
+- **Kayıt:** `vet.rescue = { baby: { c, t, n, r, s, at }, next, homes: [{ c, t, n, at, m }], total }`.
+- **Sesler:** Kum eşeleme ve tırmalama artık gerçek kedi kayıtlarıdır, her pati çekişinde bir vuruş çalar. Kürek ve elle örtme ayrı bir kedi kumu kaydındandır.
+- **Ses düzeltmesi:** Sayfa gizlenmeden gelen arama ya da alarmdan sonra da iPhone'da ilk dokunuş ses bağlantısını yeniler.
+- **Kendiliğinden:** Otomatik sürerken ekrana dokunulursa düğme yeniden basılabilir olur.

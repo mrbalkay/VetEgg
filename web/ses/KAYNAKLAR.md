@@ -1,10 +1,10 @@
 # Ses kaynakları
 
-Oyundaki kedi, mama, su, kum ve eşya sesleri gerçek kayıttır. 41 kaydın hepsi kamu malı ilan edilmiştir ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)): ticari kullanım serbesttir, ad belirtmek zorunlu değildir. Yine de emeği geçenler burada yazılıdır. Teşekkürler!
+Oyundaki kedi, mama, su, kum ve eşya sesleri gerçek kayıttır. 42 kaydın hepsi kamu malı ilan edilmiştir ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)): ticari kullanım serbesttir, ad belirtmek zorunlu değildir. Yine de emeği geçenler burada yazılıdır. Teşekkürler!
 
-Kayıtlar Freesound'dan derlenen [FSD50K](https://zenodo.org/records/4060432) kümesinden alındı. Küme: Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font, Xavier Serra, "FSD50K: an Open Dataset of Human-Labeled Sound Events", [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kayıtlar kesildi, süzüldü, seviyeleri eşitlendi ve tek dosyada birleştirildi (`araclar/ses.py`).
+Kayıtlar Freesound'dan derlenen [FSD50K](https://zenodo.org/records/4060432) kümesinden alındı; 461845, 498835 ve 624009 numaralı üç kayıt ise doğrudan Freesound sayfalarından geldi ([461845](https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461845/), [498835](https://freesound.org/people/16FPanskaRollerova_Adriena/sounds/498835/), [624009](https://freesound.org/people/itinerantmonk108/sounds/624009/)). Küme: Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font, Xavier Serra, "FSD50K: an Open Dataset of Human-Labeled Sound Events", [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kayıtlar kesildi, süzüldü, seviyeleri eşitlendi ve tek dosyada birleştirildi (`araclar/ses.py`).
 
-Su içme sesi köpek kaydından, tırmalama ahşap kazıma kaydından, kum sesi tırmıklanan kumdan hazırlandı; kalan miyav, mırlama, hapşırık, yalanma ve çiğneme seslerinin hepsi gerçek kedilerden. Arayüz sesleri (para, kazanma, düğme) ile klinik aletlerinin sesleri kayıt değil, oyunun kendi ürettiği seslerdir.
+Su içme sesi köpek kaydından hazırlandı. Kum eşeleme, kendi kum kabını eşeleyen bir kedinin; tırmalama, pençesiyle tırmalayan bir kedinin kaydıdır. Kalan miyav, mırlama, hapşırık, yalanma ve çiğneme seslerinin hepsi gerçek kedilerden. Arayüz sesleri (para, kazanma, düğme) ile klinik aletlerinin sesleri kayıt değil, oyunun kendi ürettiği seslerdir.
 
 | Freesound no | Kayıt | Kaydeden | Oyunda |
 |---|---|---|---|
@@ -17,10 +17,8 @@ Su içme sesi köpek kaydından, tırmalama ahşap kazıma kaydından, kum sesi 
 | 64018 | kitten23.wav | Department64 | kısa miyav |
 | 73023 | cat_eating.wav | j1987 | yumuşak mama |
 | 82383 | paper scrape 1.wav | gynation | hışırtı |
-| 104008 | Wood_Scraping_Close_1.aif | RutgerMuller | tırmalama |
 | 108843 | Cat Play1.wav | orestes910 | pati |
 | 110011 | cat meow | tuberatanka | miyav |
-| 162254 | Soldier raking through sand and panting, Traning Camp, Woods | qubodup | kum eşeleme |
 | 162822 | Cat eating | niwki | kuru mama |
 | 180941 | dog drinking.aiff | jc144940 | su içme |
 | 199387 | Slow Trickle into Container FF348.aif | martinimeniscus | çiş |
@@ -49,3 +47,6 @@ Su içme sesi köpek kaydından, tırmalama ahşap kazıma kaydından, kum sesi 
 | 418158 | Cats sneezing.wav | 14FPanskaZummer_Jakub | hapşırık |
 | 431627 | Water, Gentle Movement.wav | Daen23 | suya girme, köpük, su |
 | 434024 | Bird, Robin Isolated | JohnsonBrandEditing | kuş |
+| 461845 | 7-1 cat scratches.wav | 15GPanskaCepelak_Adam | tırmalama |
+| 498835 | cat_litter_box.wav | 16FPanskaRollerova_Adriena | kum eşeleme |
+| 624009 | cat litter swirl.wav | itinerantmonk108 | kum küreği, kumu örtme |

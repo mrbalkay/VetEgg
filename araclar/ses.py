@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Oyunun gerçek ses kayıtlarını hazırlar: keser, süzer, eşitler, tek dosyada birleştirir.
 
-Çalıştırma: python3 -I araclar/ses.py <FSD50K kliplerini tutan klasör>
+Çalıştırma: python3 -I araclar/ses.py <kayıtları tutan klasör>
 Gerekenler: numpy, ffmpeg. Klasörde <numara>.wav dosyaları olmalı.
 Çıktılar: web/ses/ses-<iz>.mp3, web/js/sesler.js, web/sw.js içindeki dosya adı. Kayıt eklenirse web/ses/KAYNAKLAR.md de güncellenir.
 """
@@ -27,10 +27,13 @@ CLIPS = {
     'dok': [-16, [(407131, 1.1, 1.66), (366066, .34, 1.1), (366066, 1.1, 1.9)], {'hp': 200}],
     'dokSu': [-20, [(404086, .9, 1.6), (404086, 1.7, 2.4)], {'hp': 200}],
     # kum kabı
-    'kaz': [-15, [(162254, 7.2, 7.64), (162254, 7.66, 8.02), (162254, 8.08, 8.46), (162254, 8.5, 8.94), (162254, 8.98, 9.4), (162254, 10.02, 10.5)], {'giris': 0.035, 'hp': 250}],
+    # kaz: kendi kum kabını eşeleyen kedi, her çekiş ayrı. Telefonda boğuk kalmasın diye tizi açılır. kum: kürek ve elle örtme
+    'kaz': [-17, [(498835, 3.02, 3.32), (498835, 3.33, 3.6), (498835, 3.6, 3.9), (498835, 4.41, 4.74), (498835, 4.87, 5.3), (498835, 8.6, 8.92), (498835, 9.99, 10.33)], {'giris': 0.008, 'hp': 300, 'tiz': 8, 'sik': .35}],
+    'kum': [-20, [(624009, 25.75, 26.05), (624009, 26.35, 26.73), (624009, 28.64, 28.98), (624009, 30.96, 31.3), (624009, 32.05, 32.42)], {'giris': 0.03, 'hp': 300, 'tiz': 6}],
     'damla': [-25, [(199387, .2, 1.0), (199387, 1.2, 2.1), (199387, 2.9, 3.9)], {'giris': 0.04, 'hp': 300}],
     # oyun ve oda
-    'tirmik': [-18, [(104008, .22, .66), (104008, .84, 1.14)], {'giris': 0.008, 'hp': 250}],
+    # pençeyle tırmalayan kedi: her çekiş bir dizi kısa çıtırtı
+    'tirmik': [-21, [(461845, 3.34, 3.66), (461845, 3.77, 4.09), (461845, 4.66, 5.03), (461845, 5.47, 5.9), (461845, 7.67, 8.13), (461845, 9.05, 9.48)], {'giris': 0.003, 'hp': 350, 'lp': 11000, 'sik': .5}],
     'pati': [-22, [(108843, 1.18, 1.44), (108843, 1.74, 2.1), (108843, 2.47, 2.72), (108843, 3.42, 3.66)], {'hp': 70}],
     'top': [-16, [(13959, 0, .4)], {'hp': 60}],
     'vik': [-20, [(379234, .68, .8), (379234, .86, 1.0)], {'hp': 400}],
@@ -53,10 +56,15 @@ def read(d, k):
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(d / f'{k}.wav'), '-ac', '1', '-ar', str(SR), '-c:a', 'pcm_s16le', t.name], check=True)
         with wave.open(t.name) as w: return np.frombuffer(w.readframes(w.getnframes()), '<i2') / 32768
 
-def band(x, hp=90, lp=None):
+def band(x, hp=90, lp=None, tiz=0):
     f = np.fft.rfftfreq(len(x), 1 / SR); g = 1 / np.sqrt(1 + (hp / np.maximum(f, 1)) ** 8)
     if lp: g = g / np.sqrt(1 + (f / lp) ** 8)
+    if tiz: g = g * (1 + (10 ** (tiz / 20) - 1) / (1 + (2000 / np.maximum(f, 1)) ** 2))
     return np.fft.irfft(np.fft.rfft(x) * g, len(x))
+
+# Sivri vuruşları yumuşatır, aradaki ince taneleri duyulur yapar (sik: 0 dokunmaz, 1 dümdüz eder)
+def press(x, sik):
+    n = int(.006 * SR); w = np.hanning(2 * n + 1); e = np.sqrt(np.convolve(x ** 2, w / w.sum(), 'same')); return x * (np.maximum(e, e.max() * .03) / e.max()) ** -sik
 
 def rms(x, n=int(.05 * SR)):
     if len(x) < n: return np.sqrt((x ** 2).mean())
@@ -77,7 +85,8 @@ def main(src):
         where[name] = []
         for k, a, b in parts:
             if k not in cache: cache[k] = read(d, k)
-            o = dict(opt[0] if opt else {}); soft = o.pop('giris', .004); x = band(cache[k], **o)[int(a * SR):int(b * SR)].copy()
+            o = dict(opt[0] if opt else {}); soft, sik = o.pop('giris', .004), o.pop('sik', 0); x = band(cache[k], **o)[int(a * SR):int(b * SR)].copy()
+            if sik: x = press(x, sik)
             i, e = min(len(x) // 3, int(soft * SR)), min(len(x) // 3, int(max(.05, soft) * SR)); x[:i] *= np.linspace(0, 1, i); x[-e:] *= np.linspace(1, 0, e) ** (1 if soft > .1 else 2)
             where[name].append(add(fit(x, db)))
     k, a, b, cross = PURR; x = band(read(d, k), 45); n, c = int((b - a) * SR), int(cross * SR); s = int(a * SR)

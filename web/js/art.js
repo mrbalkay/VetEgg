@@ -7,14 +7,14 @@ const COAT = {
   krem: { a: '#f7e3c4', b: '#8a6350', c: '#fff8ec', points: 1 },
   benekli: { a: '#fffaf0', b: '#ef8b35', c: '#fffaf0', patches: 1 },
 };
-const SIZE = { yavru: [92, 62, 1], genc: [128, 66, .94], yetiskin: [158, 78, .92] };
+const SIZE = { yavru: [92, 62, 1], genc: [128, 66, .94], yetiskin: [158, 78, .92] }; for (let i = 0; i < 6; i++) SIZE['b' + i] = [58 + i * 6, 44 + i * 3, .82 + i * .03];
 
-export function cat({ coat, stage, mood, ill, look }) {
+export function cat({ coat, stage, mood, ill, look, blind }) {
   const k = COAT[coat], [h, w, hs] = SIZE[stage], hy = 296 - h - 34 * hs, round = ill === 'parazit' || ill === 'mide' ? 14 : 0;
   const L = `stroke="${k.line ?? INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"`;
   const line = `fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"`;
   const ear = k.points ? k.b : k.a, W = w + round;
-  const eyes = mood === 'sleep' ? `<path ${line} d="M-46 4q14 12 28 0M18 4q14 12 28 0"/>`
+  const eyes = mood === 'sleep' || blind ? `<path ${line} d="M-46 4q14 12 28 0M18 4q14 12 28 0"/>`
     : mood === 'happy' ? `<path ${line} d="M-46 8q14-18 28 0M18 8q14-18 28 0"/>`
     : [-32, 32].map(x => `<g class="eye"><ellipse cx="${x}" cy="2" rx="15" ry="${mood === 'sad' || mood === 'sick' ? 13 : 18}" fill="#fff" stroke="${INK}" stroke-width="4"/><ellipse cx="${x}" cy="4" rx="10" ry="12" fill="#1d8a7c"/><ellipse cx="${x}" cy="5" rx="6" ry="9" fill="${INK}"/><circle cx="${x + 4}" cy="-2" r="4" fill="#fff"/></g>`).join('')
       + (mood === 'sad' || mood === 'sick' ? `<path ${line} d="M-50-20l26-9M50-20l-26-9"/>` : '');
@@ -114,6 +114,8 @@ const ICON = {
   klinik: P('M5 17L20 5l15 12v18H5z', '#fff') + P('M17 15h6v5h5v6h-5v5h-6v-5h-5v-6h5z', '#ef5a45'),
   yildiz: P('M20 4l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z', '#ffc53d'),
   hediye: P('M6 17h28v18H6z', '#ef5a45') + P('M4 11h32v7H4z', '#ff8a72') + P('M20 11v24M20 11C10 9 11 2 16 4c3 1 4 7 4 7s1-6 4-7c5-2 6 5-4 7z', '#ffc53d'),
+  kutu: P('M6 15h28v19H6z', '#d6a468') + P('M6 15l-3-7 15 2 2 5M34 15l3-7-15 2-2 5', '#f0d9a8'), tarti: P('M5 24h30v9H5z', '#ffffff') + P('M9 24c0-8 22-8 22 0z', '#9fdbe8') + P('M15 29h10'),
+  biberon: P('M12 15h16v17a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3z', '#fffdf6') + P('M12 23h16v9a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3z', '#bfeefa') + P('M11 11h18v4H11z', '#7b4fc9') + P('M16 11c0-3 2-3 2-6h4c0 3 2 3 2 6z', '#ffb9ae'),
   iz: P('M6 5h28v30H6z', '#fffdf6') + '<g fill="#ef5a45" stroke="none"><ellipse cx="20" cy="25" rx="6.500" ry="5.500"/><circle cx="11.500" cy="19" r="2.700"/><circle cx="17" cy="14" r="2.800"/><circle cx="23" cy="14" r="2.800"/><circle cx="28.500" cy="19" r="2.700"/></g>',
   album: P('M7 5h26v30H7z', '#7b4fc9') + P('M12 5v30') + P('M23 25c-8-5-6-11-2-11 1 0 2 1 2 2 0-1 1-2 2-2 4 0 6 6-2 11z', '#ff9aa0'),
   balik: P('M6 20c6-11 18-11 24-2l6-6v16l-6-6c-6 9-18 9-24-2z', '#6fd0ea') + '<circle cx="13" cy="18" r="1.6" fill="#173640"/>' + P('M19 14q4 6 0 12'),

@@ -4,6 +4,7 @@ import * as E from './engine.js';
 import * as B from './bahce.js';
 import * as F from './arkadas.js';
 import * as C from './kontrol.js';
+import * as R from './kurtarma.js';
 
 export const LEVELS = [
   [0, 'Stajyer'], [30, 'Veteriner yardımcısı'], [80, 'Genç veteriner'], [150, 'Veteriner'], [250, 'Usta veteriner'],
@@ -69,7 +70,7 @@ export function snap(s, id, now, swap = false) {
 const POOL = [['feed', 2], ['brush', 1], ['play', 2], ['clean', 2], ['check', 1], ['catch', 15]];
 const WAIT = 3 * 60e3, SOON = 60e3, ROOM = 3;
 
-const blank = () => ({ xp: 0, album: {}, queue: [], next: 0, day: '', tasks: [], n: {}, got: [], gift: false, stamps: 0, best: 0, cases: {}, signs: {}, photos: {}, garden: B.blank(), friends: F.blank(), care: {}, prints: {} });
+const blank = () => ({ xp: 0, album: {}, queue: [], next: 0, day: '', tasks: [], n: {}, got: [], gift: false, stamps: 0, best: 0, cases: {}, signs: {}, photos: {}, garden: B.blank(), friends: F.blank(), care: {}, prints: {}, rescue: R.blank() });
 const int = (v, hi = 1e9) => Number.isFinite(v) ? Math.floor(Math.min(hi, Math.max(0, v))) : 0;
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 
@@ -90,6 +91,7 @@ export function ready(s, now, today, rnd = Math.random) {
   for (const id in SIGNS) if (own(d.signs ?? {}, id) && int(d.signs[id])) v.signs[id] = int(d.signs[id], 9999);
   for (const id in SHOTS) if (own(d.photos ?? {}, id) && int(d.photos[id]?.t, 1e15)) v.photos[id] = info(d.photos[id]);
   v.care = C.fix(d.care, PATIENTS.map(p => p.id)); v.prints = C.fixPrints(d.prints, PATIENTS.map(p => p.id)); C.settle(s, now);
+  v.rescue = R.fix(d.rescue);
   v.friends = F.fix(d.friends, PATIENTS.map(p => p.id)); v.garden = B.fix(d.garden); B.tick(s, now);
   if (Array.isArray(d.queue)) for (const q of d.queue) if (patient(q?.id) && !v.care[q.id] && (q.ill === null || own(E.ILLNESSES, q.ill)) && !v.queue.some(x => x.id === q.id) && v.queue.length < ROOM) v.queue.push({ id: q.id, ill: q.ill });
   v.next = Number.isFinite(d.next) ? d.next : 0;
@@ -105,7 +107,7 @@ function settle(s, rnd) {
 const hash = t => { let h = 7; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 // Yeni gün gelince görevler yenilenir, bekleme odasına hasta gelir. today: 'YYYY-AA-GG', cihazın kendi günü.
 export function tick(s, now, today, rnd = Math.random) {
-  const v = s.vet; C.settle(s, now);
+  const v = s.vet; C.settle(s, now); R.settle(v.rescue, now);
   const ahead = (Date.parse(v.day) - Date.parse(today)) / 864e5 > 2; // saat ileri alınıp düzeltilmişse görevler takılı kalmasın
   if (today > v.day || ahead) {
     const late = v.day ? settle(s, rnd) : 0; if (late) v.late = late; // app.js oyuncuya söyler
@@ -141,6 +143,10 @@ export function recall(s, id, now) {
   const c = s.vet.care[id], p = patient(id); if (!c || !p || c.at > now) return null; const cat = E.newGame(0, () => 0);
   Object.assign(cat, { phase: 'home', name: p.name, coat: p.coat, growth: E.STAGES.find(x => x.id === p.stage).from, ill: null, checkup: 1 });
   return { id, ill: null, cat, opts: [], back: { ...c }, cast: c.ill === 'kirik', mend: c.ill === 'kirik' ? C.well(c) ? 'kaynak' : 'yeni' : '' };
+}
+// Kurtarılan yavru sahneye gelir
+export function nurse(s, now) {
+  const b = R.open(s, now); if (!b) return null; const cat = E.newGame(0, () => 0); Object.assign(cat, { phase: 'home', name: b.n || 'Minik yavru', coat: b.c, ill: null }); return { id: 'minik', ill: null, cat, opts: [], baby: true };
 }
 export function recheck(s, id, now) { const r = C.finish(s, id, now); if (!r) return null; count(s, 'heal'); const x = gain(s, r.xp); return { ...r, up: x.up }; }
 export function heal(s, id, wrong, now, rnd = Math.random) {

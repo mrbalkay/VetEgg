@@ -16,6 +16,6 @@ header("Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 
 <li>Pro bitince kediler silinmez ve kilitlenmez; yalnızca yeni yumurta, Pro odaları ve Pro aksesuarları kapanır.</li>
 <li>18 yaşından küçükler satın almayı velisiyle yapmalıdır.</li></ul>
 <h2>Hesap</h2><p>PIN ve kurtarma kodunu saklamak hesap sahibinin sorumluluğundadır. Hakaret içeren takma adlar ve hizmeti bozmaya çalışan hesaplar kapatılabilir.</p>
-<h2>Sesler</h2><p>Kedi, mama, su ve kum sesleri, kamu malı gerçek kayıtlardır. Kayıtlar <a href="https://zenodo.org/records/4060432">FSD50K</a> kümesinden alınıp kesilmiştir (Fonseca ve ark., <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). <a href="/ses/KAYNAKLAR.md">Kaydedenlerin listesi</a></p>
+<h2>Sesler</h2><p>Kedi, mama, su ve kum sesleri, kamu malı gerçek kayıtlardır. Kayıtlar <a href="https://zenodo.org/records/4060432">FSD50K</a> kümesinden ve Freesound'dan alınıp kesilmiştir (Fonseca ve ark., <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). <a href="/ses/KAYNAKLAR.md">Kaydedenlerin listesi</a></p>
 <p><a href="/gizlilik.php">Gizlilik</a></p>
 <p><a class="btn plain" href="/">Oyuna dön</a></p></main></body></html>

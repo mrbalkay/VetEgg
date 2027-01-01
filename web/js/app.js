@@ -2,6 +2,7 @@ import * as E from './engine.js';
 import * as K from './klinik.js';
 import * as F from './arkadas.js';
 import * as C from './kontrol.js';
+import * as R from './kurtarma.js';
 import * as B from './bahce.js';
 import { rain, BAD } from './oyun.js';
 import * as A from './art.js';
@@ -45,6 +46,7 @@ function say(text, ms = 3500) { if (text) { said = text; saidUntil = Date.now() 
 // Balondaki öneri: [metin, düğme yazısı, düğmenin yaptığı]. Önce kedinin ihtiyacı, sonra sıradaki hedef gelir.
 function need() {
   const n = s.name, t = s.stats, v = s.vet, wait = v.queue.length;
+  if (visit?.baby) return [visit.sent ? `${visit.cat.name} yeni yuvasına gidiyor!` : `${visit.cat.name} sana güveniyor.`];
   if (visit) return [visit.back ? `${visit.cat.name} ${result?.end ? 'taburcu oldu!' : 'seni gördüğüne sevindi.'}` : `${visit.cat.name} muayeneyi bekliyor.`];
   if (risen) return [`Yeni unvanın: ${K.LEVELS[risen - 1].name}!`, 'Neler açıldı?', 'data-open="career"'];
   if (yard) return yardNeed();
@@ -68,6 +70,8 @@ function need() {
   if (E.vaccineDue(s)) return ['Aşı günü geldi!', 'Sağlık kartı', 'data-open="card"'];
   if (K.claimable(s)) return ['Ödülün hazır!', 'Ödülü al', 'data-open="tasks"'];
   const again = C.due(s, Date.now())[0]; if (again) return [`${K.patient(again).name} kontrole geldi. İyileşmiş mi?`, 'Bakalım', `data-recheck="${again}"`];
+  if (R.due(s, Date.now())) return s.vet.rescue.baby?.n ? [`${s.vet.rescue.baby.n} ${R.state(s.vet.rescue.baby)}. Minik yavruya bakalım mı?`, 'Yanına git', 'data-nurse'] : ['Kliniğin kapısında bir kutu var. İçinden ses geliyor!', 'Kutuya bak', 'data-nurse'];
+  if (R.mail(s, Date.now())) return ['Yuvasına giden bir yavrudan mektup var!', 'Oku', 'data-open="homes"'];
   const green = B.look(s, Date.now()).find(p => p?.ripe); if (green) return [`Balkondaki ${B.SEEDS[green.id].name.toLocaleLowerCase('tr')} hazır!`, 'Balkona çık', 'data-yard'];
   if (!v.garden.pots.some(Boolean) && !v.garden.day && Object.keys(v.album).length) return ['Balkona bir şeyler ekelim mi?', 'Balkona çık', 'data-yard'];
   const dost = Math.floor(Date.now() / 12000) % 2 && F.wants(s, Object.keys(v.album).filter(id => !sore(id)), today()); if (dost && !F.why(s)) return [`${K.patient(dost).name} ${F.points(s, dost) ? 'yine oynamak' : 'iyileşti, oyuna gelmek'} istiyor.`, 'Çağır', `data-invite="${dost}"`];
@@ -103,8 +107,8 @@ function face() {
 }
 const picture = o => G ? `<img src="${G.portrait(o)}" alt="">` : A.cat(o);
 const pawPrint = c => `<svg viewBox="0 0 40 40" aria-hidden="true" fill="${INK[c]}"><ellipse cx="20" cy="27" rx="10" ry="8"/><ellipse cx="7" cy="18" rx="3.800" ry="5" transform="rotate(-18 7 18)"/><ellipse cx="15" cy="11" rx="4" ry="5.500"/><ellipse cx="25" cy="11" rx="4" ry="5.500"/><ellipse cx="33" cy="18" rx="3.800" ry="5" transform="rotate(18 33 18)"/></svg>`;
-const catArt = (m, c = who()) => picture({ coat: c.coat, stage: E.stageOf(c).id, mood: m, ill: c.ill, look: E.lookOf(c, store.isPro()) });
-const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: E.stageOf(c).id, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, mud: visit ? 0 : c.mud, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit || yard || !!pal, yard, pals: pal && { id: pal.id, coat: pal.coat, stage: pal.stage, lv: F.level(s, pal.id) }, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', cast: !!visit?.cast, mend: visit?.mend ?? '', home: s.extras, place: s.place }); };
+const catArt = (m, c = who()) => picture({ coat: c.coat, stage: visit?.baby && c === visit.cat ? visit.stage : E.stageOf(c).id, blind: !!visit?.baby && c === visit.cat && visit.blind, mood: m, ill: c.ill, look: E.lookOf(c, store.isPro()) });
+const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: visit?.baby ? visit.stage : E.stageOf(c).id, blind: !!visit?.blind, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, mud: visit ? 0 : c.mud, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit || yard || !!pal, yard, pals: pal && { id: pal.id, coat: pal.coat, stage: pal.stage, lv: F.level(s, pal.id) }, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', cast: !!visit?.cast, mend: visit?.mend ?? '', home: s.extras, place: s.place }); };
 
 const loginBtn = () => store.cloud.ready && !store.cloud.nick ? '<button class="go" data-acc="login">Hesabım var, kedimi getir</button>' : '';
 
@@ -139,10 +143,10 @@ function update() {
   const st = E.stageOf(s);
   if (st.id !== stage) { stage = st.id; say(`${s.name} büyüdü! Artık ${st.name.toLocaleLowerCase('tr')} bir kedi.`, 6000); cheer('happy', 4000); snd.win(); }
   $('name').textContent = who().name;
-  $('stage').textContent = visit ? 'Hasta' : `${st.name}, ${E.dayOf(s)}. gün`;
+  $('stage').textContent = visit?.baby ? visit.age : visit ? 'Hasta' : `${st.name}, ${E.dayOf(s)}. gün`;
   const v = s.vet, got = v.got.filter(Boolean).length, tag = (id, text, due) => { const b = $('to-' + id), n = b.querySelector('b'); if (n.textContent !== text) n.textContent = text; b.classList.toggle('due', due); };
-  $('case').textContent = visit ? visit.ill ? `Şikâyeti: ${E.ILLNESSES[visit.ill].sign}` : 'Kontrole geldi' : '';
-  { const n = v.queue.length + C.due(s, Date.now()).length; tag('clinic', n ? String(n) : '', false); } tag('tasks', v.gift ? '✓' : `${got}/3`, K.claimable(s)); { const n = B.ready(s, today()); tag('yard', n ? String(n) : '', false); }
+  $('case').textContent = visit?.baby ? 'Yavru bakımı' : visit ? visit.ill ? `Şikâyeti: ${E.ILLNESSES[visit.ill].sign}` : 'Kontrole geldi' : '';
+  { const n = v.queue.length + C.due(s, Date.now()).length + (R.due(s, Date.now()) ? 1 : 0); tag('clinic', n ? String(n) : '', false); } tag('tasks', v.gift ? '✓' : `${got}/3`, K.claimable(s)); { const n = B.ready(s, today()); tag('yard', n ? String(n) : '', false); }
   if (yard) G.garden(...plot()); $('yard').hidden = !yard; palBar();
   if ($('shop').dataset.n !== String(s.coins)) {
     $('shop').dataset.n = s.coins; $('shop').innerHTML = `${A.icon('coin')}<span>${s.coins}</span>${A.icon('shop')}`;
@@ -160,7 +164,7 @@ function update() {
   if ($('say').dataset.key !== key0) { $('say').dataset.key = key0; $('said').textContent = text; const h = document.createElement('div'); h.innerHTML = `<button id="hint" ${act ?? ''} ${label ? '' : 'hidden'}>${label ?? ''}</button>`; $('hint').replaceWith(h.firstChild); }
   scene.classList.remove('yavru', 'genc', 'yetiskin'); scene.classList.add(E.stageOf(who()).id);
   scene.classList.toggle('night', who().asleep);
-  const f = face(), key = [f, st.id, visit?.id, who().ill, s.poops, s.pees, s.bare, s.asleep, E.lookOf(s, store.isPro()), E.themeOf(s, store.isPro()), Math.floor(s.tangle), Math.floor(s.mud / 5), s.extras.length].join();
+  const f = face(), key = [f, st.id, visit?.id, visit?.stage, visit?.blind, who().ill, s.poops, s.pees, s.bare, s.asleep, E.lookOf(s, store.isPro()), E.themeOf(s, store.isPro()), Math.floor(s.tangle), Math.floor(s.mud / 5), s.extras.length].join();
   if (key !== drawn) {
     drawn = key; if (G) showWorld(); else { $('pet').innerHTML = catArt(f); $('tray').innerHTML = A.tray(s.poops, s.pees, s.bare); $('home2').innerHTML = s.extras.filter(id => E.EXTRAS[id].home).map(id => `<i class="${id}">${A.icon(id)}</i>`).join(''); }
     $('do-sleep').innerHTML = A.icon(s.asleep ? 'sun' : 'moon') + `<span>${s.asleep ? 'Uyandır' : 'Uyku'}</span>`;
@@ -391,6 +395,36 @@ function careAgain() {
 function endBack() {
   const r = K.recheck(s, visit.id, Date.now()); if (!r) return panel.open ? close() : goHome(); result = { ...r, ill: visit.back.ill }; note = ''; snd.win(); snd.coin(); buzz([30, 50, 60]); cheer('happy', 6000); if (r.end) G?.hearts(5); store.write(s); update(); again();
 }
+// Kurtarılan yavru: kutudan çıkar, altı turda büyür, yuvasına gider.
+const NURSE = {
+  isit: ['Havluyla ısıt', ['tedavi', { act: 'sur', tool: 'havlu', spot: 'stomach', need: 3, cold: true }, 'Havluyla nazikçe ov, ısınsın']], besle: ['Biberonla besle', ['tedavi', { act: 'emzir', tool: 'biberon', spot: 'mouth', need: 5 }, 'Biberonu ağzına götür ve tut']],
+  sil: ['Karnını sil', ['tedavi', { act: 'sur', tool: 'pamuk', spot: 'stomach', need: 2 }, 'Islak pamukla karnının altını sil']], goz: ['Gözlerini sil', ['tedavi', { act: 'sur', tool: 'pamuk', spot: 'eye', need: 1.8 }, 'Nemli pamukla gözünü nazikçe sil']],
+  mama: ['İlk mamasını ver', ['pour', { food: 'yas' }, 'Yumuşak mamayı kabına koy']], dinle: ['Kalbini dinle', ['exam', { tool: 'stetoskop', spot: 'chest' }, 'Stetoskopu göğsüne koy']], tart: ['Tart', ['tart', { tool: 'tarti' }, 'Yavruyu tut, tartının üstüne bırak']],
+};
+const DONE = { isit: 'Isındı, titremesi geçti.', besle: 'Sütünü bitirdi. Karnı doydu!', sil: 'Tuvaletini yaptı, rahatladı.', goz: 'Gözlerini açtı ve ilk kez seni gördü!', mama: 'İlk mamasını yedi. Bıyıkları bile mama oldu!', dinle: 'Kalbi düzenli ve güçlü atıyor.' };
+const kit = () => s.vet.rescue.baby, tend = () => { const b = kit(); if (b && visit?.baby) Object.assign(visit, { stage: 'b' + b.r, blind: R.blind(b), age: R.ROUNDS[b.r].age }); if (b?.n) visit.cat.name = b.n; update(); showWorld(); };
+function nurse() {
+  const v = K.nurse(s, Date.now()); if (!v) return show('clinic'); store.write(s);
+  endCare(); G?.finishMeal(); G?.unwrap(); visit = { ...v, wrong: 0 }; result = null; note = ''; saidUntil = moodUntil = 0; document.body.classList.add('clinic'); tend(); const mine = visit, go = () => { if (visit === mine) show('minik'); };
+  if (kit().n || !G) { snd.mew(); return go(); } if (open) { hold = true; panel.close(); } handle('kutu', { tool: 'kutu' }, 'Kutuya dokun ve basılı tut', go, goHome);
+}
+const tended = () => { store.write(s); tend(); show('minik', true); panel.scrollTop = 0; };
+function nameKit(n) { if (!visit?.baby || !R.call(s, n)) return; snd.trill(); buzz(20); note = `Merhaba ${n}!`; tended(); }
+function askKit(ok) { if (!visit?.baby) return; const r = R.ask(s, ok); if (!r) return; r.ok ? snd.pop(600) : snd.oops(); buzz(r.ok ? 20 : [30, 40, 30]); note = r.msg; tended(); }
+function tendKit() {
+  const b = kit(); if (!b || !visit?.baby || care) return; const id = R.step(b), mine = visit, job = NURSE[id]; if (!job) return; const [kind, opt, text] = job[1], W = R.ROUNDS[b.r].w;
+  stepOut(() => show('minik', true), kind, id === 'tart' ? { ...opt, grams: W } : { ...opt }, text, () => {
+    if (visit !== mine || !R.did(s, id)) return; buzz(25); note = DONE[id] ?? (b.r ? `${W} gram! Geçen seferden ${W - R.ROUNDS[b.r - 1].w} gram fazla.` : `${W} gram. Bir elma kadar hafif!`); if (id === 'goz') { G?.sparkle(); snd.win(); }
+    if (R.step(b) === 'tur') { const r = R.endRound(s, Date.now()), x = K.gain(s, r.xp); result = { ...r, up: x.up, note }; note = ''; snd.win(); snd.coin(); cheer('happy', 5000); store.write(s); update(); return show('minik', true); } tended();
+  });
+}
+function findHome(t) {
+  if (!visit?.baby) return; const r = R.adopt(s, t, Date.now()); if (!r) return; if (!r.ok) { snd.oops(); note = r.msg; return show('minik', true); }
+  const x = K.gain(s, r.xp); result = { ...r, up: x.up }; note = ''; visit.sent = true; snd.win(); snd.coin(); buzz([30, 50, 60]); cheer('happy', 8000); G?.hearts(6); store.write(s); update(); show('minik', true); panel.scrollTop = 0;
+}
+function readMail(i) { const r = R.read(s, i, Date.now()); if (!r) return; snd.coin(); snd.mew(); note = `${r.n}: ${r.text} ${r.coins} altın kazandın.`; store.write(s); update(); show('homes', true); panel.scrollTop = 0; }
+const kitPic = (b, mood = 'normal') => picture({ coat: b.c, stage: 'b' + b.r, mood, ill: null, look: '', blind: R.blind(b) });
+const chart = (b, list = R.weights(b)) => list.length ? `<div class="grams" role="img" aria-label="Kilosu: ${list.join(', ')} gram">${R.ROUNDS.map((r, i) => `<span class="${i < list.length ? '' : 'off'}"><b>${i < list.length ? r.w : ''}</b><i style="height:${Math.round(r.w / 850 * 62) + 6}px"></i></span>`).join('')}</div>` : '';
 function goHome() { endCare(); G?.unwrap(); visit = null; moodUntil = 0; document.body.classList.remove('clinic'); update(); }
 // Mini oyun ekranı kaplar, oda o sırada durur.
 async function playRain() {
@@ -473,9 +507,10 @@ const VIEWS = {
   clinic: () => {
     const v = s.vet, mins = Math.max(1, Math.ceil((v.next - Date.now()) / 6e4));
     const now = Date.now(), come = C.due(s, now), wait = C.later(s, now), line = (id, t, b) => { const p = K.patient(id); return `<li class="cat">${picture({ coat: p.coat, stage: p.stage, mood: 'happy', ill: null, look: '' })}<div><strong>${p.name}</strong><small>${E.ILLNESSES[v.care[id].ill].name}. ${t}</small></div>${b}</li>`; };
-    return head('Klinik') + rank() + (come.length || wait.length ? `<h3>Kontrol günü</h3><ul class="items">${come.map(id => line(id, 'Kontrole geldi', `<button class="go" data-recheck="${id}" id="recheck-${id}">Bak</button>`)).join('')}${wait.map(id => line(id, C.when(v.care[id], now), '')).join('')}</ul>` : '') + `<h3>Bekleme odası</h3>` + (v.queue.length ? `<ul class="items">${v.queue.map((q, i) => { const p = K.patient(q.id); return `<li class="cat">${picture({ coat: p.coat, stage: p.stage, mood: q.ill ? 'sick' : 'normal', ill: q.ill, look: '' })}<div><strong>${p.name}</strong><small>${q.ill ? E.ILLNESSES[q.ill].sign[0].toLocaleUpperCase('tr') + E.ILLNESSES[q.ill].sign.slice(1) : 'Kontrole geldi'}</small></div><button class="go" data-patient="${i}" id="patient-${i}">Muayene et</button></li>`; }).join('')}</ul>`
+    const kb = v.rescue.baby, kd = R.due(s, now), tiny = kd || kb ? `<h3>Minik yavru</h3><ul class="items"><li class="cat">${kb?.n ? kitPic(kb) : A.icon('kutu')}<div><strong>${kb?.n || 'Kapıdaki kutu'}</strong><small>${kb?.n ? `${R.ROUNDS[kb.r].age}. ${kd ? R.state(kb)[0].toLocaleUpperCase('tr') + R.state(kb).slice(1) : R.when(kb, now)}.` : 'İçinden ses geliyor!'}</small></div>${kd ? '<button class="go" data-nurse>Bak</button>' : ''}</li></ul>` : '';
+    return head('Klinik') + rank() + tiny + (come.length || wait.length ? `<h3>Kontrol günü</h3><ul class="items">${come.map(id => line(id, 'Kontrole geldi', `<button class="go" data-recheck="${id}" id="recheck-${id}">Bak</button>`)).join('')}${wait.map(id => line(id, C.when(v.care[id], now), '')).join('')}</ul>` : '') + `<h3>Bekleme odası</h3>` + (v.queue.length ? `<ul class="items">${v.queue.map((q, i) => { const p = K.patient(q.id); return `<li class="cat">${picture({ coat: p.coat, stage: p.stage, mood: q.ill ? 'sick' : 'normal', ill: q.ill, look: '' })}<div><strong>${p.name}</strong><small>${q.ill ? E.ILLNESSES[q.ill].sign[0].toLocaleUpperCase('tr') + E.ILLNESSES[q.ill].sign.slice(1) : 'Kontrole geldi'}</small></div><button class="go" data-patient="${i}" id="patient-${i}">Muayene et</button></li>`; }).join('')}</ul>`
       : `<p class="note">Bekleme odası boş. Yeni hasta yaklaşık ${mins} dakikaya gelir.</p><button class="go" data-rain>Beklerken mini oyun oyna</button>`)
-      + `<ul class="items more"><li>${A.icon('iz')}<div><strong>Pati izi duvarı</strong><small>${Object.keys(v.prints).length} / ${K.PATIENTS.length} iz</small></div><button class="go" data-open="prints">Aç</button></li><li>${A.icon('album')}<div><strong>Hasta albümü</strong><small>${Object.keys(v.album).length} / ${K.PATIENTS.length} arkadaş</small></div><button class="go" data-open="album">Aç</button></li><li>${A.icon('defter')}<div><strong>Hastalık defteri</strong><small>${Object.keys(v.cases).length} / ${Object.keys(E.ILLNESSES).length} sayfa</small></div><button class="go" data-open="cases">Aç</button></li><li>${A.icon('yildiz')}<div><strong>Unvanlar</strong><small>${K.nextLevel(s) ? `Sırada: ${K.nextLevel(s).name}` : 'Hepsini kazandın!'}</small></div><button class="go" data-open="career">Aç</button></li></ul>`;
+      + `<ul class="items more">${v.rescue.total ? `<li>${A.icon('biberon')}<div><strong>Yuvalar</strong><small>${R.mail(s, now) ? 'Yeni mektup var!' : `${v.rescue.total} yavru yuva buldu`}</small></div><button class="go" data-open="homes">Aç</button></li>` : ''}<li>${A.icon('iz')}<div><strong>Pati izi duvarı</strong><small>${Object.keys(v.prints).length} / ${K.PATIENTS.length} iz</small></div><button class="go" data-open="prints">Aç</button></li><li>${A.icon('album')}<div><strong>Hasta albümü</strong><small>${Object.keys(v.album).length} / ${K.PATIENTS.length} arkadaş</small></div><button class="go" data-open="album">Aç</button></li><li>${A.icon('defter')}<div><strong>Hastalık defteri</strong><small>${Object.keys(v.cases).length} / ${Object.keys(E.ILLNESSES).length} sayfa</small></div><button class="go" data-open="cases">Aç</button></li><li>${A.icon('yildiz')}<div><strong>Unvanlar</strong><small>${K.nextLevel(s) ? `Sırada: ${K.nextLevel(s).name}` : 'Hepsini kazandın!'}</small></div><button class="go" data-open="career">Aç</button></li></ul>`;
   },
   kontrol: () => {
     const c = visit.back, P = C.PLANS[c.ill], p = K.patient(visit.id), name = E.ILLNESSES[c.ill].name.toLocaleLowerCase('tr');
@@ -490,6 +525,20 @@ const VIEWS = {
       ${visit.step === 'bak' ? `<button class="go" data-look-again>${P.tool === 'el' ? 'Elle muayene et' : `${E.TOOLS[P.tool].name} ile bak`}</button>` : visit.step === 'karar' ? '<h3>Sence iyileşti mi?</h3><div class="two"><button class="go" data-stop="1">İyileşti</button><button class="go" data-stop="">Tedavi sürsün</button></div>' : `<button class="go" data-care-again>${job}</button>`}`;
   },
   prints: () => { const v = s.vet.prints, n = Object.keys(v).length; return head('Pati izi duvarı') + `<p>${n} / ${K.PATIENTS.length} pati izi. ${n ? 'Kontrolü biten her hasta sana bir iz bırakır.' : 'Hastanı iyileştir, kontrol günü gelince pati izini al.'}</p><ul class="prints">${K.PATIENTS.map((p, i) => v[p.id] ? `<li class="print" style="--r:${(i * 37 % 7) - 3}deg">${pawPrint(p.coat)}<strong>${p.name}</strong><small>${E.ILLNESSES[v[p.id]].name}</small></li>` : '<li class="print none"><span aria-label="Boş yer">?</span></li>').join('')}</ul><p class="small">Her 6 pati izinde 30 altın hediye.</p>`; },
+  minik: () => {
+    const b = kit(), r = result;
+    if (r?.ok) return head(`${r.n} yuvasını buldu!`) + `<div class="patient">${picture({ coat: r.c, stage: 'b5', mood: 'happy', ill: null, look: '' })}</div><p>${r.n} artık ${R.TRAITS[r.t].gone}. Sana mektup yazacaklar!</p><p>${r.coins} altın ve ${r.xp} deneyim kazandın.</p>${upHtml(r.up)}<p class="note">Biliyor musun? ${r.tip}</p><div class="pair"><button class="go" data-open="homes">Yuvalara bak</button><button class="go plain-go" data-close>Eve dön</button></div>`;
+    if (!b) return head('Minik yavru') + '<p>Yavru yuvasında.</p>';
+    if (r) return head(`${b.n} büyüyor!`) + `<div class="patient">${kitPic(b, 'happy')}</div><p>${esc(r.note)}</p>${chart(b)}<p>${r.hours} saat sonra ${R.later(b)}. Sen yokken klinik nöbetçisi ona bakar.</p><p>${r.coins} altın ve ${r.xp} deneyim kazandın.</p>${upHtml(r.up)}<p class="note">Biliyor musun? ${r.tip}</p><button class="go" data-close>Eve dön</button>`;
+    const S = R.step(b), P = R.ROUNDS[b.r], top = t => head(t) + `<div class="patient">${kitPic(b)}</div>` + noteHtml();
+    if (S === 'ad') return top('Kapıdaki yavru') + `<p>Kutudan minicik bir yavru çıktı. Annesi yok, gözleri daha açılmamış. Onu birlikte büyütelim! Adı ne olsun?</p><div class="two">${R.names(s).map(n => `<button class="go" data-kitname="${n}">${n}</button>`).join('')}</div>`;
+    if (S === 'soru') { const q = P.ask, flip = b.r % 2; const two = [[q[1], 1], [q[2], '']]; if (flip) two.reverse(); return top(`${b.n}, ${P.age}`) + chart(b) + `<h3>${q[0]}</h3><div class="two">${two.map(([t, v]) => `<button class="go" data-kitask="${v}">${t}</button>`).join('')}</div>`; }
+    if (S === 'yuva') return top(`${b.n} yuva arıyor`) + chart(b) + `<p>${b.n} büyüdü ve sağlıklı. ${R.TRAITS[b.t].about}</p><h3>Hangi yuva ona uyar?</h3><div class="homes-pick">${Object.entries(R.TRAITS).map(([id, t]) => `<button class="go" data-kithome="${id}">${t.home}</button>`).join('')}</div>`;
+    return top(`${b.n}, ${P.age}`) + `<ul class="finds">${P.jobs.map((j, i) => `<li class="${i < b.s - 1 ? 'ok' : ''}">${A.icon(j === 'besle' ? 'biberon' : j === 'dinle' ? 'stetoskop' : j === 'tart' ? 'tarti' : j === 'mama' ? 'tok' : 'temiz')}<span>${NURSE[j][0]}${i < b.s - 1 ? '. Tamam!' : ''}</span></li>`).join('')}</ul><button class="go" data-tend>${NURSE[S][0]}</button>`;
+  },
+  homes: () => {
+    const v = s.vet.rescue, now = Date.now(), b = v.baby; return head('Yuvalar') + noteHtml() + `<p>${v.total ? `${v.total} yavru senin sayende yuva buldu.` : 'Büyüttüğün yavrular buradan sana mektup yazar.'}</p>` + (v.homes.length ? `<ul class="items">${v.homes.map((h, i) => [h, i]).reverse().map(([h, i]) => { const mail = R.arrived(h, now) > h.m; return `<li class="cat">${picture({ coat: h.c, stage: R.grown(h, now), mood: 'happy', ill: null, look: '' })}<div><strong>${h.n}</strong><small>${h.m ? R.TRAITS[h.t].news[h.m - 1] : R.TRAITS[h.t].home}</small></div>${mail ? `<button class="go" data-mail="${i}" id="mail-${i}">Mektubu oku</button>` : ''}</li>`; }).join('')}</ul>` : '') + (b?.n ? `<p class="note">${b.n} büyüyor: ${R.ROUNDS[b.r].age}.</p>` : '');
+  },
   tasks: () => {
     const v = s.vet, full = v.stamps % 7 || (v.gift && v.stamps ? 7 : 0);
     return head('Bugünün görevleri') + noteHtml() + `<ul class="items">${v.tasks.map(([k, n], i) => { const t = K.TASKS[k], p = K.progress(s, i), wait = p < n && !v.got[i] ? K.waiting(s, i) : '', act = t.do ? `data-do="${t.do}"` : k === 'catch' ? 'data-rain' : `data-open="${t.open}"`;
@@ -657,8 +706,8 @@ document.addEventListener('click', e => {
   const st = e.target.closest('.stat'); if (st && s.phase === 'home') { const k = st.id.slice(3); say(`${E.STATS[k]}: %${Math.round(s.stats[k])}`, 2000); return update(); }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
-  if (pal && ('yard' in d || 'online' in d || d.recheck || d.do || d.teach || d.patient || d.vax || d.feed || d.play || d.cat || ['show', 'water', 'cover', 'rain', 'arrange', 'newegg'].some(k => k in d))) leavePal();
-  if (yard && (d.recheck || d.do || d.teach || d.patient || d.vax || d.feed || d.play || ['show', 'water', 'cover', 'rain', 'arrange'].some(k => k in d))) leaveYard();
+  if (pal && ('yard' in d || 'online' in d || 'nurse' in d || d.recheck || d.do || d.teach || d.patient || d.vax || d.feed || d.play || d.cat || ['show', 'water', 'cover', 'rain', 'arrange', 'newegg'].some(k => k in d))) leavePal();
+  if (yard && ('nurse' in d || d.recheck || d.do || d.teach || d.patient || d.vax || d.feed || d.play || ['show', 'water', 'cover', 'rain', 'arrange'].some(k => k in d))) leaveYard();
   if (b.id !== 'egg' && b.id !== 'pet') snd.tick();
   if (b.id === 'egg') warmUp();
   else if (b.id === 'pet') love();
@@ -691,6 +740,12 @@ document.addEventListener('click', e => {
   else if ('rain' in d) playRain();
   else if (d.patient) receive(+d.patient);
   else if (d.recheck) receiveBack(d.recheck);
+  else if ('nurse' in d) nurse();
+  else if (d.kitname) nameKit(d.kitname);
+  else if ('kitask' in d) askKit(!!d.kitask);
+  else if (d.kithome) findHome(d.kithome);
+  else if ('tend' in d) tendKit();
+  else if (d.mail) readMail(+d.mail);
   else if ('lookAgain' in d) lookAgain();
   else if ('stop' in d) decide(!!d.stop);
   else if ('careAgain' in d) careAgain();
@@ -789,6 +844,7 @@ async function openWorld() {
   try {
     const { createStage } = await import('./stage3d.js');
     return createStage($('world'), {
+      onManual: () => { const b = $('care').querySelector('[data-auto]'); if (b) b.disabled = false; if (care) care.auto = false; }, // ekrana dokununca elle sürer, düğme yeniden basılabilir
       onEgg: warmUp, onTray: () => { if (!G.job && !visit) s.bare && !s.asleep && !G.loo ? coverUp() : cleanUp(); }, onLoo: () => { if (s.phase !== 'home' || visit) return; update(); }, onPet: () => { buzz(15); if (!visit && E.pet(s).ok) update(); },
       onPot: (i, pour) => { if (!yard || open || care) return; if (pour) return G.pour(i); if (i === B.POTS) { quiz = null; show(B.visitor(s, today()) ? 'plant' : 'plants'); askedAt = performance.now(); } else { usePot(i); if (open) askedAt = performance.now(); } }, onWater: watered,
       onCall: c => onCall?.(c), onPal: k => { if (!pal) return; const t = PAL_STEP[k]?.(pal), b = $('care')?.querySelector('p'); if (t && care && b) b.textContent = t; if (k === 'hazir') { update(); } }, onScene: id => { if (!pal || care || Date.now() < saidUntil) return; say(PAL_SCENE[id](pal), 4200); update(); }, onMoment: moment, onWash: washed, onPlace: placed, onTurn: () => { if (care?.arrange) arrangeRoom(); }, onPoke: askSign, onTouch: () => buzz(10), onPurr: () => buzz(6),
@@ -819,7 +875,7 @@ async function start(saved) {
   // Telefonda oda üst ve alt düğmelerin arkasına uzanır; ne kadar uzanacağını düğmelerin boyu belirler.
   const grow = new ResizeObserver(() => { scene.style.setProperty('--up', $('top').offsetHeight + 'px'); scene.style.setProperty('--down', $('dock').offsetHeight + 'px'); }); grow.observe($('top')); grow.observe($('dock'));
   let n = 0;
-  const line = () => s.vet ? [s.vet.queue.length, ...C.due(s, Date.now()), ...C.later(s, Date.now()).map(id => C.when(s.vet.care[id], Date.now()))].join() : ''; let was = '';
+  const line = () => s.vet ? [s.vet.queue.length, R.due(s, Date.now()), s.vet.rescue.baby && R.when(s.vet.rescue.baby, Date.now()), ...C.due(s, Date.now()), ...C.later(s, Date.now()).map(id => C.when(s.vet.care[id], Date.now()))].join() : ''; let was = '';
   setInterval(() => { const day = s.vet?.day, sig = () => open === 'garden' ? B.look(s, Date.now()).map(p => p && [p.dry, p.ripe, B.soon(p)].join()).join() : ''; tick(); if (open === 'garden' && sig() !== plotSig) { const first = !plotSig; plotSig = sig(); if (!first) show('garden', true); } else if (open !== 'garden') plotSig = ''; enter(); if (!G && --calmT < 0) { calmT = 35 + Math.random() * 20 | 0; if (s.phase === 'home' && !sign && !open && !visit && !game && !s.asleep && !s.ill) { const all = Object.keys(K.SIGNS), left = all.filter(id => !s.vet.signs[id]), from = left.length ? left : all; moment(from[Math.random() * from.length | 0]); moment(null); signEnd += 4000; } } update(); if ((open === 'clinic' && was !== line()) || (open === 'tasks' && day !== s.vet.day)) show(open, true); was = line(); if (++n % 5 === 0) store.write(s, false); }, 1000);
   addEventListener('pagehide', () => { store.write(s, false); leave(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { store.write(s, false); leave(); } else { sync(); market.check().then(proChanged); } });

@@ -228,3 +228,7 @@ summary { padding: 10px 0; font-weight: 700; cursor: pointer; }
 .print { background: #fffdf6; border: var(--line); border-radius: 12px; padding: 8px 6px; text-align: center; line-height: 1.15; transform: rotate(var(--r, 0deg)); } .print svg { display: block; width: 62px; max-width: 80%; margin: 0 auto 4px; } .print strong, .print small { display: block; } .print small { font-size: 13px; }
 .print.big { width: min(230px, 70%); margin: 10px auto 16px; transform: rotate(-3deg); padding: 16px; } .print.big svg { width: 130px; } .print.big strong { font-size: 24px; }
 .prints { list-style: none; margin: 12px 0; padding: 14px 10px; border-radius: 18px; background: #e9c79a; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px 10px; } .print.none { display: grid; place-items: center; min-height: 96px; background: none; border: 2px dashed #a8783f; font-size: 26px; font-weight: 800; color: #7a5328; }
+
+/* Kurtarılan yavru */
+.grams { display: flex; align-items: flex-end; gap: 6px; margin: 12px 0; } .grams span { flex: 1; text-align: center; } .grams b { display: block; font-size: 13px; } .grams i { display: block; border-radius: 8px 8px 3px 3px; background: #7b4fc9; } .grams .off i { background: none; border: 2px dashed #b9c6cb; }
+.finds .ok { opacity: .6; } .homes-pick { display: grid; gap: 10px; } .homes-pick .go { width: 100%; }

@@ -18,7 +18,8 @@ export const COAT = {
   krem: { a: '#f8e6cb', b: '#7b5442', c: '#fffaf0', eye: '#46a4e4', points: 1 },
   benekli: { a: '#fffaf2', b: '#ee8a34', c: '#fffaf2', eye: '#2fa08f', patches: 1 },
 };
-const SIZE = { yavru: [.76, 1.16], genc: [.92, .98], yetiskin: [1.06, .87] }; // gövde boyu, başın gövdeye oranı
+const SIZE = { yavru: [.76, 1.16], genc: [.92, .98], yetiskin: [1.06, .87],
+  b0: [.42, 1.3], b1: [.45, 1.29], b2: [.48, 1.28], b3: [.54, 1.26], b4: [.61, 1.23], b5: [.69, 1.2] }; // gövde boyu, başın gövdeye oranı
 
 /* ---------- Biçim ---------- */
 const headSdf = (x, y, z) => {
@@ -251,7 +252,7 @@ export class Cat {
     add('tail', S.tail, tail, this.pose, { shells: .8, moving: true }).position.set(0, .16, -.5);
     this.ears = [-1, 1].map(d => { const g = add(d < 0 ? 'earL' : 'earR', S.ear, ear, this.headG, { shells: .5 }); g.position.set(d * .35, .34, -.03); g.rotation.set(-.08, d * .35, -d * .34); g.scale.x = d; g.userData.z = -d * .34; return g; });
 
-    const lid = k.points ? mix(A, B, .2) : k.stripes ? mix(A, C, .55) : A; this.eyeU = { ...LIGHT, uIris: { value: new T.Color(k.eye) }, uLidCol: { value: lid }, uGaze: { value: new T.Vector2() }, uLid: { value: 0 }, uHappy: { value: 0 }, uPupil: { value: .7 } };
+    const lid = k.points ? mix(A, B, .2) : k.stripes ? mix(A, C, .55) : A; this.eyeU = { ...LIGHT, uIris: { value: new T.Color(/^b[0-4]/.test(stage) ? '#5f9fd8' : k.eye) }, uLidCol: { value: lid }, uGaze: { value: new T.Vector2() }, uLid: { value: 0 }, uHappy: { value: 0 }, uPupil: { value: .7 } };
     const eg = new T.SphereGeometry(1, 40, 28), em = new T.ShaderMaterial({ vertexShader: eyeVert, fragmentShader: eyeFrag, uniforms: this.eyeU });
     for (const d of [-1, 1]) { const e = mesh(eg, em, d * .272, .03, .452); e.scale.set(.172, .172, .1); e.rotation.set(-.08, d * .46, d * .16); this.headG.add(e); }
 
@@ -367,8 +368,8 @@ export class Cat {
     p.bend = ease(p.bend, eat ? this.dip ?? 1 : this.nod ?? 0, 6, dt); p.sleep = ease(p.sleep, sleep ? 1 : 0, 2.6, dt);
     const awake = 1 - p.sleep, calm = 1 - p.bend;
     p.yaw = ease(p.yaw, yaw * awake * calm, this.look ? 9 : 4, dt); p.pitch = ease(p.pitch, pitch * awake * calm, this.look ? 9 : 4, dt); p.roll = ease(p.roll, (this.tilt ?? 0) * awake, 5, dt);
-    p.happy = ease(p.happy, this.mood === 'happy' || eat ? 1 : 0, 12, dt); const slow = this.lidTo != null && !sleep, shut = slow ? this.lidTo : sleep ? 1 : this.mood === 'happy' || (eat && this.chewing) ? 1 : this.blink > 0 ? 1 : sad ? .28 : 0;
-    p.lid = ease(p.lid, shut, slow ? 4 : this.blink > 0 ? 40 : 16, dt); this.eyeU.uLid.value = p.lid; this.eyeU.uHappy.value = sleep ? 0 : p.happy * (shut === 1 && this.blink <= 0 ? 1 : 0); this.eyeU.uPupil.value = ease(this.eyeU.uPupil.value, night || this.look ? 1 : .55, 4, dt);
+    p.happy = ease(p.happy, this.mood === 'happy' || eat ? 1 : 0, 12, dt); const slow = this.lidTo != null && !sleep, shut = this.blind ? 1 : slow ? this.lidTo : sleep ? 1 : this.mood === 'happy' || (eat && this.chewing) ? 1 : this.blink > 0 ? 1 : sad ? .28 : 0;
+    p.lid = ease(p.lid, shut, slow ? 4 : this.blink > 0 ? 40 : 16, dt); this.eyeU.uLid.value = p.lid; this.eyeU.uHappy.value = sleep || this.blind ? 0 : p.happy * (shut === 1 && this.blink <= 0 ? 1 : 0); this.eyeU.uPupil.value = ease(this.eyeU.uPupil.value, night || this.look ? 1 : .55, 4, dt);
     this.eyeU.uGaze.value.set(ease(this.eyeU.uGaze.value.x, gx || yaw * .12, 10, dt), ease(this.eyeU.uGaze.value.y, gy || -pitch * .1, 10, dt));
     p.jaw = ease(p.jaw, this.jaw ?? 0, 22, dt); p.lick = ease(p.lick, this.licking ? .5 + .5 * sin(t * 13) : 0, 18, dt);
     this.pawT = max(0, (this.pawT ?? 0) - dt); for (const i of [0, 1]) { if (!this.pawT) p.paw[i] = ease(p.paw[i], 0, 7, dt); p.ear[i] = ease(p.ear[i], 0, 7, dt); }

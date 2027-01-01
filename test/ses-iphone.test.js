@@ -31,3 +31,6 @@ test('menüden sesi kapatıp açmak bağlantıyı yeniler; hemen yeniden gizleni
   const c = now(); snd.toggle(); assert.equal(now(), c); snd.toggle(); await 0; assert.notEqual(now(), c); assert.ok(now().heard);
   hide(); show(); await wait(200); hide(); const n = made.length; await wait(1200); assert.equal(made.length, n); assert.equal(now().state, 'closed');
 });
+test('sayfa gizlenmeden gelen arama ya da alarmdan sonra ilk dokunuş bağlantıyı yeniler', async () => {
+  show(); await wait(700); snd.unlock(); await 0; const c = now(); c.state = 'interrupted'; c.onstatechange(); await 0; c.state = 'running'; wins.focus(); await wait(300); assert.equal(now(), c, 'hemen kurulmaz'); snd.unlock(); await 0; assert.notEqual(now(), c); assert.ok(now().heard); const d = now(); await wait(1300); snd.unlock(); assert.equal(now(), d);
+});
