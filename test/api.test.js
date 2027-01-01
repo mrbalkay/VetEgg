@@ -105,7 +105,7 @@ test('eski sürüm cihazın kaydı klinik ilerlemesini ve eşyaları silmez', { 
 });
 
 test('hastalık defterini bilmeyen sürüm defteri silmez, yeni sürüm boşaltabilir', { skip }, async () => {
-  const a = client(), v = { xp: 90, album: { tekir: 1 }, cases: { pire: 2, kirik: 1 }, signs: { yala: 1 }, photos: { poz: { t: 5, n: 'Pamuk', d: 1, y: 'Yavru' } }, garden: { pots: [{ id: 'cim', g: 2, w: 0 }, null, null], book: { lale: 1 }, day: '2027-01-02', kept: '' }, friends: { p: { tekir: 6 }, notes: { koku: 1 }, day: '2027-01-02', did: { tekir: ['koku'] }, paid: 1 } }, { cases, signs, photos, garden, friends, ...old } = v;
+  const a = client(), v = { xp: 90, album: { tekir: 1 }, cases: { pire: 2, kirik: 1 }, signs: { yala: 1 }, photos: { poz: { t: 5, n: 'Pamuk', d: 1, y: 'Yavru' } }, garden: { pots: [{ id: 'cim', g: 2, w: 0 }, null, null], book: { lale: 1 }, day: '2027-01-02', kept: '' }, friends: { p: { tekir: 6 }, notes: { koku: 1 }, day: '2027-01-02', did: { tekir: ['koku'] }, paid: 1 }, care: { latte: { ill: 'kirik', at: 5, n: 1, slow: true } }, prints: { tekir: 'pire' } }, { cases, signs, photos, garden, friends, care, prints, ...old } = v;
   let { rev } = await a('register', { nick: 'deftersever', pin: '482915', save: { ...save(1), vet: v } });
   ({ rev } = await a('save', { rev, save: { ...save(2), vet: old } })); assert.deepEqual((await a('me')).save.vet, v);
   ({ rev } = await a('save', { rev, save: { ...save(2), vet: { ...v, photos: { uyku: { t: 9, n: 'Pamuk', d: 2, y: 'Yavru' } } } } })); assert.deepEqual(Object.keys((await a('me')).save.vet.photos).sort(), ['poz', 'uyku'], 'eski sürümün tanımadığı fotoğraf kalır');

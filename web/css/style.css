@@ -222,3 +222,9 @@ summary { padding: 10px 0; font-weight: 700; cursor: pointer; }
 @media (max-width: 480px) { #pals { gap: 4px; } }
 @media (max-height: 520px), (min-width: 601px) { #pals { grid-template-columns: 1.7fr repeat(6, 1fr); } #pals p { grid-column: auto; grid-template-columns: 1fr; gap: 2px; } #dock #pals button { min-height: 48px; } }
 .busy #pals { display: none; }
+
+/* Kontrol günü */
+.compare b { display: block; font-size: 14px; } .compare .now { background: #d8f3dc; }
+.print { background: #fffdf6; border: var(--line); border-radius: 12px; padding: 8px 6px; text-align: center; line-height: 1.15; transform: rotate(var(--r, 0deg)); } .print svg { display: block; width: 62px; max-width: 80%; margin: 0 auto 4px; } .print strong, .print small { display: block; } .print small { font-size: 13px; }
+.print.big { width: min(230px, 70%); margin: 10px auto 16px; transform: rotate(-3deg); padding: 16px; } .print.big svg { width: 130px; } .print.big strong { font-size: 24px; }
+.prints { list-style: none; margin: 12px 0; padding: 14px 10px; border-radius: 18px; background: #e9c79a; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 12px 10px; } .print.none { display: grid; place-items: center; min-height: 96px; background: none; border: 2px dashed #a8783f; font-size: 26px; font-weight: 800; color: #7a5328; }

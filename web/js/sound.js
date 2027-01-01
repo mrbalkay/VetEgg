@@ -7,29 +7,47 @@ try { on = localStorage.getItem('vetegg.ses') !== '0'; } catch { /* özel pencer
 export const enabled = () => on;
 export function toggle() { on = !on; try { localStorage.setItem('vetegg.ses', on ? '1' : '0'); } catch { /* özel pencere */ } if (out) out.gain.setTargetAtTime(on ? LOUD : 0, ac.currentTime, .03); return on; }
 
-// Tarayıcılar sesi ancak ilk dokunuştan sonra açar.
-export function unlock() {
-  if (!ac) {
-    const AC = window.AudioContext ?? window.webkitAudioContext; if (!AC) return;
-    ac = new AC(); out = ac.createGain(); out.gain.value = on ? LOUD : 0;
-    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; out.connect(comp).connect(ac.destination);
-    noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    // Küçük, sıcak bir oda yankısı
-    const ir = ac.createBuffer(2, ac.sampleRate * .7, ac.sampleRate);
-    for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / x.length) ** 4; }
-    const cv = ac.createConvolver(); cv.buffer = ir; echo = ac.createGain(); echo.gain.value = .22; echo.connect(cv).connect(out);
-  }
-  load();
-  if (ac.state !== 'running' && !document.hidden) ac.resume().catch(() => {});
+// Ses bağlantısı. Telefon, arka plana geçen uygulamanın bağlantısını keser; dönüşte "çalışıyor" görünüp sessiz kalabilir.
+// Bu yüzden gizlenince kapatılır, dönüşte yenisi kurulur. Çözülmüş kayıtlar (buf) saklanır, yeniden inmez.
+function build() {
+  const AC = window.AudioContext ?? window.webkitAudioContext; if (!AC) return;
+  drop(); const c = ac = new AC(); stale = false; out = c.createGain(); out.gain.value = on ? LOUD : 0;
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; out.connect(comp).connect(c.destination);
+  noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  // Küçük, sıcak bir oda yankısı
+  const ir = c.createBuffer(2, c.sampleRate * .7, c.sampleRate);
+  for (let k = 0; k < 2; k++) { const x = ir.getChannelData(k); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / x.length) ** 4; }
+  const cv = c.createConvolver(); cv.buffer = ir; echo = c.createGain(); echo.gain.value = .22; echo.connect(cv).connect(out);
+  c.onstatechange = () => { if (c === ac && c.state === 'interrupted') doubt(c); }; // telefon araması, alarm
 }
-document.addEventListener('visibilitychange', () => { if (!ac) return; document.hidden ? ac.suspend() : ac.resume().catch(() => {}); });
+function drop() {
+  const c = ac; if (!c) return; ac = out = echo = purrNode = undefined; for (const k in when) delete when[k]; // yeni bağlantının saati sıfırdan başlar
+  c.onstatechange = null; try { c.close()?.catch?.(() => {}); } catch { /* zaten kapanmış */ }
+}
+let used = false, stale = false, since = 0, probe = 0;
+const doubt = c => { stale = true; since = c.currentTime; };
+// Uyandırır ve gerçekten işleyip işlemediğine bakar: durumu "running" olmalı, saati ilerlemeli. Olmadıysa again kadar yeniden kurar, yetmezse sonraki dokunuşta kurulur.
+function wake(again = 0) {
+  if (!used || document.hidden) return; if (ac && stale && ac.state === 'running' && ac.currentTime > since) stale = false; // geç açıldı ama çalışıyor, bozma
+  if (!ac || stale) build(); if (!ac) return;
+  const c = ac; if (c.state !== 'running') try { c.resume()?.catch?.(() => {}); } catch { /* sonraki dokunuşta */ }
+  if (probe && !again) return; clearTimeout(probe); const t = c.currentTime;
+  probe = setTimeout(() => { probe = 0; if (c !== ac || document.hidden || c.state === 'running' && c.currentTime > t) return; doubt(c); if (again > 0) wake(again - 1); }, again ? 1000 : 2500); // kablosuz kulaklık geç açılabilir
+}
+// Tarayıcılar sesi ancak ilk dokunuştan sonra açar.
+export function unlock() { used = true; wake(); if (ac) load(); }
+const sleep = () => { clearTimeout(probe); probe = 0; drop(); }, back = () => { if (!document.hidden) wake(3); };
+document.addEventListener('visibilitychange', () => document.hidden ? sleep() : back());
+document.addEventListener('resume', back); // uygulama kabuğu öne gelince
+addEventListener('pageshow', back); addEventListener('focus', back);
 // Kayıtların hepsi tek dosyada. Kod çözücüler başa farklı boşluk ekler, gerçek başlangıç dosyanın başındaki işaretten bulunur.
 let buf, zero = 0, busy, retry = 0;
 async function load() {
   if (buf || busy || Date.now() < retry) return; busy = true;
   try {
     const a = await fetch(new URL('../' + DOSYA, import.meta.url)); if (!a.ok && a.status) throw 0; // iPhone uygulaması ses dosyasını durum kodu olmadan (0) verir
-    const b = await ac.decodeAudioData(await a.arrayBuffer()), d = b.getChannelData(0), n = Math.min(d.length, b.sampleRate * .3); let top = 0;
+    // Ayrı bir çözücü: oyun o sırada arka plana geçip bağlantıyı kapatsa da çözme yarım kalmaz
+    const OC = window.OfflineAudioContext ?? window.webkitOfflineAudioContext, b = await new OC(1, 1, 44100).decodeAudioData(await a.arrayBuffer()), d = b.getChannelData(0), n = Math.min(d.length, b.sampleRate * .3); let top = 0;
     for (let i = 0; i < n; i++) if (Math.abs(d[i]) > top) { top = Math.abs(d[i]); zero = i / b.sampleRate; }
     buf = b;
   } catch { retry = Date.now() + 5000; } // internet yok: sonraki dokunuşlarda yine denenir
