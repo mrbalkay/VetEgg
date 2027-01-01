@@ -142,7 +142,7 @@ export function admit(s, i, rnd = Math.random) {
 export function recall(s, id, now) {
   const c = s.vet.care[id], p = patient(id); if (!c || !p || c.at > now) return null; const cat = E.newGame(0, () => 0);
   Object.assign(cat, { phase: 'home', name: p.name, coat: p.coat, growth: E.STAGES.find(x => x.id === p.stage).from, ill: null, checkup: 1 });
-  return { id, ill: null, cat, opts: [], back: { ...c }, trace: C.well(c) || C.PLANS[c.ill].tool === 'rontgen' ? '' : c.ill, cast: c.ill === 'kirik', mend: c.ill === 'kirik' ? C.well(c) ? 'kaynak' : 'yeni' : '' };
+  return { id, ill: null, cat, opts: [], back: { ...c }, trace: C.well(c) || C.PLANS[c.ill].tool === 'rontgen' ? '' : c.ill, cast: c.ill === 'kirik', undo: { kirik: 'sargi', yara: 'dikis' }[c.ill] ?? '', op: c.ill === 'yara' ? C.well(c) ? 'iyi' : 'pembe' : '', mend: c.ill === 'kirik' ? C.well(c) ? 'kaynak' : 'yeni' : '' };
 }
 // Kurtarılan yavru sahneye gelir
 export function nurse(s, now) {

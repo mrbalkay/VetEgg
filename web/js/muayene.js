@@ -9,7 +9,7 @@ const SPOTS = { buyutec: ['ear', 'eye', 'mouth', 'coat', 'paw', 'tail'], el: ['e
 const ALSO = { buyutec: { nezle: 'eye', tuy: 'mouth' } }, FEEL = { pire: 'kasinti', alerji: 'kasinti', parazit: 'sis' };
 // Hangi hastalık hangi aletle nerede anlaşılır. Burada yoksa o aletle her yer normaldir.
 const WHERE = {
-  buyutec: { nezle: 'mouth', parazit: 'tail', pire: 'coat', tuy: 'coat', kulak: 'ear', goz: 'eye', dis: 'mouth', pati: 'paw', alerji: 'mouth' },
+  buyutec: { nezle: 'mouth', parazit: 'tail', pire: 'coat', tuy: 'coat', kulak: 'ear', goz: 'eye', dis: 'mouth', pati: 'paw', alerji: 'mouth', yara: 'coat' },
   el: { parazit: 'belly', mide: 'belly', idrar: 'belly', yutma: 'belly', pire: 'nape', alerji: 'nape', kulak: 'ear', dis: 'cheek', pati: 'paw', kirik: 'leg' },
   stetoskop: { nezle: 'chest', tuy: 'chest', parazit: 'belly', mide: 'belly', yutma: 'belly', alerji: 'belly' },
   termometre: { nezle: 'ear' },

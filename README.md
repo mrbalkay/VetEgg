@@ -99,6 +99,8 @@ Kontrol günü: iyileşen hastaların yeniden gelişi ve pati izi duvarı `web/j
 Kurtarılan yavru: kapıya bırakılan kediyi büyütme, tartma ve yuvaya verme `web/js/kurtarma.js`.
 Gerçek muayene: hangi alet kedinin neresine bakar, ne görünür ve ne duyulur `web/js/muayene.js`.
 
+Küçük operasyonun adımları ve yaranın her andaki görünümü: `web/js/operasyon.js`.
+
 `web/js/three.js`, three.js 0.188 (MIT) sürümünün yalnızca kullanılan sınıflarıdır. Yeni bir sınıf gerekirse aşağıdaki listeye ekleyip boş bir klasörde yeniden üret:
 
 ```bash

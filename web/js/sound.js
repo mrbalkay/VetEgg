@@ -150,6 +150,11 @@ export const oops = play(() => { tone(330, .2, { to: 260, vol: .1, type: 'triang
 export const heart = play(() => { if (rec('kalp', { wet: 0, spread: .02 })) return; tone(150, .07, { to: 88, vol: .5, wet: 0 }); tone(190, .05, { to: 120, vol: .3, at: .11, wet: 0 }); });
 export const gut = play((v = .5) => { if (v > .6 ? rec('karin', { vol: .3 + v * .7, wet: 0, gap: .3 }) : rec('fokur', { vol: .4 + v, wet: 0, gap: .3 })) return; for (let i = 0; i < 3 + v * 4; i++) tone(r(110, 210), .1, { to: r(170, 330), vol: .1 + v * .2, at: i * r(.07, .12), wet: 0 }); });
 export const wheeze = play(() => { if (rec('hirilti', { wet: 0, gap: .5 })) return; for (let i = 0; i < 5; i++) hiss(.09, { f: r(700, 1100), q: 5, vol: .22, at: i * .08, a: .03, wet: 0 }); });
+// Operasyon: maskeden gelen hava, tıraş makinesi, çekilen iplik, boyunluğun kilidi
+export const air = play(() => { if (rec('hava', { wet: 0, gap: .5 })) return; hiss(.9, { f: 620, to: 900, q: .8, vol: .16, a: .3, wet: 0 }); });
+export const clip = play((cut = true) => { if (rec('tiras', { vol: cut ? 1 : .6, wet: 0, spread: .01 })) return; tone(118, .24, { to: 118, type: 'sawtooth', vol: .07, wet: 0 }); hiss(.24, { f: cut ? 3400 : 2600, q: 2, vol: .07, a: .02, wet: 0 }); });
+export const stitch = play((i = 0) => { hiss(.16, { f: 1500, to: 3200, q: 2, vol: .12, a: .05, wet: 0 }); tone(520 + i * 80, .12, { to: 620 + i * 90, type: 'triangle', vol: .16, at: .1 }); });
+export const fasten = play(() => { if (rec('kilit', { at: .26, wet: .05 })) { rec('bukul', { wet: .05 }); return; } hiss(.05, { f: 1900, q: 2, vol: .3, wet: 0 }); hiss(.04, { f: 3000, q: 2, vol: .3, at: .08, wet: 0 }); });
 export const gag = play(() => { if (rec('ogurtu', { wet: 0, gap: .5 })) return; for (let i = 0; i < 3; i++) hiss(.12, { f: r(420, 620), to: 300, q: 4, vol: .3, at: i * .17, a: .04, wet: 0 }); });
 export const beep = play(() => tone(1760, .1, { vol: .06 }));
 export const eggTap = play(w => { tone(420 + w * 4, .06, { type: 'triangle', to: 260, vol: .2 }); hiss(.02, { f: 3000, vol: .12 }); if (w > 45) mew(); });

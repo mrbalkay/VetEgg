@@ -4,6 +4,7 @@ import * as F from './arkadas.js';
 import * as C from './kontrol.js';
 import * as R from './kurtarma.js';
 import * as M from './muayene.js';
+import * as O from './operasyon.js';
 import * as B from './bahce.js';
 import { rain, BAD } from './oyun.js';
 import * as A from './art.js';
@@ -109,7 +110,7 @@ function face() {
 const picture = o => G ? `<img src="${G.portrait(o)}" alt="">` : A.cat(o);
 const pawPrint = c => `<svg viewBox="0 0 40 40" aria-hidden="true" fill="${INK[c]}"><ellipse cx="20" cy="27" rx="10" ry="8"/><ellipse cx="7" cy="18" rx="3.800" ry="5" transform="rotate(-18 7 18)"/><ellipse cx="15" cy="11" rx="4" ry="5.500"/><ellipse cx="25" cy="11" rx="4" ry="5.500"/><ellipse cx="33" cy="18" rx="3.800" ry="5" transform="rotate(18 33 18)"/></svg>`;
 const catArt = (m, c = who()) => picture({ coat: c.coat, stage: visit?.baby && c === visit.cat ? visit.stage : E.stageOf(c).id, blind: !!visit?.baby && c === visit.cat && visit.blind, mood: m, ill: c.ill, look: E.lookOf(c, store.isPro()) });
-const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: visit?.baby ? visit.stage : E.stageOf(c).id, blind: !!visit?.blind, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, mud: visit ? 0 : c.mud, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit || yard || !!pal, yard, pals: pal && { id: pal.id, coat: pal.coat, stage: pal.stage, lv: F.level(s, pal.id) }, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', trace: visit?.trace ?? '', cast: !!visit?.cast, mend: visit?.mend ?? '', home: s.extras, place: s.place }); };
+const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: visit?.baby ? visit.stage : E.stageOf(c).id, blind: !!visit?.blind, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, mud: visit ? 0 : c.mud, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit || yard || !!pal, yard, pals: pal && { id: pal.id, coat: pal.coat, stage: pal.stage, lv: F.level(s, pal.id) }, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', trace: visit?.trace ?? '', cast: !!visit?.cast, mend: visit?.mend ?? '', op: visit?.op || (c.ill === 'yara' ? 'yara' : ''), home: s.extras, place: s.place }); };
 
 const loginBtn = () => store.cloud.ready && !store.cloud.nick ? '<button class="go" data-acc="login">Hesabım var, kedimi getir</button>' : '';
 
@@ -355,6 +356,12 @@ function lookWith(back, tool, ill, opt, finish) {
     if ((k.bad && tool !== 'stetoskop') || k.end || (tool !== 'termometre' && lit.size === P.spots.length)) { if (!lit.has('söz')) { lit.add('söz'); tell(P.text); } }
   };
 }
+// Operasyon tek iştir, adımları altta sıralanır. mode: dik ya da al
+function operate(back, mode, finish) {
+  const S = O.STEPS[mode]; stepOut(back, 'operasyon', { mode }, S[0].say, finish); if (!G || !care) return;
+  const d = document.createElement('div'); d.id = 'olc'; d.setAttribute('aria-hidden', 'true'); d.innerHTML = S.map(x => `<span>${x.name}</span>`).join(''); $('care').append(d); const at = i => [...d.children].forEach((e, k) => { e.className = k < i ? 'iyi' : k === i ? 'simdi' : ''; }); at(0);
+  onCall = k => { if ('step' in k) { at(k.step); tell(S[k.step].say); buzz(20); } if (k.prick) buzz(12); if ('sewn' in k) { buzz(25); const n = k.sewn, N = O.STITCHES; if (n && n < N) tell(mode === 'dik' ? `${n}. dikiş tamam, ${N - n} kaldı` : `${n} dikiş kaldı`); } };
+}
 // Doğru tedavi elle yapılır. act: tut, damla(t), sür, sar, çek, çıkar. Diğerleri evdeki bakımın aynısıdır.
 const CURE = {
   nezle: ['tedavi', { act: 'sur', tool: 'mendil', spot: 'nose', need: 2.2 }, 'Mendille burnunu sil'], parazit: ['tedavi', { act: 'tut', tool: 'hap', spot: 'mouth' }, 'İlacı ağzına götür'], idrar: ['tedavi', { act: 'tut', tool: 'hap', spot: 'mouth' }, 'İlacı ağzına götür'],
@@ -364,6 +371,7 @@ const CURE = {
 };
 function cureIt(id) {
   const c = who(); if (!E.treat(structuredClone(c), id).ok) return step(E.treat(c, id));
+  if (id === 'yara') { const mine = visit; return operate(() => { note = ''; show('exam', true); }, 'dik', () => { if (visit !== mine) return; if (visit) visit.op = 'yeni'; step(E.treat(c, id)); }); }
   stepOut(() => { note = ''; show('exam', true); }, ...CURE[id], () => { const ill = c.ill, r = E.treat(c, id); if (r.ok && !visit && (r.page = K.noted(s, ill))) { const x = K.gain(s, 5); if (x.up) rise(x.up); } step(r); });
   if (G) onCall = k => { if (k.grab) { buzz(25); tell(id === 'pati' ? 'Tuttun! Şimdi çek.' : 'Yakaladın! Ağzına kadar çek.'); } };
 }
@@ -388,7 +396,7 @@ function receive(i) {
 }
 // Kontrol günü: bak, öncekiyle karşılaştır, karar ver, gerekeni elle yap.
 const INK = { sari: '#f0872a', gri: '#6d818d', smokin: '#3b4650', krem: '#8a6350', benekli: '#ef5a45' };
-const MORE = { ...CURE, pati: ['tedavi', { act: 'sur', tool: 'pamuk', spot: 'paw', need: 2.2 }, 'Patisini pamukla temizle'], kirik: ['tedavi', { act: 'sar', tool: 'sargi', spot: 'leg', need: 4 }, 'Sargıyı temiz bir sargıyla yenile'], yutma: ['pour', { food: 'yas' }, 'Kabına az miktarda yumuşak mama koy'], mide: ['pour', { food: 'su' }, 'Kabını temiz suyla doldur'] };
+const MORE = { ...CURE, yara: ['tedavi', { act: 'sur', tool: 'pamuk', spot: 'coat', need: 2.2 }, 'Dikişlerin çevresini ilaçlı pamukla sil'], pati: ['tedavi', { act: 'sur', tool: 'pamuk', spot: 'paw', need: 2.2 }, 'Patisini pamukla temizle'], kirik: ['tedavi', { act: 'sar', tool: 'sargi', spot: 'leg', need: 4 }, 'Sargıyı temiz bir sargıyla yenile'], yutma: ['pour', { food: 'yas' }, 'Kabına az miktarda yumuşak mama koy'], mide: ['pour', { food: 'su' }, 'Kabını temiz suyla doldur'] };
 function receiveBack(id) {
   const v = K.recall(s, id, Date.now()); if (!v) return show('clinic');
   endCare(); G?.finishMeal(); G?.unwrap(); visit = { ...v, wrong: 0, step: 'bak' }; result = null; note = ''; saidUntil = moodUntil = 0; document.body.classList.add('clinic'); update(); showWorld(); snd.mew(); show('kontrol');
@@ -400,16 +408,17 @@ function lookAgain() {
   stepOut(again, 'rontgen', {}, 'Çerçeveyi sapından tut, halkalara götür', end); if (G) onCall = k => { if (k.found) { buzz(40); tell('Kırığın olduğu yer burası. İyi bak!'); } };
 }
 function decide(stop) {
-  const r = C.judge(visit.back, stop); r.ok ? snd.pop(600) : snd.oops(); buzz(r.ok ? 20 : [30, 40, 30]); note = r.msg; if (r.ok) visit.step = stop ? visit.cast ? 'ac' : 'iz' : 'bakim'; else visit.wrong++; again(); panel.scrollTop = 0;
+  const r = C.judge(visit.back, stop); r.ok ? snd.pop(600) : snd.oops(); buzz(r.ok ? 20 : [30, 40, 30]); note = r.msg; if (r.ok) visit.step = stop ? visit.undo ? 'ac' : 'iz' : 'bakim'; else visit.wrong++; again(); panel.scrollTop = 0;
 }
 function careAgain() {
   const mine = visit, c = visit.back, go = (job, f) => stepOut(again, ...job, () => { if (visit === mine) f(); });
+  if (visit.step === 'ac' && visit.undo === 'dikis') return operate(again, 'al', () => { if (visit !== mine) return; visit.op = 'bitti'; visit.step = 'iz'; note = `${visit.cat.name} boyunluğundan kurtuldu, hemen silkelendi!`; snd.win(); showWorld(); again(); });
   if (visit.step === 'ac') return go(['tedavi', { act: 'ac', tool: 'sargi', spot: 'leg', need: 4 }, 'Sargıyı döndürerek aç'], () => { visit.cast = false; visit.step = 'iz'; note = `${visit.cat.name} bacağını salladı. Artık basabiliyor!`; snd.trill(); G?.unwrap(); showWorld(); again(); });
   if (visit.step === 'iz') return go(['tedavi', { act: 'bas', tool: 'kart', spot: 'paw', ink: INK[visit.cat.coat] }, 'Kartı patisine götür ve tut'], endBack);
   if (visit.step === 'bakim') go(MORE[c.ill], endBack);
 }
 function endBack() {
-  const r = K.recheck(s, visit.id, Date.now()); if (!r) return panel.open ? close() : goHome(); visit.trace = ''; result = { ...r, ill: visit.back.ill }; note = ''; snd.win(); snd.coin(); buzz([30, 50, 60]); cheer('happy', 6000); if (r.end) G?.hearts(5); store.write(s); update(); showWorld(); again();
+  const r = K.recheck(s, visit.id, Date.now()); if (!r) return panel.open ? close() : goHome(); visit.trace = ''; if (visit.op === 'pembe') visit.op = 'silindi'; result = { ...r, ill: visit.back.ill }; note = ''; snd.win(); snd.coin(); buzz([30, 50, 60]); cheer('happy', 6000); if (r.end) G?.hearts(5); store.write(s); update(); showWorld(); again();
 }
 // Kurtarılan yavru: kutudan çıkar, altı turda büyür, yuvasına gider.
 const NURSE = {
@@ -536,8 +545,8 @@ const VIEWS = {
       return head(r.end ? `${p.name} taburcu oldu!` : 'Kontrol tamam!') + (r.end ? `<div class="print big">${pawPrint(visit.cat.coat)}<strong>${p.name}</strong></div><p>${r.fresh ? 'Pati izi duvara asıldı!' : 'Duvardaki pati izi yenilendi.'}${r.page ? ` ${r.page} pati izi oldu, 30 altın hediye!` : ''}</p>` : `<div class="patient">${catArt('happy')}</div><p>${p.name} ${r.hours} saat sonra yeniden kontrole gelecek.</p>`)
         + `<p>${r.coins} altın ve ${r.xp} deneyim kazandın.</p>${upHtml(r.up)}<p class="note">Biliyor musun? ${P.tip}</p><div class="pair">${next ? `<button class="go" data-recheck="${next}">Sıradaki kontrol</button>` : r.end ? '<button class="go" data-open="prints">Duvara bak</button>' : ''}<button class="go plain-go" data-close>Eve dön</button></div>`;
     }
-    const before = c.n ? P.more : E.ILLNESSES[c.ill].find[P.tool], job = { ac: 'Sargıyı aç', iz: 'Pati izini al', bakim: 'Bakımını yap' }[visit.step];
-    return head(`Kontrol: ${p.name}`) + `<div class="patient">${catArt('normal')}</div>${noteHtml()}${visit.step === 'bak' ? `<p>${p.name} ${c.n ? 'ikinci kez ' : ''}kontrole geldi. Derdi: ${name}.${visit.cast ? ' Bacağı hâlâ sargıda.' : ''}</p>` : ''}
+    const before = c.n ? P.more : E.ILLNESSES[c.ill].find[P.tool], job = { ac: visit.undo === 'dikis' ? 'Dikişleri al' : 'Sargıyı aç', iz: 'Pati izini al', bakim: 'Bakımını yap' }[visit.step];
+    return head(`Kontrol: ${p.name}`) + `<div class="patient">${catArt('normal')}</div>${noteHtml()}${visit.step === 'bak' ? `<p>${p.name} ${c.n ? 'ikinci kez ' : ''}kontrole geldi. Derdi: ${name}.${visit.cast ? ' Bacağı hâlâ sargıda.' : visit.undo === 'dikis' ? ' Boyunluğu hâlâ takılı.' : ''}</p>` : ''}
       <ul class="finds compare"><li>${A.icon(P.tool)}<span><b>Geçen sefer</b>${before}</span></li>${visit.step === 'bak' ? '' : `<li class="now">${A.icon(P.tool)}<span><b>Şimdi</b>${C.sees(c)}</span></li>`}</ul>
       ${visit.step === 'bak' ? `<button class="go" data-look-again>${P.tool === 'el' ? 'Elle muayene et' : `${E.TOOLS[P.tool].name} ile bak`}</button>` : visit.step === 'karar' ? '<h3>Sence iyileşti mi?</h3><div class="two"><button class="go" data-stop="1">İyileşti</button><button class="go" data-stop="">Tedavi sürsün</button></div>' : `<button class="go" data-care-again>${job}</button>`}`;
   },

@@ -97,6 +97,12 @@ export const ILLNESSES = {
     cure: 'Bacağı sargıya almak', hint: 'Kemiğin içini hangi alet gösterir?',
     learn: 'Kırık kemiği röntgen gösterir. Pencereye ve balkona takılan tel, kedileri düşmekten korur.',
   },
+  yara: {
+    name: 'Yan tarafında yara', from: 3, sign: 'yan tarafını durmadan yalıyor',
+    find: { buyutec: 'Tüylerinin altında küçük, açık bir yara var.', termometre: 'Ateşi 38,8 derece. Normal.' },
+    cure: 'Yarayı dikip boyunluk takmak', hint: 'Yaladığı yerde tüylerin altına yakından bak.',
+    learn: 'Kedi yarasını yalarsa dikişi açılabilir. Boyunluk bunu önler. Açık yara evde tedavi edilmez, veterinere gösterilir.',
+  },
   yutma: {
     name: 'Düğme yutmuş', from: 4, sign: 'kusuyor, mamasına dokunmuyor',
     find: { rontgen: 'Midesinde yuvarlak, delikli bir şey var. Bu bir düğme!', stetoskop: 'Karnından çok az ses geliyor.', el: 'Karnına dokununca huzursuz oluyor.' },

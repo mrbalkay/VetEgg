@@ -1,6 +1,7 @@
 // Kontrol günü: iyileştirilen hasta birkaç saat sonra yeniden gelir. Çocuk bulguyu öncekiyle karşılaştırır, tedavi sürsün mü bitsin mi karar verir.
 // DOM'suzdur, saat dışarıdan verilir. Hasta ne kadar gecikilirse gecikilsin bekler, hiçbir şey kaybolmaz.
 const H = 3600e3;
+const held = ill => !!(PLANS[ill].long || PLANS[ill].always);
 export const ROOM = 4; // aynı anda izlenen hasta
 // tool: karşılaştırılan muayene, more: henüz iyileşmedi, well: iyileşti, tip: ne zaman kontrol gerekir, wait: ikinci kontrole kaç saat
 export const PLANS = {
@@ -12,6 +13,7 @@ export const PLANS = {
   idrar: { tool: 'el', more: 'Karnının altı yumuşamış ama dokununca hâlâ rahatsız.', well: 'Karnının altı yumuşacık, hiç rahatsız olmuyor.', tip: 'Bu sorun geri gelebilir. Su kabı hep dolu olur, kum kabındaki çiş topakları sayılır.' },
   kulak: { tool: 'buyutec', more: 'Kulağında biraz koyu kir daha var.', well: 'Kulağının içi pembe ve temiz.', tip: 'Kaşıntı geçse bile ilaç erken bırakılmaz. Bittiğine veteriner karar verir.' },
   kirik: { tool: 'rontgen', more: 'Kırığın çevresinde bulut gibi yeni kemik oluşmaya başlamış. Ama uçlar henüz birleşmemiş.', well: 'Kemik kaynamış! Kırık yerinde yalnızca küçük bir tümsek kalmış.', tip: 'Kırık yerinde önce yumuşak, sonra sert kemik oluşur. Gerçekte bu haftalar sürer, sargı erken açılmaz.', long: true, wait: 18 },
+  yara: { always: true, tool: 'buyutec', more: 'Dikişlerin çevresi hâlâ pembe. İpler biraz daha durmalı.', well: 'Yara kapanmış, çevresi düz ve temiz. Dikişler artık alınabilir.', tip: 'Gerçekte dikişler genellikle 10-14 gün sonra alınır. O güne kadar boyunluk çıkarılmaz.' },
   yutma: { tool: 'rontgen', more: 'Düğme yok. Ama midesi hâlâ biraz şiş görünüyor.', well: 'Midesi bomboş ve rahat. Düğmeden iz yok.', tip: 'Ameliyat ya da işlem geçiren kedi evde sakin tutulur, az az beslenir.' },
   dis: { tool: 'buyutec', more: 'Diş etinin kenarında biraz tabaka daha var.', well: 'Dişleri bembeyaz, diş etleri pembe.', tip: 'Diş taşı temizlense de yeniden oluşur. Düzenli fırçalamak bunu yavaşlatır.' },
   goz: { tool: 'buyutec', more: 'Gözündeki kızarıklık azalmış ama bitmemiş.', well: 'Gözü pırıl pırıl, kızarıklık kalmamış.', tip: 'Göz damlası, göz iyi görünse de veterinerin söylediği güne kadar sürer.' },
@@ -22,7 +24,7 @@ const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 const num = (v, hi) => Number.isFinite(v) ? Math.min(hi, Math.max(0, Math.floor(v))) : 0;
 
 export function fix(d, known) {
-  const out = {}; for (const id of known) { const c = own(d ?? {}, id) ? d[id] : null; if (c && own(PLANS, c.ill) && (PLANS[c.ill].long || Object.keys(out).length < ROOM)) out[id] = { ill: c.ill, at: num(c.at, 1e15), n: num(c.n, 1), slow: c.slow === true }; } return out;
+  const out = {}; for (const id of known) { const c = own(d ?? {}, id) ? d[id] : null; if (c && own(PLANS, c.ill) && (held(c.ill) || Object.keys(out).length < ROOM)) out[id] = { ill: c.ill, at: num(c.at, 1e15), n: num(c.n, 1), slow: c.slow === true }; } return out;
 }
 export const fixPrints = (d, known) => Object.fromEntries(known.filter(id => own(d ?? {}, id) && own(PLANS, d[id])).map(id => [id, d[id]]));
 // Saat geri alınmışsa bekleme en baştaki süreden uzun olmaz.
@@ -30,7 +32,7 @@ export function settle(s, now) { for (const c of Object.values(s.vet.care)) c.at
 const hours = c => c.n ? PLANS[c.ill].wait ?? 6 : 3;
 // Hasta iyileşti: kontrole çağrılır. Yer doluysa çağrılmaz. Dönen değer: kaç saat sonra, 0 ise kontrol yok.
 export function plan(s, id, ill, now, rnd = Math.random) {
-  const all = s.vet.care; if (!own(PLANS, ill) || all[id] || !PLANS[ill].long && Object.keys(all).length >= ROOM) return 0; // kırık bacak her zaman izlenir
+  const all = s.vet.care; if (!own(PLANS, ill) || all[id] || !held(ill) && Object.keys(all).length >= ROOM) return 0; // sargısı ya da dikişi kalan her zaman izlenir
   const c = all[id] = { ill, at: 0, n: 0, slow: !!PLANS[ill].long || rnd() < .3 }; c.at = now + hours(c) * H; return hours(c);
 }
 export const due = (s, now) => Object.keys(s.vet.care).filter(id => s.vet.care[id].at <= now).sort((a, b) => s.vet.care[a].at - s.vet.care[b].at);

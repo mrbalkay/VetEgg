@@ -244,3 +244,4 @@ summary { padding: 10px 0; font-weight: 700; cursor: pointer; }
 #olc canvas { flex: 1; min-width: 0; width: 100%; height: 58px; } #olc.stetoskop > span { flex: none; padding: 0; background: none; border: 0; color: #fff; width: 92px; line-height: 1.15; }
 @media (max-height: 520px) { #olc.termometre, #olc.stetoskop { left: auto; width: min(46%, 380px); padding: 5px 12px; } #olc canvas { height: 40px; } #olc > span { font-size: 14px; padding: 1px 9px; } }
 @media (max-height: 640px) and (orientation: portrait) { #olc { bottom: calc(100% + 4px); gap: 4px; } #olc > span { font-size: 14px; padding: 0 9px; } #olc.termometre, #olc.stetoskop { padding: 3px 12px; } #olc canvas { height: 34px; } #olc.stetoskop > span { width: 74px; font-size: 13px; } #olc strong { font-size: 26px; min-width: 60px; } }
+#olc > .simdi { background: var(--yolk, #ffc53d); }

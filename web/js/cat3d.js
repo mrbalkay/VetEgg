@@ -123,7 +123,7 @@ void main() {
 }`;
 // Tüyün yarı saydamlığı tuvalin kendisini saydam yapmasın: renk olduğu gibi, alfa toplanarak yazılır.
 const OPAQUE = { blending: 5, blendEquation: 100, blendSrc: 201, blendDst: 200, blendSrcAlpha: 201, blendDstAlpha: 201 };
-const FAR = new T.Vector3(0, -99, 0);
+const FAR = new T.Vector3(0, -99, 0), SKIN = new T.Color('#f6cdbd').toArray();
 
 export class Fur {
   // paint(x,y,z,nx,ny,nz) → { c: Color, len, comb: [x,y,z] }
@@ -148,6 +148,18 @@ export class Fur {
     this.quality();
   }
   quality() { const n = max(4, Math.round(QUALITY.shells * this.share)); this.geo.instanceCount = n; this.mat.uniforms.uShells.value = n; }
+  // Tıraş: noktanın çevresindeki tüyü kısaltır, altından pembe deri görünür. live: makine üstünden geçtikçe kısalır, yoksa amount kadarı hemen kesilir.
+  shave(pt, radius, amount, live = false) {
+    const p = this.geo.attributes.rest, a = this.fur.array, t = this.geo.attributes.tint, c = t.array; this.grown ??= { len: a.slice(), tint: c.slice() };
+    for (let i = 0; i < p.count; i++) {
+      const d = hypot(p.getX(i) - pt.x, p.getY(i) - pt.y, p.getZ(i) - pt.z); if (d > radius) continue; const w = amount * (1 - step(live ? .6 : .8, 1, d / radius)), from = live ? a[i * 2] : this.grown.len[i * 2];
+      a[i * 2] = min(a[i * 2], from + (.006 - from) * w); const L = this.grown.len[i * 2], k3 = clamp((L - a[i * 2]) / max(.001, L - .006)) * .75; for (let k = 0; k < 3; k++) { const o = this.grown.tint[i * 3 + k]; c[i * 3 + k] = o + (SKIN[k] - o) * k3; }
+    }
+    this.fur.needsUpdate = t.needsUpdate = true;
+  }
+  // Çevredeki tıraşlı payı: 0-1
+  shaved(pt, radius) { const p = this.geo.attributes.rest, a = this.fur.array; let n = 0, k = 0; for (let i = 0; i < p.count; i++) if (hypot(p.getX(i) - pt.x, p.getY(i) - pt.y, p.getZ(i) - pt.z) < radius) { n++; if (a[i * 2] < .03) k++; } return n ? k / n : 1; }
+  regrow() { if (!this.grown) return; const a = this.fur.array, L = this.grown.len; for (let i = 0; i < a.length; i += 2) a[i] = L[i]; this.geo.attributes.tint.array.set(this.grown.tint); this.fur.needsUpdate = this.geo.attributes.tint.needsUpdate = true; }
   setMess(v) { const a = this.fur.array, p = this.geo.attributes.rest; for (let i = 0; i < p.count; i++) a[i * 2 + 1] = v * clamp(.6 + noise(p.getX(i) * 2, p.getY(i) * 2, p.getZ(i) * 2)); this.fur.needsUpdate = true; }
   // Yerel noktada yerel yöne doğru tara; açılan düğüm miktarını döndürür.
   stroke(pt, dir, radius, power) {
@@ -199,6 +211,13 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+// Yaranın yeri (gövde ölçüsünde), d: dikişin yarı boyu, r: tıraş edilen alan
+export const CUT = { x: -.54, y: .44, z: .2, d: .05, r: .21 }, stitchX = i => (i - 1.5) * .078;
+// Boyunluk: saydam huni, başın çevresinde öne açılır
+export function makeCone() {
+  const g = new T.Group(), p = [[.36, -.2], [.5, 0], [.66, .22], [.8, .42]].map(q => new T.Vector2(...q)), s = mesh(new T.LatheGeometry(p, 56), new T.MeshStandardMaterial({ color: '#cfeefb', roughness: .15, transparent: true, opacity: .34, side: T.DoubleSide, depthWrite: false })); s.rotation.x = PI / 2; s.renderOrder = 4; s.castShadow = false;
+  const edge = mesh(new T.TorusGeometry(.8, .018, 10, 64), shiny('#4aa3e0', .4), 0, 0, .42), neck = mesh(new T.TorusGeometry(.37, .032, 10, 44), shiny('#4aa3e0', .6), 0, 0, -.19); g.add(s, edge, neck); g.position.set(0, -.06, .04); return g;
+}
 export const shiny = (c, rough = .35) => new T.MeshStandardMaterial({ color: c, roughness: rough });
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); return o; };
 const tube = (pts, r, m, seg = 16) => mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), seg, r, 6), m);
@@ -324,6 +343,26 @@ export class Cat {
   wrap(n) {
     if (!this.cast && n > 0) { this.cast = new T.Group(); const m = shiny('#ffffff', .9), e = shiny('#ffe3e0', .9); for (let i = 0; i < 9; i++) { const o = mesh(new T.TorusGeometry(.155, .042, 10, 28), i % 3 ? m : e, 0, -.6 + i * .048, .01); o.rotation.set(PI / 2 + (i % 2 ? .12 : -.12), 0, 0); o.castShadow = true; this.cast.add(o); } this.legs[1].add(this.cast); }
     this.cast?.children.forEach((o, i) => { o.visible = i < Math.round(n * 9); });
+  }
+  // Yara: gövdenin yanında durur, x ekseni yara boyunca, y dikiş yönü, z deriden dışarı. look: operasyon.js görünümü, null ise hiçbir iz kalmaz.
+  operate(look) {
+    const key = JSON.stringify(look); if (key === this.opKey) return; const was = this.opLook; this.opKey = key; this.opLook = look;
+    if (!look) { this.body.regrow(); if (this.cut) this.cut.visible = false; if (this.cone) this.cone.visible = false; return; }
+    const c = this.cut ?? this.makeCut(), u = c.userData; c.visible = true;
+    if (!was || look.shave < was.shave) this.body.regrow(); if (look.shave) this.body.shave(u.at, CUT.r * 1.25, look.shave);
+    c.position.copy(u.at).addScaledVector(u.n, .05 - .042 * look.shave); u.halo.material.opacity = .36 * look.red; u.halo.scale.set(.19 * (.8 + .2 * look.red), .095 * (.7 + .3 * look.red), .012);
+    u.gap.scale.set(.145, .004 + .026 * look.open, .012); u.gap.material.color.set(look.open > .02 ? '#d9606b' : '#e09a98'); u.gap.visible = look.red > 0;
+    u.dirt.visible = look.dirt > .02; u.dirt.children.forEach((o, i) => { o.scale.setScalar(u.dirt.children.length * look.dirt > i ? 1 : .001); });
+    u.threads.forEach((o, i) => { o.visible = i < look.stitches; });
+    if (look.cone && !this.cone) { this.cone = makeCone(); this.headG.add(this.cone); } if (this.cone) this.cone.visible = look.cone;
+  }
+  makeCut() {
+    const c = this.cut = new T.Group(), P = this.body.geo.attributes.rest, N = this.body.geo.attributes.normal, near = []; for (let i = 0; i < P.count; i++) near.push([hypot(P.getX(i) - CUT.x, P.getY(i) - CUT.y, P.getZ(i) - CUT.z), i]);
+    near.sort((a, b) => a[0] - b[0]); const at = new T.Vector3(), n = new T.Vector3(), v = new T.Vector3(); let sum = 0; for (const [d, i] of near.slice(0, 6)) { const w = 1 / (d + .01); at.addScaledVector(v.fromBufferAttribute(P, i), w); n.addScaledVector(v.fromBufferAttribute(N, i), w); sum += w; } at.divideScalar(sum); n.normalize();
+    c.lookAt(n); c.rotateZ(-.12); const halo = mesh(new T.SphereGeometry(1, 28, 16), new T.MeshStandardMaterial({ color: '#ff8a90', roughness: .8, transparent: true, depthWrite: false })), gap = mesh(new T.SphereGeometry(1, 28, 14), shiny('#c9404c', .45), 0, 0, .006), dirt = new T.Group(), dm = shiny('#6b4a2c', .95);
+    for (const [x, y, r] of [[-.1, .035, .013], [.07, .045, .016], [.12, -.02, .012], [-.05, -.045, .015], [.02, -.035, .011], [-.14, -.01, .01], [.03, .03, .01]]) { const o = mesh(new T.SphereGeometry(r, 9, 7), dm, x, y, .01); dirt.add(o); }
+    const m = shiny('#2b6fd0', .5), threads = Array.from({ length: 4 }, (_, i) => { const g = new T.Group(), x = stitchX(i); g.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0, -CUT.d, -.004), new T.Vector3(0, -CUT.d * .5, .016), new T.Vector3(0, CUT.d * .5, .016), new T.Vector3(0, CUT.d, -.004)]), 14, .0055, 8), m), mesh(new T.SphereGeometry(.0105, 10, 8), m, 0, CUT.d * .55, .018)); for (const a of [-.7, .5]) { const e = mesh(new T.CylinderGeometry(.0035, .0035, .034, 6), m, Math.sin(a) * .017, CUT.d * .55 + cos(a) * .014, .022); e.rotation.z = -a; g.add(e); } g.position.x = x; return g; });
+    c.add(halo, gap, dirt, ...threads); c.userData = { at, n, halo, gap, dirt, threads }; this.body.group.add(c); return c;
   }
   hop(to, high = .35, time = .42) { this.hops.push({ to, high, time, t: 0 }); }
 // Yürüyerek gider. Kum kabı gibi yüksek yere son adımda atlar, oradan inerken önce yere atlar.

@@ -4,7 +4,7 @@ import * as E from '../web/js/engine.js';
 import * as M from '../web/js/muayene.js';
 import { PLANS } from '../web/js/kontrol.js';
 
-const CALM = { idrar: ['termometre'], goz: ['termometre'], kirik: ['buyutec'] }; // bulgusu yazılı ama normal olanlar
+const CALM = { idrar: ['termometre'], goz: ['termometre'], kirik: ['buyutec'], yara: ['termometre'] }; // bulgusu yazılı ama normal olanlar
 test('yazılı her bulgunun kedide bir yeri vardır, olmayanlar normaldir', () => {
   for (const [ill, I] of Object.entries(E.ILLNESSES)) for (const tool of ['termometre', 'stetoskop', 'buyutec', 'el']) {
     const P = M.plan(tool, ill); assert.equal(P.text, I.find[tool] ?? E.TOOLS[tool].normal); const odd = !!I.find[tool] && !CALM[ill]?.includes(tool) && !(ill === 'yutma' && tool === 'termometre');

@@ -204,3 +204,12 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Elle:** Altı yere basılır. Acıyan yerde kedi irkilip miyavlar, kaşıntılı yerde kaşınır, şiş karın yalnızca guruldar.
 - **Sesler:** Kalp atışı gerçek bir kedinin kaydıdır. Küçük hoparlörde duyulsun diye üst sesleri güçlendirilir (`ses.py`: `ust`, `hiz`).
 - **Yedek:** 3B yoksa bulgu eskisi gibi doğrudan yazılır. Herkese açıktır, Pro istemez.
+
+## Sürüm 19: küçük operasyon
+
+- **Hasta:** `yara` derdi 3. seviyeden sonra klinikte görülür. Yara tüylerin altındadır, büyüteçle bulunur. Kan gösterilmez; kedi operasyon boyunca uyur.
+- **Operasyon:** `operasyon.js` adımları, yazıları ve yaranın her andaki görünümünü söyler. Sıra: uyku maskesi, tıraş, temizlik, dört dikiş, boyunluk. Kamera yaraya yaklaşır, aletin ucu parmağın biraz üstünde durur.
+- **Tüy:** Tıraş makinesinin geçtiği yerde tüy gerçekten kısalır, altından deri görünür (`cat3d.js`: `shave`, `regrow`).
+- **Kontrol:** Kedi boyunluğuyla ve dikişleriyle gelir. Çevresi pembeyse pamukla silinir ve boyunluk kalır. İyileştiyse dikişler makasla tek tek alınır, boyunluk çekilip çıkarılır, kedi silkelenir, pati izi bırakır.
+- **Sesler:** Tıraş makinesi, maskedeki hava ve boyunluğun kilidi gerçek kayıttır. İplik sesi üretilir.
+- **Yedek:** 3B yoksa operasyon tek dokunuşla biter. Herkese açıktır, Pro istemez.

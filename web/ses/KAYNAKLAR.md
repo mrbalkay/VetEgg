@@ -1,8 +1,8 @@
 # Ses kaynakları
 
-Oyundaki kedi, mama, su, kum ve eşya sesleri gerçek kayıttır. 45 kaydın hepsi kamu malı ilan edilmiştir ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)): ticari kullanım serbesttir, ad belirtmek zorunlu değildir. Yine de emeği geçenler burada yazılıdır. Teşekkürler!
+Oyundaki kedi, mama, su, kum ve eşya sesleri gerçek kayıttır. 49 kaydın hepsi kamu malı ilan edilmiştir ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)): ticari kullanım serbesttir, ad belirtmek zorunlu değildir. Yine de emeği geçenler burada yazılıdır. Teşekkürler!
 
-Kayıtlar Freesound'dan derlenen [FSD50K](https://zenodo.org/records/4060432) kümesinden alındı; 461845, 498835, 624009, 788590, 811963 ve 855884 numaralı altı kayıt ise doğrudan Freesound sayfalarından geldi ([461845](https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461845/), [498835](https://freesound.org/people/16FPanskaRollerova_Adriena/sounds/498835/), [624009](https://freesound.org/people/itinerantmonk108/sounds/624009/), [788590](https://freesound.org/people/9voltfan/sounds/788590/), [811963](https://freesound.org/people/ArcticWanderer/sounds/811963/), [855884](https://freesound.org/people/Sadiquecat/sounds/855884/)). Küme: Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font, Xavier Serra, "FSD50K: an Open Dataset of Human-Labeled Sound Events", [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kayıtlar kesildi, süzüldü, seviyeleri eşitlendi ve tek dosyada birleştirildi (`araclar/ses.py`).
+Kayıtlar Freesound'dan derlenen [FSD50K](https://zenodo.org/records/4060432) kümesinden alındı; 251699, 461845, 498835, 624009, 632644, 686167, 788590, 811963, 823702 ve 855884 numaralı on kayıt ise doğrudan Freesound sayfalarından geldi ([251699](https://freesound.org/people/stomachache/sounds/251699/), [632644](https://freesound.org/people/reg7783/sounds/632644/), [686167](https://freesound.org/people/redpanda69/sounds/686167/), [823702](https://freesound.org/people/Sadiquecat/sounds/823702/), [461845](https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461845/), [498835](https://freesound.org/people/16FPanskaRollerova_Adriena/sounds/498835/), [624009](https://freesound.org/people/itinerantmonk108/sounds/624009/), [788590](https://freesound.org/people/9voltfan/sounds/788590/), [811963](https://freesound.org/people/ArcticWanderer/sounds/811963/), [855884](https://freesound.org/people/Sadiquecat/sounds/855884/)). Küme: Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font, Xavier Serra, "FSD50K: an Open Dataset of Human-Labeled Sound Events", [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kayıtlar kesildi, süzüldü, seviyeleri eşitlendi ve tek dosyada birleştirildi (`araclar/ses.py`).
 
 Su içme sesi köpek kaydından hazırlandı. Kum eşeleme, kendi kum kabını eşeleyen bir kedinin; tırmalama, pençesiyle tırmalayan bir kedinin kaydıdır. Stetoskopta duyulan kalp atışı gerçek bir kedinin, hırıltı horlayan yaşlı bir kedinin kaydıdır; karın guruldaması insan kaydına benziyor, kaydeden belirtmemiş. Kalan miyav, mırlama, hapşırık, yalanma ve çiğneme seslerinin hepsi gerçek kedilerden. Arayüz sesleri (para, kazanma, düğme) ile termometre gibi kimi aletlerin sesleri kayıt değil, oyunun kendi ürettiği seslerdir.
 
@@ -24,6 +24,7 @@ Su içme sesi köpek kaydından hazırlandı. Kum eşeleme, kendi kum kabını e
 | 199387 | Slow Trickle into Container FF348.aif | martinimeniscus | çiş |
 | 200336 | Cat trilling | jsbarrett | keyifli mırıltı, kısa miyav |
 | 213347 | Cat purring & licking | peridactyloptrix | yalanma |
+| 251699 | Wobbly Platic | stomachache | boyunluğun bükülmesi |
 | 262308 | Cat Happy Purr/Twit3.wav | steffcaffrey | keyifli mırıltı |
 | 262312 | Cat Meow1.wav | steffcaffrey | miyav |
 | 262313 | Cat Meow2.wav | steffcaffrey | kısa miyav |
@@ -50,6 +51,9 @@ Su içme sesi köpek kaydından hazırlandı. Kum eşeleme, kendi kum kabını e
 | 461845 | 7-1 cat scratches.wav | 15GPanskaCepelak_Adam | tırmalama |
 | 498835 | cat_litter_box.wav | 16FPanskaRollerova_Adriena | kum eşeleme |
 | 624009 | cat litter swirl.wav | itinerantmonk108 | kum küreği, kumu örtme |
+| 632644 | electric hair trimmer.wav | reg7783 | tıraş makinesi |
+| 686167 | Plastic snap | redpanda69 | boyunluğun kilidi |
 | 788590 | Assorted Stomach Sounds 2 | 9voltfan | stetoskopta karın sesi |
 | 811963 | Cat snoring | ArcticWanderer | stetoskopta hırıltılı nefes |
+| 823702 | Home Nasal Oxygen Mask | Sadiquecat | uyku maskesi |
 | 855884 | Cat (minette) heartbeat RAW | Sadiquecat | stetoskopta kalp atışı |
