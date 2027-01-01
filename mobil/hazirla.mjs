@@ -1,5 +1,5 @@
 // Oyunun dosyalarını uygulama paketine kopyalar. Sunucu adresi: VETEGG_SUNUCU ortam değişkeni veya aşağıdaki.
-import { cpSync, rmSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, rmSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
@@ -18,5 +18,9 @@ cpSync(at('node_modules/@capacitor/core/dist/capacitor.js'), at('www/js/capacito
 const html = readFileSync(at('../web/index.html'), 'utf8').replace(/<link rel="manifest"[^>]*>\n/, '');
 const mark = '<script type="module" src="js/app.js"></script>';
 if (!html.includes(mark)) throw new Error('index.html değişmiş, uygulama betiği bulunamadı.');
-writeFileSync(at('www/index.html'), html.replace(mark, `<script src="js/capacitor.js"></script>\n<script>window.VETEGG_SUNUCU = ${JSON.stringify(server)}; window.VETEGG_SURUM = ${JSON.stringify({ no, kabuk })};</script>\n${mark}`));
-console.log(`www hazır, sunucu: ${server}, derleme: ${no}, kabuk: ${kabuk}`);
+// Oyun dosyalarının izi: içeriği değişmeyen gönderim güncelleme sayılmaz.
+const h = createHash('sha256').update(server + html);
+for (const f of readdirSync(at('www'), { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => `${f.parentPath}/${f.name}`.replaceAll('\\', '/')).sort()) h.update(f.slice(f.indexOf('/www/'))).update(readFileSync(f));
+const iz = h.digest('hex').slice(0, 16);
+writeFileSync(at('www/index.html'), html.replace(mark, `<script src="js/capacitor.js"></script>\n<script>window.VETEGG_SUNUCU = ${JSON.stringify(server)}; window.VETEGG_SURUM = ${JSON.stringify({ no, kabuk, iz })};</script>\n${mark}`));
+console.log(`www hazır, sunucu: ${server}, derleme: ${no}, kabuk: ${kabuk}, iz: ${iz}`);

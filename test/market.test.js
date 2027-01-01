@@ -73,7 +73,7 @@ before(async () => {
   if (skip) return;
   await new Promise(r => store.listen(0, r));
   sql(`$p->exec('SET FOREIGN_KEY_CHECKS=0');foreach(${JSON.stringify(TABLES).replace(/"/g, "'")} as $t)$p->exec("DROP TABLE IF EXISTS $t");`);
-  for (const f of ['api', 'lib', 'vetx', 'setup.php', 'gizlilik.php', 'kosullar.php', 'index.html']) cpSync(new URL('../web/' + f, import.meta.url), join(root, f), { recursive: true });
+  for (const f of ['api', 'lib', 'vetx', 'setup.php', 'gizlilik.php', 'kosullar.php', 'destek.php', 'index.html']) cpSync(new URL('../web/' + f, import.meta.url), join(root, f), { recursive: true });
   for (const f of ['config.php', 'market-keys.php']) rmSync(join(root, 'lib', f), { force: true });
   php = spawn('php', ['-S', `localhost:${PORT}`, '-t', root], { env: { ...process.env, PHP_CLI_SERVER_WORKERS: '4' }, stdio: 'ignore', detached: true });
   for (let i = 0; i < 50; i++) { try { await fetch(URL_ + '/index.html'); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
@@ -180,13 +180,13 @@ test('bildirim adresi anahtarsız çalışmaz; saatlik kontrol kaçanı yakalar;
 });
 
 test('eski kurulum güncellenince tablo kendiliğinden eklenir; kod ve mağaza süresi karışmaz', { skip }, async () => {
-  sql('$p->exec("DROP TABLE subs");$p->exec("DELETE FROM settings WHERE k=\'schema\'");');
+  sql('$p->exec("ALTER TABLE visits DROP KEY device");$p->exec("DROP TABLE subs");$p->exec("DELETE FROM settings WHERE k=\'schema\'");');
   const w = web(); await w('register', reg('Ayva')); assert.equal((await w('me')).pro, 0);
   const id = sql('echo $p->query("SELECT id FROM users WHERE nick=\'Ayva\'")->fetchColumn();');
   assert.match(await admin.act({ act: 'pro-ver', id, days: '10' }), /Pro eklendi/); assert.ok((await w('me')).pro > now() + 9 * DAY);
   assert.match(await admin.get(`?s=oyuncu&id=${id}`), /Mağazadan alınmış abonelik yok/);
   for (const p of ['ozet', 'pro', 'oyuncular', 'magaza']) assert.ok((await admin.get('?s=' + p)).includes('</html>'), p);
-  for (const p of ['/kosullar.php', '/gizlilik.php']) assert.equal((await fetch(URL_ + p)).status, 200);
+  for (const p of ['/kosullar.php', '/gizlilik.php', '/destek.php', '/destek.php?uygulama=1']) assert.equal((await fetch(URL_ + p)).status, 200);
   assert.match(await admin.act({ act: 'anahtar-sil', which: 'apple' }), /satış kapandı/); assert.deepEqual((await app()('ping')).market, { ios: false, android: true });
   assert.ok(existsSync(join(root, 'lib/market-keys.php')));
 });

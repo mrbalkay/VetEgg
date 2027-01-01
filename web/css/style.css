@@ -218,7 +218,7 @@ summary { padding: 10px 0; font-weight: 700; cursor: pointer; }
 #pals p { grid-column: 1 / -1; display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 8px; margin: 0; line-height: 1.1; font-size: 15px; } #pals p strong { font-size: 18px; } #pals .bar { margin: 0; }
 #dock #pals button { min-height: 56px; } #dock #pals .shut { background: #e7eced; opacity: .62; } #dock #pals .new { background: var(--yolk); } #dock #pals .did { background: #d9f2df; } #dock #pals [data-bye] { background: #fff; }
 .pals #dock #desk { display: none !important; } .pals #dock > button { visibility: hidden; }
-@media (orientation: portrait) and (max-width: 600px) { .g3 #pals { inset: auto 8px max(8px, env(safe-area-inset-bottom)); padding: 8px; border: var(--line); border-radius: 18px; } .pals #dock #snap { bottom: calc(100% + 44px); } }
+@media (orientation: portrait) and (max-width: 600px) { .g3 #pals { inset: auto 8px max(8px, env(safe-area-inset-bottom)); padding: 8px; border: var(--line); border-radius: 18px; } .busy #dock #snap { bottom: calc(100% + 40px); } .pals #dock #snap { bottom: calc(100% + 44px); } }
 @media (max-width: 480px) { #pals { gap: 4px; } }
 @media (max-height: 520px), (min-width: 601px) { #pals { grid-template-columns: 1.7fr repeat(6, 1fr); } #pals p { grid-column: auto; grid-template-columns: 1fr; gap: 2px; } #dock #pals button { min-height: 48px; } }
 .busy #pals { display: none; }
@@ -245,3 +245,6 @@ summary { padding: 10px 0; font-weight: 700; cursor: pointer; }
 @media (max-height: 520px) { #olc.termometre, #olc.stetoskop { left: auto; width: min(46%, 380px); padding: 5px 12px; } #olc canvas { height: 40px; } #olc > span { font-size: 14px; padding: 1px 9px; } }
 @media (max-height: 640px) and (orientation: portrait) { #olc { bottom: calc(100% + 4px); gap: 4px; } #olc > span { font-size: 14px; padding: 0 9px; } #olc.termometre, #olc.stetoskop { padding: 3px 12px; } #olc canvas { height: 34px; } #olc.stetoskop > span { width: 74px; font-size: 13px; } #olc strong { font-size: 26px; min-width: 60px; } }
 #olc > .simdi { background: var(--yolk, #ffc53d); }
+#yeni { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 14px; border: var(--line); border-radius: 16px; background: #c8f0da; animation: yeni .35s ease-out; }
+#yeni strong { flex: 1; font-size: 18px; line-height: 1.15; } #yeni button { border: var(--line); font-weight: 700; min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--yolk); } #yeni [data-yeni=""] { min-width: 44px; padding: 0; background: #fff; font-size: 22px; } #yeni button:disabled { display: none; }
+:is(.busy, .clinic, .yard, .pals, .playing) #yeni { display: none; } @keyframes yeni { from { opacity: 0; transform: translateY(-10px); } } @media (max-height: 520px) { #top { position: relative; } #yeni { position: absolute; top: calc(100% + 8px); right: max(8px, env(safe-area-inset-right)); } #yeni strong { font-size: 16px; } }

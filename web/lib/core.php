@@ -8,7 +8,7 @@ const CONFIG = __DIR__ . '/config.php';
 const LOCK_AFTER = 5;
 const LOCK_SECONDS = 900;
 const FOREVER = 4102444800; // 2100: süresiz Pro
-const SCHEMA = 2; // lib/schema.php sürümü
+const SCHEMA = 3; // lib/schema.php sürümü
 // Üyenin Pro bitişi: kod ya da panelden verilen süre ile mağaza aboneliğinden hangisi geçse o. Tablo adı u olmalı.
 const PRO_SQL = "GREATEST(u.pro_until, COALESCE((SELECT MAX(b.expires) FROM subs b WHERE b.user_id=u.id AND b.status IN ('active','grace')),0))";
 const STAGE_NAMES = [0 => 'Yumurta', 1 => 'Yavru', 2 => 'Genç', 3 => 'Yetişkin'];
@@ -35,6 +35,8 @@ function setSetting(string $k, string $v): void { q('INSERT INTO settings(k,v) V
 function upgrade(): void {
   if ((int)setting('schema') >= SCHEMA) return;
   foreach (require __DIR__ . '/schema.php' as $sql) db()->exec($sql);
+  // 3: cihaz kaydı silinirken bütün ziyaretler taranmasın
+  if (!q("SHOW INDEX FROM visits WHERE Key_name='device'")->fetch()) try { db()->exec('ALTER TABLE visits ADD KEY device(device)'); } catch (PDOException $e) { if (($e->errorInfo[1] ?? 0) !== 1061) throw $e; } // 1061: aynı anda gelen başka istek ekledi
   setSetting('schema', (string)SCHEMA);
 }
 function proUntil(int $userId): int { return (int)q('SELECT ' . PRO_SQL . ' FROM users u WHERE u.id=?', [$userId])->fetchColumn(); }
@@ -78,6 +80,11 @@ function summary(?array $s): array {
   return ['cat' => $name, 'stage' => !$home ? 0 : ($g >= 280 ? 3 : ($g >= 100 ? 2 : 1)), 'game_day' => intdiv($int($s['clock'] ?? 0), 3) + 1,
     'cured' => $int($s['cured'] ?? 0), 'coins' => $int($s['coins'] ?? 0), 'vaccines' => is_array($s['vaccines'] ?? null) ? min(3, count($s['vaccines'])) : 0,
     'cats' => 1 + (is_array($s['den'] ?? null) ? min(3, count($s['den'])) : 0)];
+}
+// Gizlilik sayfasında söz verilen silme. Saatlik işte ve yönetici girişinde çalışır.
+function forgetOld(): void {
+  q('DELETE FROM devices WHERE last_seen<?', [time() - 365 * 86400]);
+  q('DELETE FROM visits WHERE day<?', [date('Y-m-d', time() - 365 * 86400)]);
 }
 function addPro(int $userId, int $days): void {
   if ($days === 0) q('UPDATE users SET pro_until=? WHERE id=?', [FOREVER, $userId]);

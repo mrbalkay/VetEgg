@@ -15,7 +15,9 @@ function jwt() { // en çok 20 dakika geçerli olabilir, uzun beklemede yenileni
   const head = `${b({ alg: 'ES256', kid: KEY_ID.trim(), typ: 'JWT' })}.${b({ iss: ISSUER.trim(), iat: now, exp: until, aud: 'appstoreconnect-v1' })}`;
   return token = `${head}.${sign('sha256', Buffer.from(head), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
 }
-export class AscError extends Error { constructor(status, errors) { super(`${status}: ${errors?.map(e => e.detail ?? e.title).join(' | ') ?? ''}`); this.status = status; } }
+// Apple'ın yanıtında geçen e-posta ve kayıt numaraları günlükte görünmesin.
+const clean = t => t.replace(/\S+@\S+/g, '(e-posta)').replace(/[0-9a-f]{8}-[0-9a-f-]{27,}|\b\d{7,}\b/gi, '(kimlik)');
+export class AscError extends Error { constructor(status, errors) { super(`${status}: ${clean([...new Set((errors ?? []).flatMap(e => [e, ...Object.values(e.meta?.associatedErrors ?? {}).flat()]).map(e => e.detail ?? e.title))].join(' | '))}`); this.status = status; } }
 export async function call(method, path, body) {
   for (let n = 0; ; n++) {
     const r = await fetch(ASC_ADRES + path, { method, headers: { Authorization: `Bearer ${jwt()}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
@@ -27,6 +29,8 @@ export async function call(method, path, body) {
   }
 }
 export const get = async path => (await call('GET', path)).data;
+export const none = async p => { try { return await get(p); } catch (e) { if (e.status === 404) return null; throw e; } };
+export const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY', 'READY_FOR_REVIEW'];
 export const one = (type, id) => ({ data: { type, id } });
 const doc = (type, attributes, relationships, id) => ({ data: { type, ...(id && { id }), ...(attributes && { attributes }), ...(relationships && { relationships }) } });
 export const post = async (type, attributes, relationships, included) => (await call('POST', `/${VERSION[type] ?? 'v1'}/${type}`, { ...doc(type, attributes, relationships), ...(included && { included }) })).data;

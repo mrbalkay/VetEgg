@@ -85,9 +85,7 @@ if (!$admin) {
         $t = bin2hex(random_bytes(32)); $exp = time() + HOURS * 3600;
         q('DELETE FROM admin_sessions WHERE expires<=?', [time()]);
         q('INSERT INTO admin_sessions(token,admin_id,csrf,expires) VALUES(?,?,?,?)', [hash('sha256', $t), $a['id'], bin2hex(random_bytes(32)), $exp]);
-        // Gizlilik sayfasında söz verilen silme burada yapılır.
-        q('DELETE FROM devices WHERE last_seen<?', [time() - 365 * 86400]);
-        q('DELETE FROM visits WHERE day<?', [date('Y-m-d', time() - 400 * 86400)]);
+        forgetOld();
         adminCookie($t, $exp); go('');
       }
       $err = $r === 'locked' ? 'Çok fazla yanlış deneme oldu. 15 dakika sonra yine dene.' : 'Yönetici adı veya parola yanlış.';

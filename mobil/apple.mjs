@@ -12,7 +12,7 @@ try {
   if (NOBETCI) {
     out('kayit', app ? 'var' : 'yok'); out('derleme', app && (await get(`/v1/builds?filter[app]=${app.id}&limit=1`)).length ? 'var' : 'yok'); process.exit(0);
   }
-  if (!app) die(`App Store Connect'te uygulama kaydı yok. Apple bunu API'ye kapalı tutuyor, bir kez elle açılır: Uygulamalar > + > Yeni uygulama: iOS, ad VetEgg, dil Türkçe, paket kimliği ${ID}, SKU vetegg-ios. Gerisini nöbetçi iş akışı kendisi yapar.`);
+  if (!app) die(`App Store Connect'te uygulama kaydı yok. Apple bunu API'ye kapalı tutuyor, bir kez elle açılır: Uygulamalar > + > Yeni uygulama: iOS, ad VetEgg, dil Türkçe, paket kimliği ${ID}, SKU vetegg-ios. Sonra Run workflow'da platform ios seçilir.`);
   console.log('Uygulama kaydı bulundu.');
   const team = TEAM.trim() || bundle.attributes.seedId;
   if (!team) die('Takım kimliği okunamadı; IOS_TEAM_ID secret\'ını ekle.');

@@ -2,7 +2,7 @@
   "ad": "VetEgg",
   "altbaslik": "Yumurtadan çıkan kedini büyüt",
   "tanitim": "Hediye yumurtanı ısıt, içinden çıkan yavru kediyi besle, tara, oyna. Kliniğini aç, hastaları iyileştir ve usta veteriner ol!",
-  "anahtar": "kedi,yavru kedi,veteriner,evcil hayvan,sanal hayvan,bakım,besleme,yumurta,tamagotchi,çocuk",
+  "anahtar": "kedi,yavru kedi,veteriner,evcil hayvan,sanal hayvan,bakım,besleme,yumurta,klinik,pati,muayene",
   "aciklama": [
     "Sana bir yumurta hediye! Dokunarak ısıt, çatlasın ve içinden kendi yavru kedin çıksın.",
     "",
@@ -13,10 +13,11 @@
     "- Kedi dilini öğren: kedin gerinince, yalanınca ya da kuyruğunu dikince ne anlattığını bul, on sayfayı aç.",
     "- Kum kabını temizle. Kedin patisiyle çukur açar, işini görür, üstünü kumla örter; unutursa sen ört.",
     "- Hastalanınca muayene et: ateşini ölç, kalbini dinle, tüylerine büyüteçle bak, teşhisi koy ve doğru tedaviyi seç.",
-    "- Kliniğinde 24 farklı kediyi iyileştir: röntgen çek, damla damlat, bandaj sar, patideki dikeni çıkar. Albümünü doldur, stajyerlikten başhekimliğe yüksel.",
+    "- Kliniğinde 24 farklı kediyi iyileştir: röntgen çek, damla damlat, bandaj sar, patideki dikeni çıkar, küçük bir yarayı dik. Ertesi gün kontrole gelir. Albümünü doldur, stajyerlikten başhekimliğe yüksel.",
     "- Parmak hareketleriyle numara öğret: pati ver, selam ver, zıpla, yat, dön. Sonra iyileştirdiğin hastalara gösteri yap.",
     "- Fotoğraf çek: kedini uyurken, zıplarken, köpükler içindeyken yakala, yirmi beş anlık albümü doldur.", "- Çamura bulanınca yıka: süngerle köpürt, duşla durula, silkelenince geri çekil, havluyla kurula.", "- Dişlerini fırçala, tırnaklarını kes.", "- Odanı düzenle: kum kabını, minderi, tırmalama tahtasını ve kedi ağacını istediğin yere sürükle.",
     "- Günün üç görevini bitir, hediyeni aç. Mama yağmuru mini oyununda rekorunu kır.",
+    "- Balkonda kedi otu yetiştir, kapına gelen yavruyu iyileştir, misafir kedileri ağırla.",
     "- Aşılarını zamanında yap, yavrudan yetişkine büyüt.",
     "",
     "Reklam yoktur, internetsiz oynanır. Hesap açmak isteğe bağlıdır; açarsan kedin diğer cihazlarına da gelir.",
@@ -28,7 +29,7 @@
     "Kullanım koşulları: https://vetegg.balkay.net/kosullar.php",
     "Gizlilik: https://vetegg.balkay.net/gizlilik.php"
   ],
-  "incelemeNotu": "Virtual kitten care game in Turkish. No login is needed. To see the subscription: hatch the egg by tapping it, name the kitten, open the menu (top right), tap \"Ücretsiz ve Pro\". A parental gate (multiplication question) appears before purchase.",
+  "incelemeNotu": "Turkish virtual kitten care game. No login is needed; an optional nickname account can be deleted in the app at Menu > Hesabım > Hesabı sil. To see the subscription: hatch the egg by tapping it, name the kitten, open the menu (top right), tap \"Ücretsiz ve Pro\". A parental gate (a multiplication question) appears before purchase. The app and the subscriptions are sold in Turkey only, so please use a Turkey storefront sandbox account. No ads, no chat, no third-party analytics or tracking. Vet scenes are cartoon-like and bloodless. Small fixes and content may be delivered as web assets of the bundled game; purchases and the purpose of the app never change that way.",
   "abonelikler": [
     { "kimlik": "vetegg_pro_aylik", "ad": "VetEgg Pro Aylık", "sure": "ONE_MONTH", "fiyat": 49.99, "aciklama": "4 kedi, yeni odalar ve aksesuarlar" },
     { "kimlik": "vetegg_pro_yillik", "ad": "VetEgg Pro Yıllık", "sure": "ONE_YEAR", "fiyat": 399.99, "aciklama": "4 kedi, yeni odalar ve aksesuarlar" }

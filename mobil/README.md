@@ -13,9 +13,18 @@ Oyunun kendisi (`../web/index.html`, `web/js`, `web/css`) uygulamaya gömülür,
 
 İşlerin tamamını iş akışı yapar. Apple yalnızca şunları API'ye kapalı tutar, bunlar App Store Connect sitesinden açılır:
 
-1. **Uygulama kaydı:** Uygulamalar, +, Yeni uygulama: platform iOS, ad VetEgg, dil Türkçe, paket kimliği `net.balkay.vetegg`, SKU `vetegg-ios`. Kayıt açılınca **App Store nöbetçisi** en geç yarım saat içinde fark eder ve derlemeyi başlatır.
-2. **In-App Purchase anahtarı:** Users and Access, Integrations, In-App Purchase. Issuer ID, Key ID ve `.p8` içeriği `vetx` panelinde Mağaza sayfasına yapıştırılır. Bu yapılmadan iPhone'da Pro satışı kapalı görünür.
-3. **App Privacy yanıtları** (incelemeden önce): User ID, Gameplay Content, Product Interaction, Purchase History; hiçbiri izleme için değil. Ücretli uygulama sözleşmesi, banka ve vergi bilgileri de tamam olmalı.
+1. **Uygulama kaydı:** Uygulamalar, +, Yeni uygulama: platform iOS, ad VetEgg, dil Türkçe, paket kimliği `net.balkay.vetegg`, SKU `vetegg-ios`. Kayıt açılınca Run workflow'da platform **ios** seçilir.
+2. **In-App Purchase anahtarı:** Users and Access, Integrations, In-App Purchase. Issuer ID, Key ID ve `.p8` içeriği `vetx` panelinde Mağaza sayfasına yapıştırılır. Anahtar bütün hesap için geçerlidir, başka uygulamanda kullandığın burada da olur. Bu yapılmadan iPhone'da Pro satışı kapalı görünür ve başvuru gönderilmez.
+3. **App Privacy yanıtları:** aşağıdaki beş veri türü seçilir, hiçbiri izleme (tracking) için değildir, hepsi kullanıcıya bağlıdır. Sonunda **Publish** denmelidir. Aynı yanıtlar uygulamadaki `PrivacyInfo.xcprivacy` dosyasındadır.
+
+   | Veri | Amaç |
+   |---|---|
+   | User ID | App Functionality |
+   | Device ID | Analytics |
+   | Gameplay Content | App Functionality, Analytics |
+   | Product Interaction | Analytics |
+   | Purchase History | App Functionality |
+4. **Sözleşme ve beyan:** Business bölümünde ücretli uygulama sözleşmesi, banka ve vergi bilgileri "Active" olmalı. AB satıcı (trader) durumu, yalnızca Türkiye'de satılsa da sorulur.
 
 İş akışının yaptıkları (`magaza.mjs`, tekrar çalıştırmak güvenlidir):
 
@@ -24,7 +33,16 @@ Oyunun kendisi (`../web/index.html`, `web/js`, `web/css`) uygulamaya gömülür,
 - `VetEgg Pro` abonelik grubu, aylık ve yıllık ürünler, fiyat, inceleme görüntüsü
 - Abonelik bildirim adresi ve inceleme iletişim bilgisi (hesaptaki başka bir uygulamadan alınır, günlüğe yazılmaz)
 
-Metinler ve ilk fiyatlar `magaza/metinler.json` içindedir. Fiyat yalnızca ilk kez yazılır, sonra App Store Connect'te değiştirdiğin geçerli kalır. Metinler ise her çalıştırmada bu dosyadan yenilenir. Apple'a incelemeye gönderme elle yapılır. Derleme almadan yalnızca bunları yenilemek için Run workflow'da platform **magaza** seçilir.
+Metinler ve ilk fiyatlar `magaza/metinler.json` içindedir. Fiyat yalnızca ilk kez yazılır, sonra App Store Connect'te değiştirdiğin geçerli kalır. Metinler ise her çalıştırmada bu dosyadan yenilenir. Derleme almadan yalnızca bunları yenilemek için Run workflow'da platform **magaza** seçilir.
+
+### İncelemeye gönderme
+
+`gonder.mjs` sürümü, abonelik grubunu ve iki aboneliği tek başvuruda Apple'a gönderir. Önce sitenin güncel olduğuna, sunucuda satış anahtarının bulunduğuna, derlemenin ve aboneliklerin hazır olduğuna bakar; eksik varsa göndermez, listeler. Sürüm abonelikler olmadan gönderilmez.
+
+- **App Store nöbetçisi** (`nobetci.yml`) saatte bir dener, eksikler tamamlanınca başvuruyu kendisi gönderir. Hemen denemek için Run workflow'da platform **gonder** seçilir.
+- Onaylanan sürüm kendiliğinden yayına girer. Nöbetçi, inceleme sırasında bekletilen oyun güncellemesini yayınlar ve kapanır.
+- Apple düzeltme isterse nöbetçi hata verip kapanır. Düzeltmeden sonra **gonder** ile yeniden başvurulur.
+- Apple ilk abonelikler için site üzerinden başvuruyu anlatır. API kabul etmezse taslak App Store Connect'te durur: App Review sayfasında aboneliklerin de eklendiği görülüp **Submit** denir.
 
 ## 3. Google Play Console
 
@@ -60,9 +78,11 @@ Yeni sürümde `android/app/build.gradle` içindeki `versionName` ile Xcode proj
 
 ## 5. Mağazasız güncelleme (OTA)
 
-Yalnızca `web/js`, `web/css`, `web/index.html` gibi oyun dosyaları değiştiyse mağaza beklenmez: Actions, **Uygulama (iOS, Android)**, Run workflow, platform **guncelleme**. Sunucu tarafı da değiştiyse önce siteyi güncelle.
+Yalnızca `web/js`, `web/css`, `web/index.html` gibi oyun dosyaları değiştiyse mağaza beklenmez: ana dala gönderilen her değişiklik testlerden geçince kendiliğinden yayınlanır. Elle yayınlamak için Run workflow, platform **guncelleme**. Sunucu tarafı da değiştiyse önce siteyi güncelle.
 
-- Paket, deponun `guncelleme` adlı GitHub sürümüne yüklenir. Uygulama açılışta bakar, arka planda indirir, bir sonraki açılışta yeni sürümle başlar.
+- Paket, deponun `guncelleme` adlı GitHub sürümüne yüklenir. Uygulama açılışta ve öne gelince bakar, arka planda indirir, hazır olunca üstte **Yeni sürüm var** çubuğunu gösterir. Güncelle'ye basılınca oyun kaydedilip yeni sürümle açılır; çubuk kapatılırsa bir sonraki açılışta geçilir.
+- Apple uygulamayı incelerken kendiliğinden yayın durur, onaydan sonra nöbetçi yayınlar.
+- Apple kuralı (2.5.2): bu yolla düzeltme, içerik ve küçük iyileştirme gönderilir. Yeni satın alma, yeni veri toplama, izin ya da oyunun amacını değiştiren bölüm mağaza sürümüyle gider.
 - Yeni sürüm 20 saniyede açılmazsa uygulama eskisine kendisi döner ve o sürümü bir daha denemez. Düzeltip yeniden yayınlamak yeterli.
 - Güncelleme yalnızca aynı eklentilerle ve aynı `capacitor.config.json` ile derlenmiş uygulamalara gider ("kabuk" izi). Bunlar veya `ios/`, `android/` değişirse yeni mağaza sürümü gerekir.
 - `@capgo/capacitor-updater` yalnızca indirme ve geçiş için kullanılır; Capgo'nun sunucusuna ve istatistiğine bağlanmaz.

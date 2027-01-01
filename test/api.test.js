@@ -159,6 +159,7 @@ test('ziyaret, kurulum ve ilerleme panelde görünür; üye iki kez sayılmaz', 
   await m('hit', { device: dev('b'), platform: 'android', installed: false, open: true, source: '<script>', save: save(1) });
   assert.equal((await g('hit', { device: 'kotu' })).status, 400);
   await g('hit', { device: dev('c'), save: { v: 1, phase: 'home', name: ['x'], growth: 'NaN', clock: 1e99, den: 'x' } });
+  await g('hit', { device: dev('d'), platform: 'ios', installed: true, open: true, save: cat }); assert.equal((await g('forget', { device: dev('d') })).status, 200); assert.equal((await g('forget', { device: 'kotu' })).status, 400); // silinen cihaz aşağıdaki sayılarda yok
   const p = await panel(), home = await p.get('');
   assert.match(home, /1 iOS, 0 Android/); assert.match(home, /Bugünkü ziyaretçi<\/dt><dd>3</);
   const guest = await p.get('?s=oyuncular&tur=misafir');

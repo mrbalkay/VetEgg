@@ -41,7 +41,7 @@ export async function connect() {
   const r = await call('ping');
   cloud.ready = r.ok === true && r.app === 'vetegg';
   const url = v => /^https:\/\//.test(v) ? v : '';
-  if (cloud.ready) { cloud.market = r.market ?? {}; cloud.apps = { ios: url(r.apps?.ios), android: url(r.apps?.android) }; }
+  if (cloud.ready) { cloud.market = r.market ?? {}; cloud.apps = { ios: url(r.apps?.ios), android: url(r.apps?.android) }; clearGone(); }
   return cloud.ready;
 }
 // Satın alımı sunucuya doğrulatır. byUser: kişi Satın al ya da Geri yükle dedi.
@@ -60,7 +60,7 @@ export async function redeem(code) {
   return r;
 }
 
-// Ziyaret bildirimi: rastgele cihaz numarası, cihaz türü ve oyun ilerlemesi.
+// Ziyaret bildirimi: rastgele cihaz numarası, cihaz türü ve sayılarla oyun ilerlemesi. Kedinin adı gönderilmez, menüden kapatılabilir.
 const ua = navigator.userAgent;
 export const platform = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(ua) ? 'android' : 'diger';
 export const standalone = () => inApp || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -69,10 +69,23 @@ function device() {
   if (!/^[a-f0-9]{32}$/.test(d ?? '')) { d = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); if (!put('vetegg.cihaz', d)) return null; }
   return d;
 }
+const QUIET = 'vetegg.bildirim';
+export const shares = () => get(QUIET) !== '0';
+export const share = on => put(QUIET, on ? null : '0');
+const counts = s => ({ v: 1, phase: s.phase, growth: s.growth, clock: s.clock, cured: s.cured, coins: s.coins, vaccines: s.vaccines, den: s.den.map(() => 0) });
+// Sunucudaki cihaz kaydını siler, telefon yeni numara alır. İnternet yoksa numara sırada bekler, sonraki bağlantıda silinir.
+const GONE = 'vetegg.silinecek'; let sending = Promise.resolve();
+const gone = () => (get(GONE) ?? '').split(',').filter(Boolean);
+export function forgetDevice() { const d = get('vetegg.cihaz'); if (d) { put(GONE, [...new Set([...gone(), d])].join(',')); put('vetegg.cihaz', null); } return clearGone(); }
+async function clearGone() {
+  if (!cloud.ready) return;
+  await sending; // yoldaki bildirim silinen kaydı yeniden açmasın
+  for (const d of gone()) { const r = await call('forget', { device: d }); if (r.ok || r.status === 400) put(GONE, gone().filter(x => x !== d).join(',') || null); }
+}
 export function hit(s, { open = false, installed = standalone(), leaving = false } = {}) {
-  const id = cloud.ready && device(); if (!id) return;
+  const id = cloud.ready && shares() && device(); if (!id) return;
   let source = ''; try { const h = new URL(document.referrer).hostname; if (h !== location.hostname) source = h; } catch { /* doğrudan geldi */ }
-  call('hit', { device: id, platform, installed, open, source, save: s }, leaving);
+  sending = call('hit', { device: id, platform, installed, open, source, save: counts(s) }, leaving);
 }
 
 const expired = msg => { setAcc(''); return { ok: false, expired: true, msg }; };

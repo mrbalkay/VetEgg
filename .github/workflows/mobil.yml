@@ -1,16 +1,17 @@
 name: Uygulama (iOS, Android)
 
 # Her gönderimde testler, imzasız Android ve iOS derlemesi çalışır.
-# Mağaza derlemesi ve OTA güncellemesi elle alınır: Actions > Uygulama (iOS, Android) > Run workflow.
+# Oyun dosyaları değiştiyse testlerden sonra OTA güncellemesi kendiliğinden yayınlanır.
+# Mağaza derlemesi elle alınır: Actions > Uygulama (iOS, Android) > Run workflow.
 on:
   push:
     paths: ['web/**', 'mobil/**', 'test/**', 'package.json', '.github/workflows/mobil.yml']
   workflow_dispatch:
     inputs:
       platform:
-        description: 'Mağazaya hazırlanacak platform (guncelleme: mağazasız OTA, magaza: derlemesiz mağaza bilgileri)'
+        description: 'Mağazaya hazırlanacak platform (guncelleme: mağazasız OTA, magaza: derlemesiz mağaza bilgileri, gonder: Apple incelemesine gönder)'
         type: choice
-        options: [ikisi, android, ios, guncelleme, magaza]
+        options: [ikisi, android, ios, guncelleme, magaza, gonder]
         default: ikisi
 
 permissions: { contents: read }
@@ -73,7 +74,7 @@ jobs:
   guncelleme:
     name: OTA güncellemesi
     needs: test
-    if: github.event_name != 'push' && inputs.platform == 'guncelleme'
+    if: (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) || inputs.platform == 'guncelleme'
     runs-on: ubuntu-latest
     permissions: { contents: write }
     defaults: { run: { working-directory: mobil } }
@@ -81,18 +82,40 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
+      # Apple uygulamayı incelerken elindeki sürüm değişmesin. Bekleyen güncellemeyi, onaydan sonra nöbetçi yayınlar.
+      - name: İnceleme sürüyor mu?
+        id: apple
+        if: github.event_name == 'push'
+        continue-on-error: true
+        run: node gonder.mjs
+        env:
+          KIP: durum
+          KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       - run: npm ci && node hazirla.mjs
+      - name: Bekletildi
+        if: github.event_name == 'push' && (steps.apple.outputs.durum == '' || steps.apple.outputs.durum == 'incelemede')
+        run: echo "::warning::Güncelleme yayınlanmadı, Apple incelemesi sürüyor ya da durumu okunamadı. Elle yayınlamak için platform guncelleme."
       - name: Yayınla
+        # Durum okunamadıysa da beklenir: inceleme sürüyor olabilir.
+        if: github.event_name != 'push' || (steps.apple.outputs.durum != '' && steps.apple.outputs.durum != 'incelemede')
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
         run: |
           KABUK=$(grep -oP '"kabuk":"\K[a-f0-9]{12}' www/index.html)
+          IZ=$(grep -oP '"iz":"\K[a-f0-9]{16}' www/index.html)
+          gh release download guncelleme -p "guncelleme-$KABUK.json" -O eski.json 2>/dev/null || echo '{}' > eski.json
+          if [ "$(jq -r '.iz // ""' eski.json)" = "$IZ" ]; then echo "Oyun dosyaları değişmemiş, güncelleme gerekmiyor."; exit 0; fi
+          if [ "$(jq -r '.no // 0' eski.json)" -ge "$DERLEME_NO" ]; then echo "Daha yeni bir güncelleme yayında."; exit 0; fi
           PAKET="$RUNNER_TEMP/vetegg-$DERLEME_NO.zip"; BILGI="$RUNNER_TEMP/guncelleme-$KABUK.json"
           (cd www && zip -qr "$PAKET" .)
-          printf '{"no":%d,"sha256":"%s"}' "$DERLEME_NO" "$(sha256sum "$PAKET" | cut -d' ' -f1)" > "$BILGI"
+          printf '{"no":%d,"sha256":"%s","iz":"%s"}' "$DERLEME_NO" "$(sha256sum "$PAKET" | cut -d' ' -f1)" "$IZ" > "$BILGI"
           gh release view guncelleme >/dev/null 2>&1 || gh release create guncelleme --target "$GITHUB_SHA" --latest=false --title 'Uygulama güncellemeleri (OTA)' --notes 'Uygulamalar buradan güncellenir, silme.'
           # Önce paket, sonra onu gösteren bilgi dosyası: yarıda kalırsa uygulamalar eskisini görür.
           gh release upload guncelleme "$PAKET" --clobber
           gh release upload guncelleme "$BILGI" --clobber
+          # Eski paketlerden son dördü kalır: o sırada indirmekte olan uygulama yarıda kalmasın.
+          gh release view guncelleme --json assets --jq '.assets[].name' | grep -P '^vetegg-\d+\.zip$' | sort -V | head -n -5 | while read -r f; do gh release delete-asset guncelleme "$f" -y || true; done
           echo "Yayınlandı: $DERLEME_NO, kabuk $KABUK"
 
   # macOS sırası beklemeden: anahtarlar, paket kimliği ve uygulama kaydı tamam mı?
@@ -152,7 +175,7 @@ jobs:
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/VetEgg.xcarchive" -exportPath "$RUNNER_TEMP/ipa" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
 
-  # Mağaza sayfası, abonelikler, fiyatlar, ekran görüntüleri ve TestFlight grubu. Apple'a incelemeye göndermez.
+  # Mağaza sayfası, abonelikler, fiyatlar, ekran görüntüleri ve TestFlight grubu. İncelemeye göndermek ayrı iştir (gonder).
   magaza:
     name: App Store Connect içeriği
     needs: [apple, ios]
@@ -169,3 +192,23 @@ jobs:
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           DERLEME_NO: ${{ needs.ios.result == 'success' && github.run_number || '' }}
+
+  # Sürümü ve abonelikleri tek gönderimde Apple'ın incelemesine gönderir; eksik varsa göndermez, listeler.
+  gonder:
+    name: Apple incelemesine gönder
+    if: github.event_name != 'push' && inputs.platform == 'gonder'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node mobil/gonder.mjs
+        env:
+          KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      - name: Nöbetçiyi aç
+        if: always()
+        run: gh workflow enable nobetci.yml
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }

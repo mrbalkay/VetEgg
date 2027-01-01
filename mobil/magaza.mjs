@@ -1,9 +1,9 @@
 // App Store Connect'te uygulama kaydından sonraki her şeyi doldurur: mağaza sayfası, yaş derecesi, fiyat,
 // abonelikler, ekran görüntüleri, TestFlight test grubu. Tekrar çalıştırmak güvenlidir: olanı yeniden açmaz.
-// İncelemeye GÖNDERMEZ; o adım bilerek elle bırakıldı.
+// İncelemeye gönderme ayrı adımdır: gonder.mjs.
 import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
-import { AscError, call, die, findApp, get, one, patch, post } from './asc.mjs';
+import { AscError, EDITABLE, call, die, findApp, get, none, one, patch, post } from './asc.mjs';
 
 const { DERLEME_NO, GITHUB_STEP_SUMMARY, BEKLE = '1500' } = process.env, SITE = 'https://vetegg.balkay.net', BILDIRIM = `${SITE}/api/bildirim.php`, YER = 'TUR', DIL = 'tr';
 const metin = JSON.parse(readFileSync(new URL('magaza/metinler.json', import.meta.url), 'utf8'));
@@ -14,8 +14,7 @@ async function step(name, work) {
   finally { console.log(report.at(-1)); }
 }
 class Todo extends Error {}
-const none = async p => { try { return await get(p); } catch (e) { if (e.status === 404) return null; throw e; } };
-const EDITABLE = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'];
+const md5 = file => createHash('md5').update(readFileSync(file)).digest('hex');
 
 async function upload(file, type, relationships) { // yer ayır, parçaları yolla, onayla
   const data = readFileSync(file), fileName = file.pathname.split('/').pop(), slot = await post(type, { fileName, fileSize: data.length }, relationships);
@@ -24,6 +23,7 @@ async function upload(file, type, relationships) { // yer ayır, parçaları yol
     if (!r.ok) throw new Todo(`görüntü yüklenemedi (${r.status})`);
   }
   await patch(type, slot.id, { uploaded: true, sourceFileChecksum: createHash('md5').update(data).digest('hex') });
+  return slot;
 }
 const near = (points, want) => points.reduce((a, b) => Math.abs(b.attributes.customerPrice - want) < Math.abs(a.attributes.customerPrice - want) ? b : a);
 
@@ -44,7 +44,7 @@ const info = await step('Mağaza kategorisi ve adı', async () => {
 if (info?.id) await step('Yaş derecesi', async () => {
   const d = await get(`/v1/appInfos/${info.id}/ageRatingDeclaration`), a = {};
   for (const k of ['alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons', 'medicalOrTreatmentInformation', 'profanityOrCrudeHumor', 'sexualContentGraphicAndNudity', 'sexualContentOrNudity', 'horrorOrFearThemes', 'matureOrSuggestiveThemes', 'violenceCartoonOrFantasy', 'violenceRealisticProlongedGraphicOrSadistic', 'violenceRealistic']) a[k] = 'NONE';
-  for (const k of ['advertising', 'gambling', 'healthOrWellnessTopics', 'lootBox', 'messagingAndChat', 'ageAssurance', 'unrestrictedWebAccess', 'userGeneratedContent', 'parentalControls', 'datingAndRelationships', 'sharedLocation', 'socialMedia']) a[k] = false;
+  for (const k of ['advertising', 'gambling', 'healthOrWellnessTopics', 'lootBox', 'messagingAndChat', 'ageAssurance', 'unrestrictedWebAccess', 'userGeneratedContent', 'parentalControls', 'datingAndRelationships', 'sharedLocation', 'socialMedia', 'socialMediaAgeRestricted']) a[k] = false;
   await patch('ageRatingDeclarations', d.id, a);
 });
 
@@ -68,8 +68,8 @@ const version = await step('Sürüm sayfası', async () => {
   const all = await get(`${base}/appStoreVersions?filter[platform]=IOS&limit=50`); let v = all.find(x => EDITABLE.includes(x.attributes.appVersionState));
   if (!v && all.length) throw new Todo('düzenlenebilir sürüm yok');
   v ??= await post('appStoreVersions', { platform: 'IOS', versionString: '1.0' }, { app: one('apps', app.id) });
-  await patch('appStoreVersions', v.id, { releaseType: 'MANUAL', copyright: `${new Date().getFullYear()} VetEgg` });
-  const l = (await get(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations?limit=50`)).find(x => x.attributes.locale === DIL), a = { description: metin.aciklama.join('\n'), keywords: metin.anahtar, promotionalText: metin.tanitim, supportUrl: SITE };
+  await patch('appStoreVersions', v.id, { releaseType: 'AFTER_APPROVAL', copyright: `${new Date().getFullYear()} VetEgg` });
+  const l = (await get(`/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations?limit=50`)).find(x => x.attributes.locale === DIL), a = { description: metin.aciklama.join('\n'), keywords: metin.anahtar, promotionalText: metin.tanitim, supportUrl: `${SITE}/destek.php` };
   const loc = l ? await patch('appStoreVersionLocalizations', l.id, a) : await post('appStoreVersionLocalizations', { ...a, locale: DIL }, { appStoreVersion: one('appStoreVersions', v.id) });
   return { ...v, loc: (loc ?? l).id };
 });
@@ -77,9 +77,16 @@ if (version?.loc) for (const [kind, prefix] of [['APP_IPHONE_67', 'iphone'], ['A
   const files = readdirSync(new URL('magaza/', import.meta.url)).filter(f => f.startsWith(prefix)).sort();
   const set = (await get(`/v1/appStoreVersionLocalizations/${version.loc}/appScreenshotSets?limit=50`)).find(x => x.attributes.screenshotDisplayType === kind)
     ?? await post('appScreenshotSets', { screenshotDisplayType: kind }, { appStoreVersionLocalization: one('appStoreVersionLocalizations', version.loc) });
-  const has = new Set((await get(`/v1/appScreenshotSets/${set.id}/appScreenshots?limit=50`)).filter(x => x.attributes.assetDeliveryState?.state !== 'FAILED').map(x => x.attributes.fileName));
-  for (const f of files) if (!has.has(f)) await upload(new URL(`magaza/${f}`, import.meta.url), 'appScreenshots', { appScreenshotSet: one('appScreenshotSets', set.id) });
-  return `${files.length} görüntü`;
+  // Depodaki dosyayla birebir aynı olanlar kalır; değişen, kaldırılan ve yüklenememiş olanlar silinip yenisi yüklenir.
+  const ids = {}; let fresh = 0;
+  for (const x of await get(`/v1/appScreenshotSets/${set.id}/appScreenshots?limit=50`)) {
+    const { fileName: f, sourceFileChecksum: sum, assetDeliveryState: st } = x.attributes;
+    if (files.includes(f) && !ids[f] && sum === md5(new URL(`magaza/${f}`, import.meta.url)) && st?.state !== 'FAILED') ids[f] = x.id;
+    else await call('DELETE', `/v1/appScreenshots/${x.id}`);
+  }
+  for (const f of files) if (!ids[f]) { ids[f] = (await upload(new URL(`magaza/${f}`, import.meta.url), 'appScreenshots', { appScreenshotSet: one('appScreenshotSets', set.id) })).id; fresh++; }
+  await call('PATCH', `/v1/appScreenshotSets/${set.id}/relationships/appScreenshots`, { data: files.map(f => ({ type: 'appScreenshots', id: ids[f] })) }); // sıra dosya adına göre
+  return `${files.length} görüntü, ${fresh} yeni`;
 });
 
 // Abonelikler
@@ -93,6 +100,7 @@ if (group?.id) for (const u of metin.abonelikler) {
     const s = (await get(`/v1/subscriptionGroups/${group.id}/subscriptions?limit=50`)).find(x => x.attributes.productId === u.kimlik)
       ?? await post('subscriptions', { productId: u.kimlik, name: u.ad, subscriptionPeriod: u.sure, groupLevel: 1, familySharable: false, reviewNote: metin.incelemeNotu }, { group: one('subscriptionGroups', group.id) });
     if (!(await get(`/v1/subscriptions/${s.id}/subscriptionLocalizations?limit=50`)).some(x => x.attributes.locale === DIL)) await post('subscriptionLocalizations', { name: u.ad, description: u.aciklama, locale: DIL }, { subscription: one('subscriptions', s.id) });
+    if (s.attributes.reviewNote !== metin.incelemeNotu) await patch('subscriptions', s.id, { reviewNote: metin.incelemeNotu });
     return s;
   });
   if (!sub?.id) continue;
@@ -107,8 +115,10 @@ if (group?.id) for (const u of metin.abonelikler) {
     await post('subscriptionPrices', { startDate: null }, { subscription: one('subscriptions', sub.id), territory: one('territories', YER), subscriptionPricePoint: one('subscriptionPricePoints', p.id) }); return `${p.attributes.customerPrice} TL`;
   });
   await step(`${u.kimlik} inceleme görüntüsü`, async () => {
-    if (await none(`/v1/subscriptions/${sub.id}/appStoreReviewScreenshot`)) return 'zaten var';
-    await upload(new URL('magaza/pro.jpg', import.meta.url), 'subscriptionAppStoreReviewScreenshots', { subscription: one('subscriptions', sub.id) });
+    const file = new URL('magaza/pro.jpg', import.meta.url), old = await none(`/v1/subscriptions/${sub.id}/appStoreReviewScreenshot`);
+    if (old?.attributes.sourceFileChecksum === md5(file) && old.attributes.assetDeliveryState?.state !== 'FAILED') return 'zaten var';
+    if (old) await call('DELETE', `/v1/subscriptionAppStoreReviewScreenshots/${old.id}`);
+    await upload(file, 'subscriptionAppStoreReviewScreenshots', { subscription: one('subscriptions', sub.id) });
   });
 }
 
@@ -116,7 +126,7 @@ if (group?.id) for (const u of metin.abonelikler) {
 const owner = (await get('/v1/users?filter[roles]=ACCOUNT_HOLDER&limit=1').catch(() => []))[0]?.attributes;
 await step('İnceleme iletişimi', async () => {
   if (!version?.id) throw new Todo('sürüm yok'); const old = await none(`/v1/appStoreVersions/${version.id}/appStoreReviewDetail`); let c = null;
-  if (old?.attributes.contactPhone) return 'zaten var';
+  if (old?.attributes.contactPhone) { if (old.attributes.notes !== metin.incelemeNotu) await patch('appStoreReviewDetails', old.id, { notes: metin.incelemeNotu }); return 'zaten var'; }
   for (const a of await get('/v1/apps?limit=50')) { if (a.id === app.id) continue; const d = (await none(`/v1/apps/${a.id}/betaAppReviewDetail`))?.attributes; if (d?.contactPhone && d.contactEmail) { c = d; break; } }
   const a = { contactFirstName: c?.contactFirstName ?? owner?.firstName, contactLastName: c?.contactLastName ?? owner?.lastName, contactEmail: c?.contactEmail ?? owner?.username, ...(c && { contactPhone: c.contactPhone }), demoAccountRequired: false, notes: metin.incelemeNotu };
   old ? await patch('appStoreReviewDetails', old.id, a) : await post('appStoreReviewDetails', a, { appStoreVersion: one('appStoreVersions', version.id) });

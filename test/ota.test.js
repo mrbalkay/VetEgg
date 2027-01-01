@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 const KABUK = 'abcdefabcdef', SHA = 'a'.repeat(64);
-let disk, calls, manifest, failSet, failDownload, n = 0;
+let disk, calls, manifest, failSet, failDownload, last, offer, n = 0;
 beforeEach(() => { disk = new Map(); calls = []; manifest = { no: 12, sha256: SHA }; failSet = failDownload = false; });
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: k => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, v), removeItem: k => disk.delete(k) } });
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'iPhone', maxTouchPoints: 5 } });
@@ -19,11 +19,11 @@ const plugins = {
 // store.js pencereyi bir kez okur; bütün açılışlar uygulama içindedir.
 globalThis.window = { Capacitor: { isNativePlatform: () => true, registerPlugin: k => plugins[k] } };
 async function open(no, kabuk = KABUK) {
-  calls = []; window.VETEGG_SURUM = { no, kabuk };
+  calls = []; window.VETEGG_SURUM = { no, kabuk, iz: 'aaaa' };
   const ota = await import(`../web/js/ota.js?${++n}`);
   const moved = await ota.apply();
   assert.equal(ota.surum, no);
-  if (!moved) { await ota.ready(); await ota.check(); }
+  last = ota; offer = null; if (!moved) { await ota.ready(); offer = await ota.check(0); }
   return moved;
 }
 const names = () => calls.map(c => c[0]);
@@ -55,3 +55,13 @@ test('eski, aynı veya bozuk bilgi dosyası indirme başlatmaz', async () => {
   for (const m of [{ no: 10, sha256: SHA }, { no: 9, sha256: SHA }, { no: 12, sha256: 'x' }, { no: '12', sha256: SHA }]) { manifest = m; await open(10); assert.ok(!names().includes('download')); }
 });
 test('bilgisayarda derlenen uygulamada OTA kapalıdır', async () => { await open(0); assert.deepEqual(calls, []); });
+test('paket inince haber verilir, Güncelle ile hemen geçilir', async () => {
+  await open(10); assert.equal(offer, true); calls = []; assert.equal(await last.apply(), true); assert.deepEqual(calls, [['set', 'p12']]);
+});
+test('uygulamaya dönüşte sık sorulmaz, internet yokken beklenmez, inmiş paket ikinci kez inmez', async () => {
+  await open(10); calls = []; assert.equal(await last.check(60e3), false); assert.deepEqual(calls, []);
+  assert.equal(await last.check(21 * 60e3), true); assert.deepEqual(names(), ['get']);
+  disk.clear(); failDownload = true; await open(10); assert.equal(offer, false); failDownload = false; assert.equal(await last.check(5e3), true);
+});
+test('aynı dosyaları taşıyan güncelleme inmez', async () => { manifest = { no: 12, sha256: SHA, iz: 'aaaa' }; await open(10); assert.deepEqual(names(), ['ready', 'get']); assert.equal(offer, false); });
+test('aynı anda iki kez bakılırsa tek indirme olur', async () => { await open(20); manifest = { no: 22, sha256: SHA }; calls = []; const r = await Promise.all([last.check(9e9), last.check(9e9)]); assert.deepEqual([r, names()], [[true, true], ['get', 'download']]); });

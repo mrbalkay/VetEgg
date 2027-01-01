@@ -213,3 +213,11 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Kontrol:** Kedi boyunluğuyla ve dikişleriyle gelir. Çevresi pembeyse pamukla silinir ve boyunluk kalır. İyileştiyse dikişler makasla tek tek alınır, boyunluk çekilip çıkarılır, kedi silkelenir, pati izi bırakır.
 - **Sesler:** Tıraş makinesi, maskedeki hava ve boyunluğun kilidi gerçek kayıttır. İplik sesi üretilir.
 - **Yedek:** 3B yoksa operasyon tek dokunuşla biter. Herkese açıktır, Pro istemez.
+
+## Sürüm 20: App Store başvurusu ve kendiliğinden güncelleme
+
+- **Güncelleme:** Uygulama açılışta yeni oyun dosyalarını indirir, hazır olunca "Yeni sürüm var, Güncelle" çubuğu çıkar. Oyun bölünmez, çubuk kapatılabilir, bakım ve mini oyun sırasında görünmez. Ana dala her gönderimde testlerden sonra yayınlanır, Apple incelerken bekler.
+- **Başvuru:** `gonder.mjs` sürüm ve abonelikleri birlikte gönderir, eksikte durur. Nöbetçi saatte bir dener.
+- **Çocuk ve veli:** Uygulamada hesap açmak da yetişkin sorusu ister. Oyun istatistiğinde kedinin adı gitmez, menüden kapatılınca sunucudaki kayıt silinir. Hesap silmek ve baştan başlamak da bu kaydı siler.
+- **Destek sayfası:** `destek.php`; iletişim adresi, geri yükleme, iptal, PIN ve silme yanıtları.
+- **Saklama süresi:** 365 günlük silme artık saatlik işte çalışır.

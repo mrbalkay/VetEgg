@@ -489,13 +489,13 @@ const noteHtml = () => note ? `<p class="note" role="status">${esc(note)}</p>` :
 const NICK = 'autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="16"';
 const PIN = 'type="password" inputmode="numeric" maxlength="6"';
 const field = (id, label, attrs) => `<label for="acc-${id}">${label}</label><input id="acc-${id}" name="${id}" required ${attrs}>`;
-const page = (f, t) => `<a href="${store.server}${f}"${store.inApp ? ' target="_blank" rel="noopener"' : ''}>${t}</a>`;
-const legal = () => `${page('gizlilik.php', 'Gizlilik')}, ${page('kosullar.php', 'Kullanım koşulları')}`;
-const planName = p => p.yearly ? 'Yıllık' : 'Aylık';
+const page = (f, t) => `<a href="${store.server}${f}${store.inApp ? '?uygulama=1' : ''}"${store.inApp ? ' target="_blank" rel="noopener"' : ''}>${t}</a>`;
+const legal = () => `${page('gizlilik.php', 'Gizlilik')}, ${page('kosullar.php', 'Kullanım koşulları')}, ${page('destek.php', 'Destek')}`;
+const planName = p => p.yearly ? 'VetEgg Pro Yıllık' : 'VetEgg Pro Aylık';
 const buyList = () => market.plans === null ? '<p role="status">Fiyatlar yükleniyor…</p>'
   : !market.plans.length ? `<p class="note">${market.storeName} fiyatları vermedi. İnternetini kontrol et.</p><button class="go" data-plans>Yeniden dene</button>`
-  : `<ul class="items">${market.plans.map(p => `<li>${A.icon('mutlu')}<div><strong>${planName(p)}</strong><small>${esc(p.price)} / ${p.yearly ? 'yıl' : 'ay'}</small></div><button class="go" data-plan="${p.id}" id="plan-${p.id}">Satın al</button></li>`).join('')}</ul>
-    <p class="small">Abonelik, dönem bitmeden 24 saat önce iptal edilmezse aynı fiyatla kendiliğinden yenilenir. Ücret ${market.storeName} hesabından alınır, istediğin zaman oradan iptal edebilirsin.</p>`;
+  : `<ul class="items">${market.plans.map(p => `<li>${A.icon('mutlu')}<div><strong>${planName(p)}</strong><small>${p.yearly ? '1 yıl' : '1 ay'}, ${esc(p.price)}</small></div><button class="go" data-plan="${p.id}" id="plan-${p.id}">Satın al</button></li>`).join('')}</ul>
+    <p class="small">Abonelik, dönem bitmeden en az 24 saat önce iptal edilmezse kendiliğinden yenilenir. Ücret ${market.storeName} hesabından alınır, istediğin zaman oradan iptal edebilirsin.</p>`;
 const rank = () => { const l = K.levelOf(s), n = K.nextLevel(s); return `<div class="rank">${A.icon('yildiz')}<div><strong>${l.name}</strong><small>${l.n}. seviye${n ? `. ${n.name} için ${n.xp - s.vet.xp} puan kaldı` : ''}</small><i class="bar"><b style="width:${n ? (s.vet.xp - l.xp) / (n.xp - l.xp) * 100 : 100}%"></b></i></div></div>`; };
 const upHtml = n => n ? `<div class="up">${A.icon('yildiz')}<div><strong>Yeni unvan: ${K.LEVELS[n - 1].name}</strong><small>${K.unlocks(n).join(', ') || 'Harika gidiyorsun!'}</small></div></div>` : '';
 const leafPic = id => G ? `<img src="${G.plant(id)}" alt="">` : A.icon('saksi');
@@ -609,7 +609,8 @@ const VIEWS = {
       ${c.nick ? item('card', 'Hesabım', esc(c.nick), 'data-acc="home"') : c.ready ? item('card', 'Hesap aç', 'Kedin her cihazda seninle gelsin', 'data-acc="register"') : ''}
       ${item('mutlu', 'Ücretsiz ve Pro', pro ? 'Pro etkin' : 'Şu an ücretsiz sürümdesin', 'data-open="pro"')}${pwa.canInstall() ? item('phone', 'Uygulamayı kur', 'Ana ekrandan tek dokunuşla aç', 'data-open="install"') : ''}
       <li>${A.icon('ses')}<div><strong>Sesler</strong><small>${snd.enabled() ? 'Açık' : 'Kapalı'}</small></div><button class="go" id="sound" data-sound aria-pressed="${snd.enabled()}">${snd.enabled() ? 'Kapat' : 'Aç'}</button></li>
-      ${canBuzz ? `<li>${A.icon('phone')}<div><strong>Titreşim</strong><small>${buzzOn ? 'Açık' : 'Kapalı'}</small></div><button class="go" id="buzz" data-buzz aria-pressed="${buzzOn}">${buzzOn ? 'Kapat' : 'Aç'}</button></li>` : ''}</ul>
+      ${canBuzz ? `<li>${A.icon('phone')}<div><strong>Titreşim</strong><small>${buzzOn ? 'Açık' : 'Kapalı'}</small></div><button class="go" id="buzz" data-buzz aria-pressed="${buzzOn}">${buzzOn ? 'Kapat' : 'Aç'}</button></li>` : ''}
+      ${c.ready ? `<li>${A.icon('card')}<div><strong>Oyun istatistiği</strong><small>${store.shares() ? 'Açık, kedinin adı gönderilmez' : 'Kapalı'}</small></div><button class="go" id="share" data-share aria-pressed="${store.shares()}">${store.shares() ? 'Kapat' : 'Aç'}</button></li>` : ''}</ul>
       ${c.ready ? `<p class="small">${legal()}</p>` : ''}
       ${sure ? `<p class="note">${esc([s, ...s.den].map(k => k.name || 'Yumurta').join(', '))} ve tüm ilerlemen silinir. Emin misin?</p><button class="go" data-reset>Evet, sil</button> <button class="go" data-keep>Vazgeç</button>` : '<button class="link small" data-sure>Her şeyi silip baştan başla</button>'}${ota.surum ? `<p class="small">Sürüm ${ota.surum}</p>` : ''}`;
   },
@@ -632,23 +633,23 @@ const VIEWS = {
       <h3>İkisinde de var</h3><ul class="same"><li>Mama, su, oyuncaklar</li><li>Bakım ve banyo</li><li>Tedavi ve aşılar</li><li>Klinik, ${K.PATIENTS.length} hasta</li><li>Numaralar ve gösteri</li><li>Mini oyun, görevler</li><li>Dükkândaki her şey</li><li>Fotoğraf albümü</li><li>Hesap açma</li><li>Reklam yok</li></ul>
       <p>Pro altın ya da puan vermez, oyunu kolaylaştırmaz. Altın parayla satılmaz, oynayarak kazanılır. Pro biterse kedilerin yanında kalır.</p>`;
     const save = c.nick ? '' : '<p>Hesap açarsan Pro diğer cihazlarında da çalışır.</p><button class="go" data-acc="register">Hesap aç</button>';
-    if (store.isPro()) return head('Ücretsiz ve Pro') + noteHtml() + `<p><strong>Pro etkin.</strong> ${until >= 4102444800 ? 'Süresiz.' : `${mine ? 'Bu dönemin sonu' : 'Bitiş'}: ${new Date(until * 1000).toLocaleDateString('tr')}.`}</p>${list}${mine ? `${save}<p><button class="link" data-manage>Aboneliği yönet veya iptal et</button></p>` : ''}`;
+    if (store.isPro()) return head('Ücretsiz ve Pro') + noteHtml() + `<p><strong>Pro etkin.</strong> ${until >= 4102444800 ? 'Süresiz.' : `${mine ? 'Bu dönemin sonu' : 'Bitiş'}: ${new Date(until * 1000).toLocaleDateString('tr')}.`}</p>${list}${mine ? `${save}<p><button class="link" data-manage>Aboneliği yönet veya iptal et</button></p>` : ''}<p class="small">${legal()}</p>`;
     const top = head('Ücretsiz ve Pro') + noteHtml() + '<p><strong>Şu an ücretsiz sürümdesin.</strong> Oyunun neredeyse tamamı ücretsiz. Pro daha çok kedi, oda ve aksesuar ekler.</p>' + list;
     if (!c.ready) return top + (linking ? '<p role="status">Bağlanılıyor…</p>' : '<p class="note">Pro bilgisi için internet gerekiyor. Bağlantını kontrol et.</p><button class="go" data-online>Yeniden dene</button>') + (store.inApp ? `<p class="small">${legal()}</p>` : '');
-    if (store.inApp) return top + (market.onSale() ? `${buyList()}<p><button class="link" data-restore>Satın alımı geri yükle</button></p>` : '<p class="note">Pro çok yakında burada satışta olacak.</p>') + `<p class="small">${legal()}</p>`;
+    if (store.inApp) return top + (market.onSale() ? `${buyList()}<p><button class="link" data-restore>Satın alımı geri yükle</button></p>` : `<p class="note">${market.storeName} satışına şu an ulaşılamıyor. Biraz sonra yine dene.</p><button class="go" data-online>Yeniden dene</button>`) + `<p class="small">${legal()}</p>`;
     // Sitede satış yoktur; Pro uygulamadan alınır, hesapla her cihaza gelir.
     const shops = [['ios', 'App Store'], ['android', 'Google Play']].filter(([k]) => c.apps[k] && (store.platform === 'diger' || store.platform === k));
     return top + `<p class="note">Pro, VetEgg'in iPhone ve Android uygulamasından bir yetişkinle birlikte alınır. Uygulamada aynı hesaba girersen burada da açılır.</p>${shops.length ? `<p>${shops.map(([k, n]) => `<a class="go" href="${esc(c.apps[k])}" target="_blank" rel="noopener">${n}</a>`).join(' ')}</p>` : '<p>Uygulama çok yakında mağazalarda.</p>'}
       ${c.nick ? `<details><summary>Hediye kodum var</summary><form id="acc-redeem" class="acc">${field('code', 'Hediye kodu', 'autocomplete="off" autocapitalize="characters" maxlength="20"')}<button class="go">Kodu kullan</button></form></details>` : '<button class="go" data-acc="register">Hesap aç</button>'}`;
   },
-  adult: () => head('Bir yetişkin gerekiyor') + noteHtml() + `<p>Satın almayı bir yetişkin yapmalı. Devam etmek için işlemin sonucunu yaz.</p><form id="gate" class="acc"><label for="sum">${ask.a} × ${ask.b} kaç eder?</label><input id="sum" name="sum" inputmode="numeric" maxlength="4" autocomplete="off" required><button class="go">Devam et</button></form><button class="link" data-open="pro">Vazgeç</button>`,
+  adult: () => head('Bir yetişkin gerekiyor') + noteHtml() + `<p>${ask.why} Devam etmek için işlemin sonucunu yaz.</p><form id="gate" class="acc"><label for="sum">${ask.a} × ${ask.b} kaç eder?</label><input id="sum" name="sum" inputmode="numeric" maxlength="4" autocomplete="off" required><button class="go">Devam et</button></form><button class="link" data-open="${ask.back}">Vazgeç</button>`,
   install: () => head('Uygulamayı kur') + (pwa.hasPrompt() ? '<p>VetEgg ana ekranına eklenir, tam ekran açılır.</p><button class="go" data-install>Kur</button>'
     : store.platform === 'ios' ? `<ol class="plain"><li>Tarayıcının Paylaş düğmesine dokun.</li><li>“Ana Ekrana Ekle” seçeneğini bul.</li><li>“Ekle” düğmesine dokun.</li></ol>${store.cloud.nick ? '<p class="note">Kurulan uygulamada hesabına bir kez giriş yap, kedin gelsin.</p>' : `<p class="note">iPhone ve iPad'de kurulan uygulama yeni bir yumurtayla başlar. Kedini taşımak için önce hesap aç.</p>`}`
     : '<p>Tarayıcının menüsünü aç, “Uygulamayı yükle” veya “Ana ekrana ekle” seçeneğine dokun.</p>'),
   acc: () => {
     if (code) return head('Kurtarma kodun') + `<p>PIN'ini unutursan hesabını yalnızca bu kod açar. Bir kâğıda yaz ve sakla, bir daha gösterilmez.</p><p class="code">${code.match(/.{4}/g).join('-')}</p><button class="go" data-close>Yazdım</button>`;
     if (accTab === 'home') return head('Hesabım') + `<p>Takma ad: <strong>${esc(store.cloud.nick)}</strong></p>${noteHtml()}<p>Çıkış yapınca kedin bu cihazdan kalkar, hesabında durur.</p><button class="go" data-logout>Çıkış yap</button>
-      <h3>Hesabı sil</h3><p>Hesabın ve sunucudaki kaydın silinir. Kedin bu cihazda kalır.</p><form id="acc-delete" class="acc">${field('pin', 'PIN', PIN + ' autocomplete="current-password"')}<button class="go">Hesabı sil</button></form>`;
+      <h3>Hesabı sil</h3><p>Hesabın ve sunucudaki kaydın silinir. Kedin bu cihazda kalır.${store.isPro() && store.bought.until ? ` Pro aboneliği bundan etkilenmez, ${market.storeName} hesabından ayrıca iptal edilir. <button class="link" data-manage>Aboneliği yönet</button>` : ''}</p><form id="acc-delete" class="acc">${field('pin', 'PIN', PIN + ' autocomplete="current-password"')}<button class="go">Hesabı sil</button></form>`;
     const swap = s.phase === 'home' ? `<p class="small">Giriş yapınca bu cihazdaki ${esc(s.name)} silinir, yerine hesabındaki kedi gelir.</p>` : '';
     return { register: () => head('Hesap aç') + noteHtml() + `<form id="acc-register" class="acc">${field('nick', 'Takma ad', NICK)}${field('pin', '6 rakamlı PIN', PIN + ' autocomplete="new-password"')}<p class="small">Gerçek adını yazma, eğlenceli bir takma ad seç. Yalnızca takma adın, PIN'in ve oyun kaydın saklanır.</p><button class="go">Hesap aç</button></form><button class="link" data-acc="login">Zaten hesabım var</button>`,
       login: () => head('Giriş yap') + noteHtml() + `<form id="acc-login" class="acc">${field('nick', 'Takma ad', NICK)}${field('pin', 'PIN', PIN + ' autocomplete="current-password"')}${swap}<button class="go">Giriş yap</button></form><button class="link" data-acc="recover">PIN'imi unuttum</button>`,
@@ -683,7 +684,7 @@ function show(id, keep) {
   if (id === 'pro' && market.onSale() && market.plans === null) market.loadPlans().then(() => { if (open === 'pro') show('pro', true); });
 }
 // Satın alma: önce yetişkin sorusu, sonra mağazanın kendi penceresi.
-function gate(then) { ask = { a: 12 + Math.floor(Math.random() * 8), b: 3 + Math.floor(Math.random() * 7), then }; show('adult'); }
+function gate(then, why = 'Satın almayı bir yetişkin yapmalı.', back = 'pro') { ask = { why, back, a: 12 + Math.floor(Math.random() * 8), b: 3 + Math.floor(Math.random() * 7), then }; show('adult'); }
 async function trade(work, wait) {
   note = wait; show('pro', true); panel.scrollTop = 0; panel.querySelectorAll('.go, [data-restore]').forEach(b => { b.disabled = true; });
   const r = await work();
@@ -740,6 +741,7 @@ document.addEventListener('click', e => {
   else if ('auto' in d) { b.disabled = true; care.auto = true; G.auto(); }
   else if ('snap' in d) { if (!pressed || !e.detail) snapIt(); pressed = false; }
   else if ('online' in d) online();
+  else if ('yeni' in d) renew(!!d.yeni);
   else if ('swap' in d) swapShot(b);
   else if ('yard' in d) goYard();
   else if (d.invite) invite(d.invite);
@@ -755,6 +757,7 @@ document.addEventListener('click', e => {
   else if ('spots' in d) { s.place[G.tree === null ? 'yatay' : 'dik'] = {}; store.write(s); snd.swish(); arrangeRoom(); }
   else if ('tree' in d) { if (G.tree === null) arrangeRoom(); else if (G.putTree(!!d.tree)) arrangeRoom(); else tell('Yer kalmadı. Önce bir eşyayı kenara çek.'); }
   else if ('quit' in d) { const { quit } = care ?? {}; endCare(); quit?.(); }
+  else if ('share' in d) { const on = !store.shares(); store.share(on); if (!on) store.forgetDevice(); show('menu', true); }
   else if ('sound' in d) { snd.toggle(); snd.pop(); show('menu', true); }
   else if (d.do) { if (!G?.job) { close(); DO[d.do](); } }
   else if (d.teach) { if (!G?.job) { close(); teach(d.teach); } }
@@ -783,6 +786,7 @@ document.addEventListener('click', e => {
   else if (d.play) { close(); playWith(d.play); }
   else if (d.buy) { const r = E.buy(s, d.buy, K.levelOf(s).n); r.ok ? snd.coin() : snd.oops(); note = r.msg; store.write(s); update(); show('shop', true); }
   else if (d.vax) giveShot(d.vax);
+  else if (d.acc === 'register' && store.inApp) gate(() => { accTab = 'register'; show('acc'); }, 'Hesabı bir yetişkin açmalı.', 'menu');
   else if (d.acc) { accTab = d.acc; show('acc'); }
   else if (d.cat) { const r = E.switchCat(s, +d.cat, Date.now()); if (r.ok) swap(r); }
   else if ('newegg' in d) { const r = E.newEgg(s, Date.now(), store.isPro()); if (r.ok) swap(r); else { note = r.msg; show('cats', true); } }
@@ -799,13 +803,13 @@ document.addEventListener('click', e => {
   else if (d.treat) cureIt(d.treat);
   else if ('sure' in d) { sure = true; show('menu', true); panel.scrollTop = panel.scrollHeight; }
   else if ('keep' in d) { sure = false; show('menu', true); }
-  else if ('reset' in d) { close(); foto.clear(); s = E.newGame(Date.now()); saidUntil = moodUntil = 0; store.write(s); build(); }
+  else if ('reset' in d) { store.forgetDevice(); close(); foto.clear(); s = E.newGame(Date.now()); saidUntil = moodUntil = 0; store.write(s); build(); }
 });
 document.addEventListener('submit', e => {
   e.preventDefault();
   if (e.target.id === 'gate') {
     if (+$('sum').value === ask.a * ask.b) return ask.then();
-    const { then } = ask; gate(then); note = 'Yanlış oldu, bu soruyu dene.'; return show('adult', true);
+    const { then, why, back } = ask; gate(then, why, back); note = 'Yanlış oldu, bu soruyu dene.'; return show('adult', true);
   }
   if (e.target.id.startsWith('acc-')) return account(e.target);
   const r = E.nameCat(s, $('newname').value);
@@ -834,7 +838,7 @@ async function account(form) {
     p.textContent = r.msg; return;
   }
   if (act === 'redeem') { note = 'Pro açıldı. Tadını çıkar!'; build(); return show('pro', true); }
-  store.hit(s);
+  if (act === 'delete') store.forgetDevice(); else store.hit(s);
   if (act !== 'delete') market.check(true).then(proChanged); // telefondaki abonelik bu hesaba bağlansın
   if (act === 'login' || act === 'recover') { adopt(r.state); build(); }
   if (r.code) { code = r.code; show('acc'); }
@@ -884,6 +888,19 @@ async function openWorld() {
 }
 for (const e of ['pointerdown', 'keydown', 'touchend', 'click']) addEventListener(e, snd.unlock, { capture: true, passive: true });
 
+// İnen yeni sürüm: üst çubukta haber verir. Oyuncu bir işin ortasındayken çubuk gizlidir (style.css).
+function fresh(ok) {
+  if (!ok || $('yeni')) return;
+  const d = document.createElement('div'); d.id = 'yeni'; d.setAttribute('role', 'status'); d.innerHTML = '<strong>Yeni sürüm var</strong><button data-yeni="1">Güncelle</button><button data-yeni="" aria-label="Sonra">×</button>'; $('top').append(d);
+}
+async function renew(yes) {
+  const d = $('yeni'); if (!d) return; if (!yes) { snd.pop(300); return d.remove(); } // sonraki açılışta kendiliğinden geçilir
+  for (const b of d.querySelectorAll('button')) b.disabled = true; d.querySelector('strong').textContent = 'Güncelleniyor…'; snd.pop(620);
+  document.body.inert = true; // yeniden açılana kadar yeni bir işe başlanmasın
+  // Diğer cihazda daha yeni kayıt varsa sürümü unutulur; açılışta oradan gelir, eskisi üstüne yazılmaz.
+  store.write(s, false); await Promise.race([store.push(s).then(r => { if (r.state) store.forget(); }, () => 0), new Promise(ok => setTimeout(ok, 2500))]);
+  if (!await ota.apply()) { document.body.inert = false; d.querySelector('strong').textContent = 'Güncellenemedi, oyun bu sürümle sürüyor.'; setTimeout(() => d.remove(), 4000); }
+}
 // Geç yüklenen 3B oda, oyuncu bir işin ortasındayken araya girmez.
 function enter() { if (!late || visit || pal || game || open || care) return; G = late; late = null; build(); }
 
@@ -895,7 +912,7 @@ async function start(saved) {
   G = await Promise.race([world, new Promise(ok => setTimeout(ok, 4000, null))]);
   build();
   if (!G) world.then(w => { late = w; enter(); }); // yavaş bağlantıda oda sonradan 3B olur
-  ota.ready().then(ota.check);
+  ota.ready().then(() => ota.check()).then(fresh);
   market.init(proChanged);
   pwa.init(() => store.hit(s, { installed: true }));
   // Telefonda oda üst ve alt düğmelerin arkasına uzanır; ne kadar uzanacağını düğmelerin boyu belirler.
@@ -904,7 +921,7 @@ async function start(saved) {
   const line = () => s.vet ? [s.vet.queue.length, R.due(s, Date.now()), s.vet.rescue.baby && R.when(s.vet.rescue.baby, Date.now()), ...C.due(s, Date.now()), ...C.later(s, Date.now()).map(id => C.when(s.vet.care[id], Date.now()))].join() : ''; let was = '';
   setInterval(() => { const day = s.vet?.day, sig = () => open === 'garden' ? B.look(s, Date.now()).map(p => p && [p.dry, p.ripe, B.soon(p)].join()).join() : ''; tick(); if (open === 'garden' && sig() !== plotSig) { const first = !plotSig; plotSig = sig(); if (!first) show('garden', true); } else if (open !== 'garden') plotSig = ''; enter(); if (!G && --calmT < 0) { calmT = 35 + Math.random() * 20 | 0; if (s.phase === 'home' && !sign && !open && !visit && !game && !s.asleep && !s.ill) { const all = Object.keys(K.SIGNS), left = all.filter(id => !s.vet.signs[id]), from = left.length ? left : all; moment(from[Math.random() * from.length | 0]); moment(null); signEnd += 4000; } } update(); if ((open === 'clinic' && was !== line()) || (open === 'tasks' && day !== s.vet.day)) show(open, true); was = line(); if (++n % 5 === 0) store.write(s, false); }, 1000);
   addEventListener('pagehide', () => { store.write(s, false); leave(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { store.write(s, false); leave(); } else { sync(); market.check().then(proChanged); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { store.write(s, false); leave(); } else { sync(); ota.check().then(fresh); market.check().then(proChanged); } });
   setInterval(sync, 15000);
   online();
 }

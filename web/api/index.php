@@ -140,6 +140,13 @@ switch ($_GET['a'] ?? '') {
     q('INSERT INTO visits(day,device,views,source,platform) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE views=views+?', [date('Y-m-d'), $id, $open, $src, $pf, $open]);
     out(200, ['ok' => true]);
 
+  // Misafir "her şeyi sil" dediğinde ya da hesap silinince: bu cihazın ziyaret ve ilerleme kaydı da gider.
+  case 'forget':
+    if (!preg_match('/^[a-f0-9]{32}$/D', str('device'))) fail(400, 'Cihaz numarası geçersiz.');
+    limit('forget', 60, 3600); $id = hash_hmac('sha256', str('device'), cfg('secret'));
+    q('DELETE FROM visits WHERE device=?', [$id]); q('DELETE FROM devices WHERE id=?', [$id]);
+    out(200, ['ok' => true]);
+
   case 'register':
     $n = nick(); $p = newPin(); $s = save();
     limit('register', 60, 3600);
