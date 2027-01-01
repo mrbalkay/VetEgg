@@ -154,3 +154,11 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - 2B sürümde çekim yoktur, albüm açılır.
 - **Gerçek sesler:** Miyav, mırlama, hapşırık, yalanma ve çiğneme gerçek kedilerden; su içme, kum, tırmalama, oyuncak ve banyo gerçek kayıtlardan gelir (41 kayıt, hepsi CC0). Hepsi tek dosyada (`ses/ses-<iz>.mp3`, yaklaşık 600 KB), yerleri `sesler.js` içindedir. Aynı çeşit art arda çalmaz, yavru kedi daha ince ses çıkarır. Dosya inene kadar eski üretilen ses çalar.
 - **Ücretsiz ve Pro:** Menüde her zaman görünür. Ekran hangi sürümde olunduğunu söyler, farkı üç satırda (kedi, oda, aksesuar) gösterir, ikisinde de olanları ayrı sayar. Görünüm ekranında kilitli aksesuarda ya altın fiyatı ya "Pro" yazar.
+
+## Sürüm 14: balkon
+
+- **Sahne:** "Balkon" düğmesi kediyi fileli, çiçekli bir balkona çıkarır (`balkon.js`). Manzara cihazın saatine göre sabah, gündüz, akşam veya gecedir; gündüz kelebek, gece ateş böceği uçar. Kelebeğe dokununca kedi peşinden zıplar.
+- **Saksılar:** Üç saksı; kedi çimi (3 dakika), kedi nanesi (yarım saat), ayçiçeği (3 saat). Her bitki üç sulama ister, gerçek saatle büyür. Susuz kalan bitki solmaz, bekler. Parmak saksıda basılı tutulunca sulanır.
+- **Hasat:** Kedi çimi kemirir, büyük kedi naneye yuvarlanır (yavru umursamaz), ayçiçeği çekirdeğine kuş gelir. Çim günde en çok beş kez altın verir.
+- **Bitki defteri:** Her gün bir bitki gelir, çocuk kediye güvenli mi zararlı mı karar verir. Yanlış cevapta ceza yoktur, doğrusu anlatılır. 12 bitki, bilgiler ASPCA listesiyle uyumludur.
+- **Kayıt:** `vet.garden = { pots, book, day, kept, cut }`, kediler arasında ortaktır. Herkese açıktır, Pro istemez. 3B yoksa aynı işler panelden yapılır.
