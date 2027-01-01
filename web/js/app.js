@@ -2,6 +2,7 @@ import * as E from './engine.js';
 import * as K from './klinik.js';
 import { rain, BAD } from './oyun.js';
 import * as A from './art.js';
+import * as foto from './foto.js';
 import * as store from './store.js';
 import * as pwa from './pwa.js';
 import * as market from './market.js';
@@ -65,7 +66,7 @@ function need() {
   const i = v.tasks.findIndex((_, k) => !v.got[k] && !K.waiting(s, k));
   if (i < 0 && fit && next) return lesson;
   if (i < 0 && G && fit && E.learned(s).length > 1 && s.showBest < E.SHOW) return ['Herkes gösteriyi bekliyor!', 'Numaralar', 'data-open="tricks"'];
-  const tip = G ? Math.floor(Date.now() / 12000) % 4 : 0; if (tip === 1) return [s.fav ? `${n} ${E.SPOTS[E.favOf(s)]} okşanınca çok mutlu olur.` : `${n} en çok nerede okşanmayı seviyor? Yavaşça okşa, bul!`]; if (tip === 2 && !Object.keys({ ...s.place.dik, ...s.place.yatay }).length) return ['Eşyaların yerini değiştirebilirsin.', 'Odayı düzenle', 'data-arrange']; if (tip === 3) return ['Yere dokun, yanına gelsin. Odadaki eşyalara da dokunabilirsin.'];
+  const tip = G ? Math.floor(Date.now() / 12000) % 4 : 0; if (tip === 1) return [s.fav ? `${n} ${E.SPOTS[E.favOf(s)]} okşanınca çok mutlu olur.` : `${n} en çok nerede okşanmayı seviyor? Yavaşça okşa, bul!`]; if (tip === 2 && !Object.keys({ ...s.place.dik, ...s.place.yatay }).length) return ['Eşyaların yerini değiştirebilirsin.', 'Odayı düzenle', 'data-arrange']; if (tip === 3 && Object.keys(v.photos).length < 3) return ['Mor düğmeyle fotoğraf çek, albümünü doldur!', 'Albüm', 'data-open="photos"']; if (tip === 3) return ['Yere dokun, yanına gelsin. Odadaki eşyalara da dokunabilirsin.'];
   return i < 0 ? [`${n} halinden memnun.`] : [`${n} halinden memnun. Sıradaki görev: ${K.TASKS[v.tasks[i][0]].name.toLocaleLowerCase('tr')}.`, 'Görevler', 'data-open="tasks"'];
 }
 
@@ -99,7 +100,7 @@ function build() {
   } else {
     ui.innerHTML = `${G ? '' : A.room() + '<div id="home2"></div>'}<div id="say"><span id="said" role="status"></span><button id="hint" hidden></button></div><button id="pet" aria-label="Kediyi sev"></button><button id="tray" aria-label="Kum kabını temizle" data-do="clean"></button>`;
     $('dock').innerHTML = DOCK.map(([id, i, t]) => `<button data-do="${id}" id="do-${id}">${A.icon(i)}<span>${t}</span></button>`).join('')
-      + `<div id="desk">${DESK.map(([id, i, t]) => `<button ${id === 'rain' ? 'data-rain' : `data-open="${id}"`} id="to-${id}">${A.icon(i)}<span>${t}</span><b></b></button>`).join('')}</div><div id="care" hidden></div>`;
+      + `<div id="desk">${DESK.map(([id, i, t]) => `<button ${id === 'rain' ? 'data-rain' : `data-open="${id}"`} id="to-${id}">${A.icon(i)}<span>${t}</span><b></b></button>`).join('')}</div><div id="snap">${G ? `<button id="cam" data-snap aria-label="Fotoğraf çek">${A.icon('kamera')}</button>` : ''}</div><div id="care" hidden></div>`;
     $('stats').innerHTML = Object.entries(E.STATS).map(([k, t]) => `<div class="stat" id="st-${k}">${A.icon(k)}${t}<i role="meter" aria-label="${t}" aria-valuemin="0" aria-valuemax="100"><b></b></i></div>`).join('') + '<p id="case"></p>';
     $('card').innerHTML = `${A.icon('card')}<span>Sağlık kartı</span>`; $('card').setAttribute('aria-label', 'Sağlık kartı');
     $('menu').innerHTML = A.icon('menu');
@@ -121,6 +122,7 @@ function update() {
     $('shop').dataset.n = s.coins; $('shop').innerHTML = `${A.icon('coin')}<span>${s.coins}</span>${A.icon('shop')}`;
     $('shop').setAttribute('aria-label', `Dükkân, ${s.coins} altının var`);
   }
+  const now = G?.doing; $('cam')?.classList.toggle('new', !!K.SHOTS[now] && !v.photos[now]);
   $('card').classList.toggle('due', !!E.vaccineDue(s));
   $('do-exam').classList.toggle('due', !!s.ill); $('do-clean').classList.toggle('due', E.smelly(s)); $('do-care').classList.toggle('due', s.plaque >= 65 || s.claws >= 75 || s.tangle > 7 || (s.mud >= E.MUDDY && !s.ill));
   for (const k in E.STATS) {
@@ -167,6 +169,18 @@ function endCare() {
   if (!care) return; care = null; onCall = null; $('crowd')?.remove(); $('call')?.remove(); G?.arrange(false); G?.cancel(); document.body.classList.remove('busy'); const box = $('care'); if (box) box.hidden = true;
   for (const b of bars()) b.disabled = false;
 }
+// Fotoğraf: oyun durmaz, o an çekilir. Yeni an albüme kendiliğinden girer, eskisi istenirse değişir.
+let shot = null, shotT = 0, big = '';
+function snapIt() {
+  if (!G || visit || care?.arrange || s.phase !== 'home' || Date.now() - shotT < 700) return; shotT = Date.now(); const { id, url } = G.photo(), box = $('snap');
+  if (id === 'gizli') { snd.pop(300); say(`${s.name} kum kabında yalnız kalmak ister. Biraz sonra çekelim.`, 4000); return update(); }
+  if (!url) return; snd.shutter(); buzz(25); const r = K.snap(s, id, shotT), k = K.SHOTS[id], f = document.createElement('i'); f.id = 'flash'; scene.append(f); setTimeout(() => f.remove(), 450);
+  shot = { id, url }; if (r.fresh) { save(id, url); if (r.up) rise(r.up); fx('coin', `+${r.coins}${A.icon('coin')}`); setTimeout(r.page < 0 ? snd.coin : snd.win, 350); if (r.page >= 0) G.sparkle(); }
+  box.querySelector('.polaroid')?.remove(); const p = document.createElement('div'); p.className = 'polaroid'; p.innerHTML = `<img alt="" src="${url}"><strong>${k.name}</strong>${r.fresh ? `<small role="status">${r.all ? 'Albüm tamam! Sen bir ustasın!' : r.page < 0 ? 'Albüme eklendi!' : 'Sayfa tamamlandı!'}</small>` : '<button data-swap>Albüme koy</button>'}`; box.append(p); setTimeout(() => p.remove(), r.fresh ? 4200 : 5500); update();
+}
+function save(id, url, old) { if (old) foto.drop(foto.key(id, old)); foto.put(foto.key(id, s.vet.photos[id]), url); store.write(s); }
+function swapShot(b) { if (!shot) return; const old = s.vet.photos[shot.id]; K.snap(s, shot.id, Date.now(), true); save(shot.id, shot.url, old); snd.pop(700); const t = document.createElement('small'); t.textContent = 'Albüme kondu!'; b.replaceWith(t); }
+async function fillPhotos() { for (const i of panel.querySelectorAll('img[data-img]')) { const u = await foto.get(i.dataset.img); if (!i.isConnected) return; if (u) i.src = u; else { const d = document.createElement('span'); d.className = 'gone'; d.textContent = 'Fotoğraf çekildiği cihazda'; i.replaceWith(d); } } }
 // Odayı düzenle: eşyalar parmakla sürüklenir, yerleri kayda geçer.
 function arrangeRoom() {
   if (!G || visit || s.phase !== 'home') return; if (open) close(); endCare(); sign = null; care = { arrange: true }; const box = $('care'), tree = G.tree;
@@ -340,7 +354,7 @@ const VIEWS = {
   shop: () => {
     const n = K.levelOf(s).n, item = ([id, i]) => row(id, i, (i.from ?? 1) > n ? `${i.from}. seviyede açılır` : i.note ? `${i.note}. Sende: ${s.pantry[id]}` : i.mutlu ? `Mutluluk +${i.mutlu}` : i.look ? 'Kedin takar' : 'Odaya konur', s.toys.includes(id) || s.extras.includes(id) ? '<strong>Alındı</strong>' : `<button class="go" data-buy="${id}" id="buy-${id}" ${s.coins < i.price || (i.from ?? 1) > n ? 'disabled' : ''}>${i.price}${A.icon('coin')}</button>`);
     const part = (t, list) => `<h3>${t}</h3><ul class="items">${Object.entries(list).filter(([, i]) => i.price).map(item).join('')}</ul>`, only = k => Object.fromEntries(Object.entries(E.EXTRAS).filter(([, i]) => i[k]));
-    return head('Dükkân') + `<p>${s.coins} altının var. Hastaları iyileştirerek ve kedine bakarak kazanırsın.</p>${noteHtml()}${part('Oda eşyaları', only('home'))}${part('Aksesuar', only('look'))}${part('Oyuncak', E.TOYS)}${part('Mama', E.FOODS)}`;
+    return head('Dükkân') + `<p>${s.coins} altının var. Hastaları iyileştirerek ve kedine bakarak kazanırsın. Buradaki her şey altınla alınır, gerçek para gerekmez.</p>${noteHtml()}${part('Oda eşyaları', only('home'))}${part('Aksesuar', only('look'))}${part('Oyuncak', E.TOYS)}${part('Mama', E.FOODS)}`;
   },
   clinic: () => {
     const v = s.vet, mins = Math.max(1, Math.ceil((v.next - Date.now()) / 6e4));
@@ -368,6 +382,11 @@ const VIEWS = {
     const a = asked, g = K.SIGNS[a.id], w = a.won, n = Object.keys(s.vet.signs).length; if (!w) return head('Kedin ne anlatıyor?') + `<div class="patient">${catArt('normal')}</div><p><strong>${esc(s.name)}</strong> ${g.sees}. Sence ne demek istiyor?</p>${a.off.length ? '<p class="note" role="status">Bu değil. Bir daha düşün!</p>' : ''}<div class="means">${a.list.map((t, i) => `<button class="go plain-go" data-mean="${i}" ${a.off.includes(i) ? 'disabled' : ''}>${t}</button>`).join('')}</div>`;
     return head(g.name) + `<div class="patient">${catArt('happy')}</div><p class="big">Doğru!</p><p>"${g.means}"</p><p class="note">${g.tip}</p>${w.all ? '<p><strong>Kedi dilinin on sayfasını da açtın!</strong></p>' : ''}<p>${w.coins} altın ve ${w.xp} deneyim kazandın. Kedi dili: ${n} / ${Object.keys(K.SIGNS).length}</p>${upHtml(w.up)}<div class="pair"><button class="go" data-close>Tamam</button><button class="go plain-go" data-open="signs">Sayfalar</button></div>`;
   },
+  photos: () => {
+    const c = s.vet.photos, n = Object.keys(c).length, all = Object.keys(K.SHOTS).length;
+    return head('Fotoğraf albümü') + `<p>${n} / ${all} an yakalandı.${G ? ' Mor düğmeye bas, kedini tam o anda çek.' : n ? '' : ' Fotoğraf çekmek için 3B oda gerekir.'} Dolan her sayfa 25 altın verir.</p>${K.PAGES.map((t, i) => { const list = Object.entries(K.SHOTS).filter(([, x]) => x.page === i); return `<h3>${t} <small>${K.onPage(s, i)} / ${list.length}</small></h3><ul class="photos">${list.map(([id, x]) => c[id] ? `<li><button data-photo="${id}" id="p-${id}"><img alt="" data-img="${foto.key(id, c[id])}"><strong>${x.name}</strong></button></li>` : `<li class="off">${A.icon('kamera')}<small>${x.hint}</small></li>`).join('')}</ul>`; }).join('')}<p class="small">Fotoğraflar yalnızca bu cihazda durur, hiçbir yere gönderilmez.</p>`;
+  },
+  photo: () => { const p = s.vet.photos[big], k = K.SHOTS[big]; return head(k.name) + `<figure class="bigshot"><img alt="${esc(p.n)}: ${k.name}" data-img="${foto.key(big, p)}"><figcaption>${esc(p.n)}<small>${p.y}, ${p.d}. gün</small></figcaption></figure><button class="go" data-open="photos">Albüme dön</button>`; },
   signs: () => {
     const c = s.vet.signs, all = Object.entries(K.SIGNS).sort((a, b) => !!c[b[0]] - !!c[a[0]]);
     return head('Kedi dili') + `<p>${Object.keys(c).length} / ${all.length} sayfa açıldı. Kedini izle. Bir hareket yapınca ne anlattığını bul.</p><ul class="items cases">${all.map(([id, g]) => c[id] ? `<li>${A.icon('mutlu')}<div><strong>${g.name}</strong><small><b>Diyor ki:</b> ${g.means}</small><small>${g.tip}</small></div></li>` : `<li class="off">${A.icon('mutlu')}<div><strong>?</strong><small>${id === 'yeter' ? 'İpucu: uzun uzun okşayınca ne yapıyor?' : id === 'tirmala' ? 'İpucu: tırmalama yerine dokun' : 'Henüz görmedin'}</small></div></li>`).join('')}</ul>`;
@@ -383,9 +402,9 @@ const VIEWS = {
   }).join('')}</ul><p class="small">VetEgg bir oyundur. Gerçek bir hayvan hastaysa onu mutlaka bir veterinere götürün.</p>`,
   menu: () => {
     const c = store.cloud, pro = store.isPro(), item = (i, t, d, a) => `<li>${A.icon(i)}<div><strong>${t}</strong><small>${d}</small></div><button class="go" ${a}>Aç</button></li>`;
-    return head('Menü') + `<ul class="items">${item('egg', 'Kedilerim', `${s.den.length + 1} kedi`, 'data-open="cats"')}${item('mutlu', 'Kedi dili', `${Object.keys(s.vet.signs).length} / ${Object.keys(K.SIGNS).length} sayfa`, 'data-open="signs"')}${G && !visit && s.phase === 'home' ? item('minder', 'Odayı düzenle', 'Eşyaların yerini değiştir', 'data-arrange') : ''}${item('papyon', 'Görünüm', 'Oda ve aksesuar', 'data-open="look"')}
+    return head('Menü') + `<ul class="items">${item('egg', 'Kedilerim', `${s.den.length + 1} kedi`, 'data-open="cats"')}${item('mutlu', 'Kedi dili', `${Object.keys(s.vet.signs).length} / ${Object.keys(K.SIGNS).length} sayfa`, 'data-open="signs"')}${item('kamera', 'Fotoğraf albümü', `${Object.keys(s.vet.photos).length} / ${Object.keys(K.SHOTS).length} an`, 'data-open="photos"')}${G && !visit && s.phase === 'home' ? item('minder', 'Odayı düzenle', 'Eşyaların yerini değiştir', 'data-arrange') : ''}${item('papyon', 'Görünüm', 'Oda ve aksesuar', 'data-open="look"')}
       ${c.nick ? item('card', 'Hesabım', esc(c.nick), 'data-acc="home"') : c.ready ? item('card', 'Hesap aç', 'Kedin her cihazda seninle gelsin', 'data-acc="register"') : ''}
-      ${c.ready || pro ? item('mutlu', 'VetEgg Pro', pro ? 'Etkin' : 'Daha çok kedi, yeni odalar', 'data-open="pro"') : ''}${pwa.canInstall() ? item('phone', 'Uygulamayı kur', 'Ana ekrandan tek dokunuşla aç', 'data-open="install"') : ''}
+      ${item('mutlu', 'Ücretsiz ve Pro', pro ? 'Pro etkin' : 'Şu an ücretsiz sürümdesin', 'data-open="pro"')}${pwa.canInstall() ? item('phone', 'Uygulamayı kur', 'Ana ekrandan tek dokunuşla aç', 'data-open="install"') : ''}
       <li>${A.icon('ses')}<div><strong>Sesler</strong><small>${snd.enabled() ? 'Açık' : 'Kapalı'}</small></div><button class="go" id="sound" data-sound aria-pressed="${snd.enabled()}">${snd.enabled() ? 'Kapat' : 'Aç'}</button></li>
       ${canBuzz ? `<li>${A.icon('phone')}<div><strong>Titreşim</strong><small>${buzzOn ? 'Açık' : 'Kapalı'}</small></div><button class="go" id="buzz" data-buzz aria-pressed="${buzzOn}">${buzzOn ? 'Kapat' : 'Aç'}</button></li>` : ''}</ul>
       ${c.ready ? `<p class="small">${legal()}</p>` : ''}
@@ -395,19 +414,24 @@ const VIEWS = {
     const pro = store.isPro(), full = s.den.length + 1 >= E.CATS.pro;
     const one = (k, btn) => `<li class="cat">${k.phase === 'egg' ? A.icon('egg') : picture({ coat: k.coat, stage: E.stageOf(k).id, mood: k.ill ? 'sick' : 'happy', ill: k.ill, look: E.lookOf(k, pro) })}<div><strong>${esc(k.name || 'Yumurta')}</strong><small>${k.phase === 'home' ? `${E.stageOf(k).name}, ${E.dayOf(k)}. gün` : 'Çıkmayı bekliyor'}</small></div>${btn}</li>`;
     return head('Kedilerim') + noteHtml() + `<ul class="items">${one(s, '<strong>Yanında</strong>')}${s.den.map((k, i) => one(k, `<button class="go" data-cat="${i}">Yanına git</button>`)).join('')}</ul>
-      <p>${full ? 'Evin doldu, en fazla 4 kedin olabilir.' : pro ? 'Altınların ve eşyaların tüm kedilerin için ortak.' : 'Pro ile 4 kediye kadar yumurta açabilirsin.'}</p>${full || s.phase !== 'home' ? '' : pro ? '<button class="go" data-newegg>Yeni yumurta al</button>' : store.cloud.ready ? '<button class="go" data-open="pro">Pro nedir?</button>' : ''}`;
+      <p>${full ? 'Evin doldu, en fazla 4 kedin olabilir.' : pro ? 'Altınların ve eşyaların tüm kedilerin için ortak.' : s.den.length ? 'Kedilerin yanında kalır. Yeni yumurta almak için Pro gerekir.' : 'Ücretsiz sürümde 1 kedin olur. Pro ile 4 kediye kadar yeni yumurta alabilirsin.'}</p>${full || s.phase !== 'home' ? '' : pro ? '<button class="go" data-newegg>Yeni yumurta al</button>' : '<button class="go" data-open="pro">Pro nedir?</button>'}`;
   },
   look: () => {
-    const pro = store.isPro(), opt = (kind, id, name, on, locked) => `<button data-${kind}="${id}" id="${kind}-${id}" aria-pressed="${on}">${name}${locked ? '<small>Pro</small>' : E.EXTRAS[id] && !s.extras.includes(id) ? '<small>Dükkânda</small>' : ''}</button>`;
+    const pro = store.isPro(), opt = (kind, id, name, on, locked) => `<button data-${kind}="${id}" id="${kind}-${id}" aria-pressed="${on}">${name}${locked ? '<small>Pro</small>' : E.EXTRAS[id] && !s.extras.includes(id) ? `<small>${E.EXTRAS[id].price} altın</small>` : ''}</button>`;
     return head('Görünüm') + noteHtml() + `<div class="patient">${catArt('happy')}</div><h3>Aksesuar</h3><div class="choices">${opt('look', '', 'Yok', !E.lookOf(s, pro))}${Object.entries(E.LOOKS).map(([id, l]) => opt('look', id, l.name, E.lookOf(s, pro) === id, l.pro && !pro)).join('')}</div>
-      <h3>Oda</h3><div class="choices">${Object.entries(E.THEMES).map(([id, l]) => opt('theme', id, l.name, E.themeOf(s, pro) === id, l.pro && !pro)).join('')}</div>`;
+      <h3>Oda</h3><div class="choices">${Object.entries(E.THEMES).map(([id, l]) => opt('theme', id, l.name, E.themeOf(s, pro) === id, l.pro && !pro)).join('')}</div>${pro ? '' : '<p>Altın yazanları dükkândan oyundaki altınlarınla alırsın. Pro yazanlar VetEgg Pro ile açılır.</p><button class="link" data-open="pro">Ücretsiz ve Pro farkı</button>'}`;
   },
   pro: () => {
     const c = store.cloud, until = store.proUntil(), mine = store.bought.until * 1000 > Date.now();
-    const list = '<ul class="plain"><li>4 kediye kadar yeni yumurta</li><li>Deniz ve orman odaları</li><li>Papyon ve çiçekli taç</li></ul><p>Mama, bakım ve tedavi her zaman ücretsizdir.</p>';
+    const names = (o, f) => Object.values(o).filter(f).map(x => x.name).join(', '), row = (t, a, b) => `<tr><th scope="row">${t}</th><td>${a}</td><td>${b}</td></tr>`;
+    const list = `<table class="plans"><thead><tr><td></td><th scope="col">Ücretsiz</th><th scope="col">Pro</th></tr></thead><tbody>
+      ${row('Kedi', `${E.CATS.free} kedi`, `${E.CATS.pro} kediye kadar`)}${row('Oda', names(E.THEMES, x => !x.pro), names(E.THEMES, () => true))}${row('Aksesuar', `${names(E.LOOKS, x => !x.pro)}`, `Onlar ve ${names(E.LOOKS, x => x.pro)}`)}</tbody></table>
+      <h3>İkisinde de var</h3><ul class="same"><li>Mama, su, oyuncaklar</li><li>Bakım ve banyo</li><li>Tedavi ve aşılar</li><li>Klinik, ${K.PATIENTS.length} hasta</li><li>Numaralar ve gösteri</li><li>Mini oyun, görevler</li><li>Dükkândaki her şey</li><li>Fotoğraf albümü</li><li>Hesap açma</li><li>Reklam yok</li></ul>
+      <p>Pro altın ya da puan vermez, oyunu kolaylaştırmaz. Altın parayla satılmaz, oynayarak kazanılır. Pro biterse kedilerin yanında kalır.</p>`;
     const save = c.nick ? '' : '<p>Hesap açarsan Pro diğer cihazlarında da çalışır.</p><button class="go" data-acc="register">Hesap aç</button>';
-    if (store.isPro()) return head('VetEgg Pro') + noteHtml() + `<p>Pro etkin. ${until >= 4102444800 ? 'Süresiz.' : `${mine ? 'Bu dönemin sonu' : 'Bitiş'}: ${new Date(until * 1000).toLocaleDateString('tr')}.`}</p>${list}${mine ? `${save}<p><button class="link" data-manage>Aboneliği yönet veya iptal et</button></p>` : ''}`;
-    const top = head('VetEgg Pro') + noteHtml() + list;
+    if (store.isPro()) return head('Ücretsiz ve Pro') + noteHtml() + `<p><strong>Pro etkin.</strong> ${until >= 4102444800 ? 'Süresiz.' : `${mine ? 'Bu dönemin sonu' : 'Bitiş'}: ${new Date(until * 1000).toLocaleDateString('tr')}.`}</p>${list}${mine ? `${save}<p><button class="link" data-manage>Aboneliği yönet veya iptal et</button></p>` : ''}`;
+    const top = head('Ücretsiz ve Pro') + noteHtml() + '<p><strong>Şu an ücretsiz sürümdesin.</strong> Oyunun neredeyse tamamı ücretsiz. Pro daha çok kedi, oda ve aksesuar ekler.</p>' + list;
+    if (!c.ready) return top + (linking ? '<p role="status">Bağlanılıyor…</p>' : '<p class="note">Pro bilgisi için internet gerekiyor. Bağlantını kontrol et.</p><button class="go" data-online>Yeniden dene</button>') + (store.inApp ? `<p class="small">${legal()}</p>` : '');
     if (store.inApp) return top + (market.onSale() ? `${buyList()}<p><button class="link" data-restore>Satın alımı geri yükle</button></p>` : '<p class="note">Pro çok yakında burada satışta olacak.</p>') + `<p class="small">${legal()}</p>`;
     // Sitede satış yoktur; Pro uygulamadan alınır, hesapla her cihaza gelir.
     const shops = [['ios', 'App Store'], ['android', 'Google Play']].filter(([k]) => c.apps[k] && (store.platform === 'diger' || store.platform === k));
@@ -448,6 +472,7 @@ function show(id, keep) {
   open = id;
   const f = document.activeElement?.id, top = panel.scrollTop;
   panel.innerHTML = VIEWS[id]();
+  if (id === 'photos' || id === 'photo') fillPhotos();
   if (!panel.open) panel.showModal();
   G?.pause(true);
   if (f && panel.contains($(f))) $(f).focus({ preventScroll: true });
@@ -457,13 +482,21 @@ function show(id, keep) {
 // Satın alma: önce yetişkin sorusu, sonra mağazanın kendi penceresi.
 function gate(then) { ask = { a: 12 + Math.floor(Math.random() * 8), b: 3 + Math.floor(Math.random() * 7), then }; show('adult'); }
 async function trade(work, wait) {
-  note = wait; show('pro', true); panel.querySelectorAll('.go, [data-restore]').forEach(b => { b.disabled = true; });
+  note = wait; show('pro', true); panel.scrollTop = 0; panel.querySelectorAll('.go, [data-restore]').forEach(b => { b.disabled = true; });
   const r = await work();
   note = r.msg; if (r.ok) build();
-  if (open === 'pro') show('pro', true); else if (r.msg) say(r.msg, 6000);
+  if (open === 'pro') { show('pro', true); if (r.msg) panel.scrollTop = 0; } else if (r.msg) say(r.msg, 6000);
 }
 // Pro mağazadan sonradan açılır veya biterse ekranı yeniler.
-function proChanged() { if (s.phase === 'home') { document.body.dataset.theme = E.themeOf(s, store.isPro()); update(); } if (open === 'pro') show('pro', true); }
+function proChanged() { if (s.phase === 'home') { document.body.dataset.theme = E.themeOf(s, store.isPro()); update(); } if (open === 'pro' && (store.isPro() || !panel.querySelector('#acc-redeem input')?.value)) show('pro', true); } // yazılan kod silinmesin
+// Sunucuya bağlanır. Açılışta ve Pro ekranındaki "Yeniden dene" ile çalışır.
+let linking = false;
+async function online() {
+  if (linking) return; linking = true; if (open === 'pro') show('pro', true);
+  const ok = await store.connect(); linking = false;
+  if (ok) { store.hit(s, { open: true }); await sync(); await market.check(); }
+  proChanged(); if (ok && s.phase === 'egg') build();
+}
 const close = () => panel.open && panel.close();
 panel.addEventListener('close', () => { if (panel.open) return; G?.pause(game ? 'dur' : false); open = null; result = null; code = ''; if (hold) { hold = false; return; } if (visit) return goHome(); E.endExam(s); store.write(s, false); update(); });
 // Kediye dokunan parmağın tıklaması yeni açılan soruya düşmesin.
@@ -489,6 +522,9 @@ function step(r) {
   if (r.done) { snd.win(); if (r.coins) snd.coin(); result = r; note = ''; say(r.msg); store.write(s); update(); show('exam'); }
   else { r.ok ? snd.pop(600) : snd.oops(); buzz(r.ok ? 20 : [30, 40, 30]); note = r.msg; show('exam', true); panel.scrollTop = 0; }
 }
+// Kediyi okşayan parmak ekrandayken ikinci parmak tıklama üretmez; makine bu yüzden basınca çeker.
+let pressed = false;
+document.addEventListener('pointerdown', e => { if (e.button || !e.target.closest('[data-snap]')) return; pressed = true; snapIt(); });
 document.addEventListener('click', e => {
   const st = e.target.closest('.stat'); if (st && s.phase === 'home') { const k = st.id.slice(3); say(`${E.STATS[k]}: %${Math.round(s.stats[k])}`, 2000); return update(); }
   const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -497,6 +533,10 @@ document.addEventListener('click', e => {
   if (b.id === 'egg') warmUp();
   else if (b.id === 'pet') love();
   else if ('auto' in d) { b.disabled = true; care.auto = true; G.auto(); }
+  else if ('snap' in d) { if (!pressed || !e.detail) snapIt(); pressed = false; }
+  else if ('online' in d) online();
+  else if ('swap' in d) swapShot(b);
+  else if (d.photo) { big = d.photo; show('photo'); }
   else if ('arrange' in d) arrangeRoom();
   else if ('spots' in d) { s.place[G.tree === null ? 'yatay' : 'dik'] = {}; store.write(s); snd.swish(); arrangeRoom(); }
   else if ('tree' in d) { if (G.tree === null) arrangeRoom(); else if (G.putTree(!!d.tree)) arrangeRoom(); else tell('Yer kalmadı. Önce bir eşyayı kenara çek.'); }
@@ -535,7 +575,7 @@ document.addEventListener('click', e => {
   else if (d.treat) cureIt(d.treat);
   else if ('sure' in d) { sure = true; show('menu', true); panel.scrollTop = panel.scrollHeight; }
   else if ('keep' in d) { sure = false; show('menu', true); }
-  else if ('reset' in d) { close(); s = E.newGame(Date.now()); saidUntil = moodUntil = 0; store.write(s); build(); }
+  else if ('reset' in d) { close(); foto.clear(); s = E.newGame(Date.now()); saidUntil = moodUntil = 0; store.write(s); build(); }
 });
 document.addEventListener('submit', e => {
   e.preventDefault();
@@ -639,7 +679,7 @@ async function start(saved) {
   addEventListener('pagehide', () => { store.write(s, false); leave(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { store.write(s, false); leave(); } else { sync(); market.check().then(proChanged); } });
   setInterval(sync, 15000);
-  store.connect().then(async ok => { if (!ok) return; store.hit(s, { open: true }); await sync(); await market.check(); document.body.dataset.theme = E.themeOf(s, store.isPro()); if (s.phase === 'egg') build(); });
+  online();
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => s);

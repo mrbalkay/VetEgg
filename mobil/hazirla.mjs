@@ -13,7 +13,7 @@ const kabuk = createHash('sha256').update(JSON.stringify([json('package.json').d
 const no = Number(process.env.DERLEME_NO || 0); // 0: bilgisayarda derlendi, OTA kapalı
 if (!Number.isInteger(no) || no < 0) throw new Error('DERLEME_NO tam sayı olmalı.');
 rmSync(at('www'), { recursive: true, force: true }); mkdirSync(at('www'));
-for (const f of ['css', 'js', 'fonts', 'icons']) cpSync(at('../web/' + f), at('www/' + f), { recursive: true });
+for (const f of ['css', 'js', 'fonts', 'icons', 'ses']) cpSync(at('../web/' + f), at('www/' + f), { recursive: true });
 cpSync(at('node_modules/@capacitor/core/dist/capacitor.js'), at('www/js/capacitor.js'));
 const html = readFileSync(at('../web/index.html'), 'utf8').replace(/<link rel="manifest"[^>]*>\n/, '');
 const mark = '<script type="module" src="js/app.js"></script>';

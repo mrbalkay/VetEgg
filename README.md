@@ -89,7 +89,7 @@ Site Cloudflare gibi bir vekil arkasındaysa nginx `real_ip` ayarını yap; yoks
 npm test
 ```
 
-3B sahne `web/js/stage3d.js` (oda, aletler, bakım hareketleri), `cat3d.js` (kedi ve tüyler) ve `sound.js` (kodla üretilen sesler) içindedir. Ses ve model dosyası yoktur. Ekran kartı 3B'yi desteklemezse çizimli oda açılır; denemek için adrese `?2b` ekle.
+3B sahne `web/js/stage3d.js` (oda, aletler, bakım hareketleri), `cat3d.js` (kedi ve tüyler) ve `sound.js` (sesler) içindedir. Kedi, mama, su ve kum sesleri gerçek kayıttır: `web/ses/`, kaynakları `web/ses/KAYNAKLAR.md`, hazırlayan betik `araclar/ses.py`. Model dosyası yoktur. Ekran kartı 3B'yi desteklemezse çizimli oda açılır; denemek için adrese `?2b` ekle.
 
 `web/js/three.js`, three.js 0.188 (MIT) sürümünün yalnızca kullanılan sınıflarıdır. Yeni bir sınıf gerekirse aşağıdaki listeye ekleyip boş bir klasörde yeniden üret:
 

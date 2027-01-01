@@ -264,7 +264,7 @@ export function createStage(host, hooks) {
     if (phase === 'egg') { paintEgg(next.warmth); if (cat) { cat.dispose(); cat = null; } blob.visible = true; return; }
     if ((loo || scr || mom) && (next.clinic || next.asleep || phase !== 'home')) endLoo();
     stage = phase === 'naming' ? 'yavru' : next.stage; const key = next.coat + stage;
-    if (!cat || cat.key !== key) { endLoo(); const old = cat; cat?.dispose(); cat = new Cat({ coat: next.coat, stage }); cat.route = route; world.add(cat.root); snd.setVoice({ yavru: 1.35, genc: 1.15, yetiskin: 1 }[stage]); cat.onLand = () => snd.bounce(.4); cat.onStep = () => snd.step(); if (old && was === 'home' && moved) { if (!next.clinic && !next.asleep) { cat.root.position.set(-1.9, 0, .2); cat.goTo(0, 0); } } else if (old && was === 'home') { sparkle(headPos(), 24); cat.boing(1); } if (job?.kind === 'banyo') regrow(job); if (was === 'egg') { burst(V(0, 1, .5), ['#fffaf0', '#ffffff', '#ef5a45'], 26, 'chip'); snd.crack(); cat.boing(1.2); } }
+    if (!cat || cat.key !== key) { endLoo(); const old = cat; cat?.dispose(); cat = new Cat({ coat: next.coat, stage }); cat.route = route; world.add(cat.root); snd.setVoice({ yavru: 1.35, genc: 1.15, yetiskin: 1 }[stage]); cat.onLand = () => snd.land(); cat.onStep = () => snd.step(); if (old && was === 'home' && moved) { if (!next.clinic && !next.asleep) { cat.root.position.set(-1.9, 0, .2); cat.goTo(0, 0); } } else if (old && was === 'home') { sparkle(headPos(), 24); cat.boing(1); } if (job?.kind === 'banyo') regrow(job); if (was === 'egg') { burst(V(0, 1, .5), ['#fffaf0', '#ffffff', '#ef5a45'], 26, 'chip'); snd.crack(); cat.boing(1.2); } }
     cat.root.position.z = phase === 'naming' ? .28 : cat.root.position.z; if (phase === 'naming') cat.root.position.y = .1;
     cat.dress({ ill: next.ill, look: next.look, mess: clamp(.12 + next.tangle / 9, 0, 1), mud: next.mud ?? 0 }); for (const g of job?.hid ?? []) g.visible = false; for (const k of ['poops', 'pees']) if (fresh || was !== 'home' || moved || next.asleep || next[k] < shown[k]) shown[k] = next[k]; // artanı kedi kendisi yapar
     fresh = false; if (!loo && job?.kind !== 'scoop' && job?.kind !== 'cover') drawDirt();
@@ -348,7 +348,7 @@ export function createStage(host, hooks) {
     return fav ? .4 : 1;
   }
   function petTick(dt) {
-    sweetT = max(0, sweetT - dt); for (const z in felt) felt[z] = max(0, felt[z] - dt * .12); const on = ptr.down && ptr.on === 'cat' && phase === 'home' && !job && !eating && !loo && !scr && !cat.busy && !state.asleep && (!mom || mom.id === 'gel' || mom.id === 'minder' || mom.id === 'agac');
+    sweetT = max(0, sweetT - dt); mirT = rubbing && joy > .45 ? 1.5 : max(0, mirT - dt); for (const z in felt) felt[z] = max(0, felt[z] - dt * .12); const on = ptr.down && ptr.on === 'cat' && phase === 'home' && !job && !eating && !loo && !scr && !cat.busy && !state.asleep && (!mom || mom.id === 'gel' || mom.id === 'minder' || mom.id === 'agac');
     if (!on) { if (rubbing) { rubbing = false; Object.assign(cat, { lift: 0, flat: 0, tu: 0, nod: 0, lidTo: null }); } return; }
     rubbing = true; ptr.t += dt; if (ptr.moved < .05 && ptr.t > .4) { ptr.hold = true; joy = min(.75, joy + dt * .5); } // el duruyorsa kedi kendisi yaslanır
     const k = min(1, joy * 2), side = touchP ? clamp((touchP.x - cat.root.position.x) * 1.8, -1, 1) : 0, love = zone === state.fav && !state.ill && !state.clinic; if (state.ill) return;
@@ -388,7 +388,7 @@ export function createStage(host, hooks) {
     }
     cat.stay = true; cat.heading = id === 'yeter' ? .4 : id === 'gerin' ? .7 : id === 'somun' ? .35 : id === 'yala' ? .2 : 0; cat.look = null; cat.glance = [0, 0];
     if (id === 'kirp') { cat.look = cam.position; cat.lidTo = on && t % 2.1 > .7 && t % 2.1 < 1.6 ? 1 : .12; if (t > 1) beat(2.1, () => snd.purr(.4)); }
-    else if (id === 'yala') { const lick = t % 3.8 < 2; cat.licking = on && lick; cat.pawT = .25; const up = on ? 1 : max(0, (LONG.yala - t) * 2); cat.p.paw[1] = ease(cat.p.paw[1], up * (lick ? 1.12 + sin(t * 6) * .05 : 1.32 + sin(t * 8) * .2), 9, dt); cat.nod = on && lick ? .28 : 0; if (lick) { cat.look = pawTip(1); cat.tilt = -.12; } else { cat.lidTo = 1; cat.tilt = -.2 - sin(t * 8) * .1; } if (lick) cat.lidTo = 1; beat(.42, n => { if (on && t % 3.8 < 2 && n) snd.lap(n % 2); }); }
+    else if (id === 'yala') { const lick = t % 3.8 < 2; cat.licking = on && lick; cat.pawT = .25; const up = on ? 1 : max(0, (LONG.yala - t) * 2); cat.p.paw[1] = ease(cat.p.paw[1], up * (lick ? 1.12 + sin(t * 6) * .05 : 1.32 + sin(t * 8) * .2), 9, dt); cat.nod = on && lick ? .28 : 0; if (lick) { cat.look = pawTip(1); cat.tilt = -.12; } else { cat.lidTo = 1; cat.tilt = -.2 - sin(t * 8) * .1; } if (lick) cat.lidTo = 1; beat(.42, n => { if (on && t % 3.8 < 2 && n) snd.lick(); }); }
     else if (id === 'gerin') { cat.up = true; cat.bow = t > .35 && t < 2.5 ? 1 : 0; cat.tu = 1; cat.lidTo = cat.bow ? 1 : .2; if (t > .5) beat(9, () => snd.trill()); }
     else if (id === 'yogur') { cat.pawT = .25; for (const i of [0, 1]) cat.p.paw[i] = on ? .16 + max(0, sin(t * 5.2 + i * PI)) * .34 : cat.p.paw[i] * .9; cat.leanTo = on ? sin(t * 5.2) * .3 : 0; cat.lidTo = 1; joy = max(joy, .5); }
     else if (id === 'somun') { cat.loaf = on ? 1 : 0; cat.lidTo = on ? (t % 3.4 > 1.2 ? 1 : .15) : 0; }
@@ -704,10 +704,27 @@ export function createStage(host, hooks) {
       if (state.asleep) { snoreT -= dt; if (snoreT < 0) { snoreT = 4.1; snd.snore(); } zzT -= dt; if (zzT < 0) { zzT = 1.5; hooks.onZ?.(screen(headPos().add(V(.35, .35, .3)))); } } else if (state.ill === 'nezle' && (snoreT -= dt) < 0) { snoreT = 7 + random() * 5; if (!job && !eating) { snd.sneeze(); cat.boing(-.8); } }
       if (phase === 'home' && tray.visible && shown.poops && (stinkT -= dt) < 0) { stinkT = state.bare ? .35 : .8; const q = poops.filter(o => o.visible); if (q.length) bit('dot', '#9fbf4d', q[random() * q.length | 0].getWorldPosition(V()).add(V(0, .3, 0)), V((random() - .5) * .2, .45, 0), { life: 1.2, grav: 0, scale: 1.1 }); }
     }
-    roomTick(dt); if (lamp) lamp.emissiveIntensity = lampOff ? .02 : .35 + night * 1.5 + (calm ? 0 : sin(clock * 2) * .06); if (HOME.akvaryum?.visible) for (const f of fish) { const k = swim * f.userData.v; f.position.set(sin(k) * .27, f.userData.y + sin(clock * 1.3 + f.userData.v) * .02, .03); f.rotation.y = cos(k) * f.userData.v > 0 ? 0 : PI; }
+    airT = cat && cat.root.position.y > .1 ? .25 : airT - dt; roomTick(dt); if (lamp) lamp.emissiveIntensity = lampOff ? .02 : .35 + night * 1.5 + (calm ? 0 : sin(clock * 2) * .06); if (HOME.akvaryum?.visible) for (const f of fish) { const k = swim * f.userData.v; f.position.set(sin(k) * .27, f.userData.y + sin(clock * 1.3 + f.userData.v) * .02, .03); f.rotation.y = cos(k) * f.userData.v > 0 ? 0 : PI; }
     blob.material.opacity = .85 - night * .3;
     for (let i = bits.length; i--;) { const b = bits[i]; b.age += dt; b.vel.y += b.grav * dt; b.m.position.addScaledVector(b.vel, dt); if (b.m.position.y < b.floor) { b.m.position.y = b.floor; b.vel.set(b.vel.x * .5, -b.vel.y * .3, b.vel.z * .5); } b.m.rotation.x += b.spin * dt * .6; b.m.rotation.z += b.spin * dt * .4; const f = b.age / b.life; b.m.material.opacity = 1 - max(0, f - .6) / .4; b.m.scale.setScalar(b.scale * min(1, f * 9)); if (f >= 1) { world.remove(b.m); b.m.material.dispose(); bits.splice(i, 1); } }
     if (tray.visible) shapeSand(); gl.render(world, cam); xray();
+  }
+  /* ---------- Fotoğraf ---------- */
+  // Kedi şu an ne yapıyor? Albümdeki anın adını verir. 'gizli': kum kabında, çekilmez.
+  function doing() {
+    if (phase !== 'home' || state.clinic || !cat) return null; if (loo && loo.step !== 'go' && loo.step !== 'leave') return 'gizli'; if (state.asleep) return 'uyku'; if (eating) return 'mama';
+    const k = job?.kind; if (k === 'banyo') return cat.shake > .15 || calm && job.step === 1 && job.turn >= .5 && job.turn < 1.9 ? 'silkele' : job.step === 0 && job.n > .3 || job.step === 1 && job.n < 1.5 ? 'kopuk' : 'poz'; if (k === 'egit' || k === 'gosteri') return cat.busy ? 'numara' : 'poz'; if (k === 'top' || k === 'fare' || k === 'olta') return airT > 0 ? 'av' : 'poz'; if (k) return 'poz';
+    if (scr) return scr.step === 'scratch' ? 'tirmala' : 'poz'; if (mom) { const y = cat.root.position.y; if (mom.id === 'agac') return y > 1 && !cat.hops.length ? 'agac' : 'poz'; if (mom.id === 'minder') return y > .15 && !cat.hops.length ? 'minder' : 'poz'; if (mom.id === 'pencere') return bird?.visible ? 'pencere' : 'poz'; if (mom.id in LONG) return mom.id; }
+    return rubbing && joy > .45 || mirT > 0 ? 'mir' : 'poz'; // elini çekip düğmeye basana kadar sürer
+  }
+  const eye = new T.PerspectiveCamera(30, 1, .1, 60); let airT = 0, mirT = 0;
+  // Kediyi ortalayan ayrı bir gözle çizer, 4:5 keser.
+  function photo() {
+    const id = doing(); if (!id || id === 'gizli') return { id }; const s = size(), W = canvas.width, H = canvas.height, ch = Math.floor(min(H, W * 1.25)), cw = Math.floor(ch * .8), tub2 = tub.visible ? 1.22 : 1, at = V(cat.root.position.x, cat.root.position.y + (1.02 - (tub2 - 1) * .5) * s, cat.root.position.z), d = cam.position.clone().sub(at); d.y = clamp(d.y, .35, d.length() * .45); const D = 5.4 * s;
+    eye.aspect = W / H; eye.fov = 2 * Math.atan(1.34 * s * tub2 * H / ch / D) * 180 / PI; eye.position.copy(at).addScaledVector(d.normalize(), D); eye.lookAt(at); eye.updateProjectionMatrix();
+    const off = [ring, mark, plate, halo].filter(o => o?.visible); for (const o of off) o.visible = false; gl.render(world, eye);
+    const c = document.createElement('canvas'); c.width = 560; c.height = 700; const q = c.getContext('2d'); q.drawImage(canvas, (W - cw) / 2, (H - ch) / 2, cw, ch, 0, 0, 560, 700); for (const o of off) o.visible = true; gl.render(world, cam);
+    const v = q.createRadialGradient(280, 340, 260, 280, 350, 480); v.addColorStop(0, 'rgba(60,30,10,0)'); v.addColorStop(1, 'rgba(60,30,10,.28)'); q.fillStyle = v; q.fillRect(0, 0, 560, 700); return { id, url: c.toDataURL('image/jpeg', .85) };
   }
   const C1 = new T.Color('#7f93d6'), C2 = new T.Color('#9fb4ff'), C3 = new T.Color('#1c2b5e'), C4 = new T.Color(.2, .25, .5), C5 = new T.Color(.32, .36, .62), C6 = new T.Color(.2, .17, .28);
   const tanFit = width => max((h < 330 ? 2.75 : 3.45) * (.7 + .3 * width / 3.5) / (2 * .268), width / (2 * .268 * max(.2, w / h)));
@@ -726,7 +743,7 @@ export function createStage(host, hooks) {
   return {
     canvas, set, start, cancel, eat, portrait, sparkle: () => cat && sparkle(headPos(), 22), hearts: n => cat && hearts(headPos().add(V(0, .7, .2)), n),
     finishMeal() { const e = eating; if (!e) return; eating = null; bowl.visible = false; Object.assign(cat, { mode: 'idle', jaw: 0, chewing: false, licking: false }); e.done?.(); },
-    arrange, get tree() { return tall ? !!own('agac') : null; }, putTree(on) { if (!on) { keep('agac', null); return true; } const q = nearest('agac', ...hold('agac', 1.2, -1.6)); if (q) { room.userData.tree.position.set(q[0], 0, q[1]); keep('agac', q); snd.bounce(.6); } return !!q; },
+    photo, get doing() { return doing(); }, arrange, get tree() { return tall ? !!own('agac') : null; }, putTree(on) { if (!on) { keep('agac', null); return true; } const q = nearest('agac', ...hold('agac', 1.2, -1.6)); if (q) { room.userData.tree.position.set(q[0], 0, q[1]); keep('agac', q); snd.bounce(.6); } return !!q; },
     get scratch() { return scr?.step; }, get loo() { return loo && { kind: loo.kind, step: loo.step }; }, fresh() { endLoo(); fresh = true; },
     get job() { return job?.kind ?? (eating ? 'eat' : null); }, auto() { if (job) auto = { t: 0 }; },
     tapEgg(warm) { eggIn.userData.v = (random() < .5 ? -1 : 1) * (2.4 + warm * .02); state.warmth = warm; paintEgg(warm); snd.eggTap(warm); burst(V((random() - .5) * .5, 1.5, .9), ['#fffaf0', '#ffc53d'], 4); },

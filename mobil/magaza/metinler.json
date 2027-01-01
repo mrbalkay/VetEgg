@@ -15,7 +15,7 @@
     "- Hastalanınca muayene et: ateşini ölç, kalbini dinle, tüylerine büyüteçle bak, teşhisi koy ve doğru tedaviyi seç.",
     "- Kliniğinde 24 farklı kediyi iyileştir: röntgen çek, damla damlat, bandaj sar, patideki dikeni çıkar. Albümünü doldur, stajyerlikten başhekimliğe yüksel.",
     "- Parmak hareketleriyle numara öğret: pati ver, selam ver, zıpla, yat, dön. Sonra iyileştirdiğin hastalara gösteri yap.",
-    "- Çamura bulanınca yıka: süngerle köpürt, duşla durula, silkelenince geri çekil, havluyla kurula.", "- Dişlerini fırçala, tırnaklarını kes.", "- Odanı düzenle: kum kabını, minderi, tırmalama tahtasını ve kedi ağacını istediğin yere sürükle.",
+    "- Fotoğraf çek: kedini uyurken, zıplarken, köpükler içindeyken yakala, yirmi anlık albümü doldur.", "- Çamura bulanınca yıka: süngerle köpürt, duşla durula, silkelenince geri çekil, havluyla kurula.", "- Dişlerini fırçala, tırnaklarını kes.", "- Odanı düzenle: kum kabını, minderi, tırmalama tahtasını ve kedi ağacını istediğin yere sürükle.",
     "- Günün üç görevini bitir, hediyeni aç. Mama yağmuru mini oyununda rekorunu kır.",
     "- Aşılarını zamanında yap, yavrudan yetişkine büyüt.",
     "",
@@ -28,7 +28,7 @@
     "Kullanım koşulları: https://vetegg.balkay.net/kosullar.php",
     "Gizlilik: https://vetegg.balkay.net/gizlilik.php"
   ],
-  "incelemeNotu": "Virtual kitten care game in Turkish. No login is needed. To see the subscription: hatch the egg by tapping it, name the kitten, open the menu (top right), tap VetEgg Pro. A parental gate (multiplication question) appears before purchase.",
+  "incelemeNotu": "Virtual kitten care game in Turkish. No login is needed. To see the subscription: hatch the egg by tapping it, name the kitten, open the menu (top right), tap \"Ücretsiz ve Pro\". A parental gate (multiplication question) appears before purchase.",
   "abonelikler": [
     { "kimlik": "vetegg_pro_aylik", "ad": "VetEgg Pro Aylık", "sure": "ONE_MONTH", "fiyat": 49.99, "aciklama": "4 kedi, yeni odalar ve aksesuarlar" },
     { "kimlik": "vetegg_pro_yillik", "ad": "VetEgg Pro Yıllık", "sure": "ONE_YEAR", "fiyat": 399.99, "aciklama": "4 kedi, yeni odalar ve aksesuarlar" }

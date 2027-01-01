@@ -145,3 +145,12 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Dört adım, tek iş (`banyo`):** Süngerle köpürt, duşla durula, kedi silkelenir (ekrana su sıçrar), havluyla kurula. İlerleme dokunulan yüzeyden hesaplanır, kalan yerler adım sonunda kendiliğinden tamamlanır. "Kendiliğinden" ve "Vazgeç" burada da vardır; vazgeçince çamur geri gelir.
 - **Tüy:** Her tüy köşesinde `bath = (çamur, köpük, ıslaklık)` tutulur. Göz, burun ve ağız çevresi köpüklenmez. Banyo süresince yakındaki eşyalar gizlenir.
 - 2B sürümde banyo tek dokunuşla yapılır.
+
+## Sürüm 13: fotoğraf makinesi ve albüm
+
+- **Çekim:** Sol alttaki mor makine düğmesi oyunu durdurmadan o anı çeker; bakım ve oyun sırasında da çalışır. Ayrı bir kamera kediyi ortalar, 4:5 fotoğraf üretir. Çekilmemiş bir an yaşanırken düğme sarıya döner.
+- **Albüm:** 20 an, dört sayfa (`SHOTS`, `PAGES`). Yeni an 5 altın ve 3 deneyim, sayfayı dolduran an 25 altın ve 8 deneyim verir; her an bir kez ödüllenir. Aynı an yeniden çekilince eskisi ancak "Albüme koy" ile değişir.
+- **Mahremiyet:** Kedi kum kabındayken fotoğraf çekilmez. Resimler yalnızca cihazda (IndexedDB, `foto.js`) durur; kayda ve sunucuya yalnızca `vet.photos[an] = { t, n, d, y }` gider. Başka cihazda resim yerine bilgi yazısı görünür. Paylaşma düğmesi yoktur.
+- 2B sürümde çekim yoktur, albüm açılır.
+- **Gerçek sesler:** Miyav, mırlama, hapşırık, yalanma ve çiğneme gerçek kedilerden; su içme, kum, tırmalama, oyuncak ve banyo gerçek kayıtlardan gelir (41 kayıt, hepsi CC0). Hepsi tek dosyada (`ses/ses-<iz>.mp3`, yaklaşık 600 KB), yerleri `sesler.js` içindedir. Aynı çeşit art arda çalmaz, yavru kedi daha ince ses çıkarır. Dosya inene kadar eski üretilen ses çalar.
+- **Ücretsiz ve Pro:** Menüde her zaman görünür. Ekran hangi sürümde olunduğunu söyler, farkı üç satırda (kedi, oda, aksesuar) gösterir, ikisinde de olanları ayrı sayar. Görünüm ekranında kilitli aksesuarda ya altın fiyatı ya "Pro" yazar.

@@ -41,10 +41,30 @@ export const SIGNS = {
   tirmala: { name: 'Tırmalama', sees: 'tırmalama yerini tırmalıyor', means: 'Tırnaklarıma bakıyorum, kokumu bırakıyorum.', wrong: ['Eşyaları bozmak istiyorum.', 'Buradan çıkmak istiyorum.'], tip: 'Patilerinin altında koku bezleri vardır. Tırmalayan kediye kızılmaz, tırmalama yeri verilir.', reply: 'Tırmalama yerini kullandığı için onu övdün.' },
   yeter: { name: 'Geriye yatan kulaklar', sees: 'kulaklarını yatırdı, kuyruğunu sallıyor', means: 'Bu kadar sevme yeter, biraz ara ver.', wrong: ['Daha hızlı okşa!', 'Çok neşeliyim.'], tip: 'Bu işareti görünce elini çek. Kediler tırmalamadan önce çoğu zaman böyle uyarır.', reply: 'Elini çektin. Seni anladığın için rahatladı.' },
 };
+// Fotoğraf albümü: kedinin o an ne yaptığını sahne söyler, her an bir kez ödül verir.
+export const SHOTS = {
+  poz: { name: 'Poz veriyor', page: 0, hint: 'Otururken çek' }, uyku: { name: 'Mışıl mışıl', page: 0, hint: 'Uyurken çek' }, mama: { name: 'Nyam nyam', page: 0, hint: 'Mamasını yerken çek' },
+  mir: { name: 'Mır mır', page: 0, hint: 'Okşarken ya da hemen ardından çek' }, somun: { name: 'Kedi somunu', page: 0, hint: 'Patilerini altına alınca çek' },
+  tirmala: { name: 'Hart hart', page: 1, hint: 'Tırmalarken çek' }, agac: { name: 'Zirvede', page: 1, hint: 'Kedi ağacının tepesinde çek' }, minder: { name: 'Minder keyfi', page: 1, hint: 'Minderinde çek' },
+  pencere: { name: 'Kuş gözcüsü', page: 1, hint: 'Kuşa bakarken çek' }, yogur: { name: 'Hamur ustası', page: 1, hint: 'Patileriyle yoğururken çek' },
+  av: { name: 'Uçan kedi', page: 2, hint: 'Oyunda zıpladığı an çek' }, numara: { name: 'Yıldız kedi', page: 2, hint: 'Numara yaparken çek' }, gerin: { name: 'Uzadıkça uzar', page: 2, hint: 'Gerinirken çek' },
+  kuyruk: { name: 'Selam kuyruğu', page: 2, hint: 'Kuyruğu dikken çek' }, gobek: { name: 'Göbek açık', page: 2, hint: 'Göbeğini açınca çek' },
+  kopuk: { name: 'Köpük canavarı', page: 3, hint: 'Köpük içindeyken çek' }, silkele: { name: 'Su fıskiyesi', page: 3, hint: 'Banyoda silkelenirken çek' }, kirp: { name: 'Kedi öpücüğü', page: 3, hint: 'Yavaşça göz kırparken çek' },
+  yala: { name: 'Süslenme vakti', page: 3, hint: 'Yalanırken çek' }, yeter: { name: 'Yeter ama!', page: 3, hint: 'Kulaklarını yatırınca çek' },
+};
+export const PAGES = ['Evde bir gün', 'Kedi keyfi', 'Hareketli anlar', 'Yakalaması zor'];
+export const onPage = (s, i) => Object.keys(SHOTS).filter(id => SHOTS[id].page === i && s.vet.photos[id]).length;
+const info = d => ({ t: int(d.t, 1e15), n: String(d.n ?? '').slice(0, 14), d: Math.max(1, int(d.d, 99999)), y: String(d.y ?? '').slice(0, 10) });
+// Yeni an albüme girer. Çekilmiş anın fotoğrafı ancak istenirse değişir (swap).
+export function snap(s, id, now, swap = false) {
+  if (!own(SHOTS, id)) return null; const c = s.vet.photos, fresh = !c[id]; if (!fresh && !swap) return { fresh, page: -1, coins: 0, xp: 0, up: 0 };
+  c[id] = info({ t: now, n: s.name, d: E.dayOf(s), y: E.stageOf(s).name }); if (!fresh) return { fresh, page: -1, coins: 0, xp: 0, up: 0 };
+  const i = SHOTS[id].page, full = onPage(s, i) === Object.values(SHOTS).filter(x => x.page === i).length, coins = full ? 25 : 5; s.coins += coins; return { fresh, page: full ? i : -1, all: Object.keys(c).length === Object.keys(SHOTS).length, coins, ...gain(s, full ? 8 : 3) };
+}
 const POOL = [['feed', 2], ['brush', 1], ['play', 2], ['clean', 2], ['check', 1], ['catch', 15]];
 const WAIT = 3 * 60e3, SOON = 60e3, ROOM = 3;
 
-const blank = () => ({ xp: 0, album: {}, queue: [], next: 0, day: '', tasks: [], n: {}, got: [], gift: false, stamps: 0, best: 0, cases: {}, signs: {} });
+const blank = () => ({ xp: 0, album: {}, queue: [], next: 0, day: '', tasks: [], n: {}, got: [], gift: false, stamps: 0, best: 0, cases: {}, signs: {}, photos: {} });
 const int = (v, hi = 1e9) => Number.isFinite(v) ? Math.floor(Math.min(hi, Math.max(0, v))) : 0;
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 
@@ -63,6 +83,7 @@ export function ready(s, now, today, rnd = Math.random) {
   for (const p of PATIENTS) if (own(d.album ?? {}, p.id)) v.album[p.id] = Math.max(1, int(d.album[p.id], 3));
   for (const id in E.ILLNESSES) if (own(d.cases ?? {}, id) && int(d.cases[id])) v.cases[id] = int(d.cases[id], 9999);
   for (const id in SIGNS) if (own(d.signs ?? {}, id) && int(d.signs[id])) v.signs[id] = int(d.signs[id], 9999);
+  for (const id in SHOTS) if (own(d.photos ?? {}, id) && int(d.photos[id]?.t, 1e15)) v.photos[id] = info(d.photos[id]);
   if (Array.isArray(d.queue)) for (const q of d.queue) if (patient(q?.id) && (q.ill === null || own(E.ILLNESSES, q.ill)) && !v.queue.some(x => x.id === q.id) && v.queue.length < ROOM) v.queue.push({ id: q.id, ill: q.ill });
   v.next = Number.isFinite(d.next) ? d.next : 0;
   if (Array.isArray(d.tasks)) v.tasks = d.tasks.filter(t => Array.isArray(t) && own(TASKS, t[0]) && int(t[1]) > 0).slice(0, 3).map(([k, n]) => [k, int(n, 99)]);
