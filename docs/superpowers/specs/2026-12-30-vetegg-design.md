@@ -175,7 +175,7 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 
 ## Sürüm 16: kontrol günü
 
-- **Ses düzeltmesi:** Telefon, arka plana geçen oyunun ses bağlantısını kesebilir; dönüşte bağlantı çalışıyor görünür ama ses çıkmaz. Oyun gizlenince bağlantı kapatılır, dönüşte yenisi kurulur (`sound.js`). Yeni bağlantının saati ilerlemiyorsa üç kez daha denenir, olmazsa sonraki dokunuşta açılır. Ses dosyası yeniden inmez. `test/ses.test.js`.
+- **Ses düzeltmesi:** Telefon, arka plana geçen oyunun ses bağlantısını kesebilir; dönüşte bağlantı çalışıyor görünür ama ses çıkmaz. Oyun gizlenince bağlantı kapatılır, dönüşte yenisi kurulur (`sound.js`). iPhone'da sayfa, uygulama etkinleşmeden 0,3-0,7 saniye önce görünür ve o anda kurulan bağlantı sessiz kalır; bu yüzden dönüşte 1 saniye (ya da ilk dokunuş) beklenir, ses oturumunun türü değiştirilip geri alınır, ilk dokunuşta bir kez daha yenilenir. Menüden sesi kapatıp açmak da bağlantıyı yeniler. Yeni bağlantının saati ilerlemiyorsa üç kez daha denenir, olmazsa sonraki dokunuşta açılır. Ses dosyası yeniden inmez. `test/ses.test.js`, `test/ses-iphone.test.js`.
 - **Kontrol:** İyileşen hasta 3 saat sonra klinikte "Kontrol günü" listesinde görünür (`kontrol.js`). Çocuk aynı aletle yeniden bakar, "Geçen sefer" ile "Şimdi" bulgusunu karşılaştırır, "İyileşti" ya da "Tedavi sürsün" der. Yanlış karar ceza değildir, bulguyu yeniden okutur.
 - **Tedavi sürerse:** Bakım bir kez daha elle yapılır, hasta 6 saat sonra (kırıkta 18) yine gelir. En çok bir kez uzar. Kırık her zaman iki kontrol ister.
 - **Kırık bacak:** İlk röntgende kırığın çevresinde yeni kemik bulutu, ikincisinde kaynamış kemik görünür. Sonra sargı döndürülerek açılır.

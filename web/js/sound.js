@@ -1,17 +1,19 @@
 // Kedi, mama, su, kum ve eşya sesleri gerçek kayıttır (ses/KAYNAKLAR.md). Kayıt inene kadar ve arayüz seslerinde WebAudio üretir.
 import { DOSYA, KAYIT, MIRLAMA } from './sesler.js';
 
-const LOUD = 1.3;
+const LOUD = 1.3, IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 let ac, out, echo, noiseBuf, purrNode, on = true;
 try { on = localStorage.getItem('vetegg.ses') !== '0'; } catch { /* özel pencere */ }
 export const enabled = () => on;
-export function toggle() { on = !on; try { localStorage.setItem('vetegg.ses', on ? '1' : '0'); } catch { /* özel pencere */ } if (out) out.gain.setTargetAtTime(on ? LOUD : 0, ac.currentTime, .03); return on; }
+export function toggle() { on = !on; try { localStorage.setItem('vetegg.ses', on ? '1' : '0'); } catch { /* özel pencere */ } if (on && used) { stale = true; since = Infinity; wake(); } else if (out) out.gain.setTargetAtTime(0, ac.currentTime, .03); return on; } // açınca bağlantı da yenilenir
 
 // Ses bağlantısı. Telefon, arka plana geçen uygulamanın bağlantısını keser; dönüşte "çalışıyor" görünüp sessiz kalabilir.
 // Bu yüzden gizlenince kapatılır, dönüşte yenisi kurulur. Çözülmüş kayıtlar (buf) saklanır, yeniden inmez.
+// iPhone: WebKit ses oturumunun açık olduğunu sanıp yeniden istemeyebilir. Türünü değiştirip eski bağlantıyı kapatmak bunu sıfırlar.
+const session = type => { if (IOS && navigator.audioSession) try { navigator.audioSession.type = type; } catch { /* eski sürüm */ } };
 function build() {
   const AC = window.AudioContext ?? window.webkitAudioContext; if (!AC) return;
-  drop(); const c = ac = new AC(); stale = false; out = c.createGain(); out.gain.value = on ? LOUD : 0;
+  session('auto'); drop(); session('ambient'); const c = ac = new AC(); stale = false; out = c.createGain(); out.gain.value = on ? LOUD : 0;
   const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; out.connect(comp).connect(c.destination);
   noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // Küçük, sıcak bir oda yankısı
@@ -24,7 +26,7 @@ function drop() {
   const c = ac; if (!c) return; ac = out = echo = purrNode = undefined; for (const k in when) delete when[k]; // yeni bağlantının saati sıfırdan başlar
   c.onstatechange = null; try { c.close()?.catch?.(() => {}); } catch { /* zaten kapanmış */ }
 }
-let used = false, stale = false, since = 0, probe = 0;
+let used = false, stale = false, since = 0, probe = 0, away = false, rise = 0;
 const doubt = c => { stale = true; since = c.currentTime; };
 // Uyandırır ve gerçekten işleyip işlemediğine bakar: durumu "running" olmalı, saati ilerlemeli. Olmadıysa again kadar yeniden kurar, yetmezse sonraki dokunuşta kurulur.
 function wake(again = 0) {
@@ -35,8 +37,11 @@ function wake(again = 0) {
   probe = setTimeout(() => { probe = 0; if (c !== ac || document.hidden || c.state === 'running' && c.currentTime > t) return; doubt(c); if (again > 0) wake(again - 1); }, again ? 1000 : 2500); // kablosuz kulaklık geç açılabilir
 }
 // Tarayıcılar sesi ancak ilk dokunuştan sonra açar.
-export function unlock() { used = true; wake(); if (ac) load(); }
-const sleep = () => { clearTimeout(probe); probe = 0; drop(); }, back = () => { if (!document.hidden) wake(3); };
+// iPhone'da dönüşten sonraki ilk dokunuş bağlantıyı bir kez daha yeniler: sessiz kalan bağlantı dışarıdan anlaşılmaz.
+export function unlock() { used = true; clearTimeout(rise); rise = 0; if (away) { away = false; if (ac) { stale = true; since = Infinity; } } wake(); if (ac) load(); }
+const sleep = () => { clearTimeout(probe); clearTimeout(rise); probe = rise = 0; away = IOS && used; drop(); };
+// iPhone'da sayfa, uygulama etkinleşmeden 0,3-0,7 saniye önce görünür. O anda kurulan bağlantı sessiz kalır, bu yüzden beklenir.
+const back = () => { if (document.hidden || rise) return; if (away && !ac) rise = setTimeout(() => { rise = 0; wake(3); }, 1000); else wake(3); };
 document.addEventListener('visibilitychange', () => document.hidden ? sleep() : back());
 document.addEventListener('resume', back); // uygulama kabuğu öne gelince
 addEventListener('pageshow', back); addEventListener('focus', back);
