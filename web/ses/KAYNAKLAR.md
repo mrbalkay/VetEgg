@@ -1,10 +1,10 @@
 # Ses kaynakları
 
-Oyundaki kedi, mama, su, kum ve eşya sesleri gerçek kayıttır. 42 kaydın hepsi kamu malı ilan edilmiştir ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)): ticari kullanım serbesttir, ad belirtmek zorunlu değildir. Yine de emeği geçenler burada yazılıdır. Teşekkürler!
+Oyundaki kedi, mama, su, kum ve eşya sesleri gerçek kayıttır. 45 kaydın hepsi kamu malı ilan edilmiştir ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)): ticari kullanım serbesttir, ad belirtmek zorunlu değildir. Yine de emeği geçenler burada yazılıdır. Teşekkürler!
 
-Kayıtlar Freesound'dan derlenen [FSD50K](https://zenodo.org/records/4060432) kümesinden alındı; 461845, 498835 ve 624009 numaralı üç kayıt ise doğrudan Freesound sayfalarından geldi ([461845](https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461845/), [498835](https://freesound.org/people/16FPanskaRollerova_Adriena/sounds/498835/), [624009](https://freesound.org/people/itinerantmonk108/sounds/624009/)). Küme: Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font, Xavier Serra, "FSD50K: an Open Dataset of Human-Labeled Sound Events", [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kayıtlar kesildi, süzüldü, seviyeleri eşitlendi ve tek dosyada birleştirildi (`araclar/ses.py`).
+Kayıtlar Freesound'dan derlenen [FSD50K](https://zenodo.org/records/4060432) kümesinden alındı; 461845, 498835, 624009, 788590, 811963 ve 855884 numaralı altı kayıt ise doğrudan Freesound sayfalarından geldi ([461845](https://freesound.org/people/15GPanskaCepelak_Adam/sounds/461845/), [498835](https://freesound.org/people/16FPanskaRollerova_Adriena/sounds/498835/), [624009](https://freesound.org/people/itinerantmonk108/sounds/624009/), [788590](https://freesound.org/people/9voltfan/sounds/788590/), [811963](https://freesound.org/people/ArcticWanderer/sounds/811963/), [855884](https://freesound.org/people/Sadiquecat/sounds/855884/)). Küme: Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font, Xavier Serra, "FSD50K: an Open Dataset of Human-Labeled Sound Events", [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Kayıtlar kesildi, süzüldü, seviyeleri eşitlendi ve tek dosyada birleştirildi (`araclar/ses.py`).
 
-Su içme sesi köpek kaydından hazırlandı. Kum eşeleme, kendi kum kabını eşeleyen bir kedinin; tırmalama, pençesiyle tırmalayan bir kedinin kaydıdır. Kalan miyav, mırlama, hapşırık, yalanma ve çiğneme seslerinin hepsi gerçek kedilerden. Arayüz sesleri (para, kazanma, düğme) ile klinik aletlerinin sesleri kayıt değil, oyunun kendi ürettiği seslerdir.
+Su içme sesi köpek kaydından hazırlandı. Kum eşeleme, kendi kum kabını eşeleyen bir kedinin; tırmalama, pençesiyle tırmalayan bir kedinin kaydıdır. Stetoskopta duyulan kalp atışı gerçek bir kedinin, hırıltı horlayan yaşlı bir kedinin kaydıdır; karın guruldaması insan kaydına benziyor, kaydeden belirtmemiş. Kalan miyav, mırlama, hapşırık, yalanma ve çiğneme seslerinin hepsi gerçek kedilerden. Arayüz sesleri (para, kazanma, düğme) ile termometre gibi kimi aletlerin sesleri kayıt değil, oyunun kendi ürettiği seslerdir.
 
 | Freesound no | Kayıt | Kaydeden | Oyunda |
 |---|---|---|---|
@@ -50,3 +50,6 @@ Su içme sesi köpek kaydından hazırlandı. Kum eşeleme, kendi kum kabını e
 | 461845 | 7-1 cat scratches.wav | 15GPanskaCepelak_Adam | tırmalama |
 | 498835 | cat_litter_box.wav | 16FPanskaRollerova_Adriena | kum eşeleme |
 | 624009 | cat litter swirl.wav | itinerantmonk108 | kum küreği, kumu örtme |
+| 788590 | Assorted Stomach Sounds 2 | 9voltfan | stetoskopta karın sesi |
+| 811963 | Cat snoring | ArcticWanderer | stetoskopta hırıltılı nefes |
+| 855884 | Cat (minette) heartbeat RAW | Sadiquecat | stetoskopta kalp atışı |

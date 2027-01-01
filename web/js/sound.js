@@ -87,7 +87,7 @@ const play = f => (...a) => { if (live()) f(...a); };
 // Kaydın bir çeşidini çalar; aynısı art arda gelmez. gap: bu kadar saniye geçmeden yenisi başlamaz. Kayıt yoksa false döner.
 const last = {}, when = {};
 function rec(name, { vol = 1, rate = 1, at = 0, wet = .12, gap = 0, spread = .05 } = {}) {
-  if (!buf) return false;
+  if (!buf || !KAYIT[name]) return false;
   const t = ac.currentTime + at; if (gap && t - (when[name] ?? -9) < gap) return true; when[name] = t;
   const list = KAYIT[name]; let i = Math.floor(Math.random() * list.length); if (i === last[name]) i = (i + 1) % list.length; last[name] = i;
   const n = ac.createBufferSource(), g = ac.createGain(); n.buffer = buf; n.playbackRate.value = rate * r(1 - spread, 1 + spread); g.gain.value = vol * .8;
@@ -146,7 +146,11 @@ export const plop = play(() => tone(240, .12, { to: 120, vol: .2 }));
 export const coin = play(() => { tone(988, .12, { type: 'triangle', vol: .12 }); tone(1319, .4, { type: 'triangle', vol: .12, at: .08 }); });
 export const win = play(() => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .55, { vol: .12, at: i * .09, type: 'triangle' })));
 export const oops = play(() => { tone(330, .2, { to: 260, vol: .1, type: 'triangle' }); tone(247, .3, { to: 196, vol: .1, at: .16, type: 'triangle' }); });
-export const heart = play(() => { tone(62, .14, { to: 44, vol: .5, wet: 0 }); tone(54, .16, { to: 38, vol: .38, at: .2, wet: 0 }); });
+// Stetoskop: telefon hoparlörü çok kalın sesi veremez, atış bu yüzden 150 Hz'in üstünde de duyulur
+export const heart = play(() => { if (rec('kalp', { wet: 0, spread: .02 })) return; tone(150, .07, { to: 88, vol: .5, wet: 0 }); tone(190, .05, { to: 120, vol: .3, at: .11, wet: 0 }); });
+export const gut = play((v = .5) => { if (v > .6 ? rec('karin', { vol: .3 + v * .7, wet: 0, gap: .3 }) : rec('fokur', { vol: .4 + v, wet: 0, gap: .3 })) return; for (let i = 0; i < 3 + v * 4; i++) tone(r(110, 210), .1, { to: r(170, 330), vol: .1 + v * .2, at: i * r(.07, .12), wet: 0 }); });
+export const wheeze = play(() => { if (rec('hirilti', { wet: 0, gap: .5 })) return; for (let i = 0; i < 5; i++) hiss(.09, { f: r(700, 1100), q: 5, vol: .22, at: i * .08, a: .03, wet: 0 }); });
+export const gag = play(() => { if (rec('ogurtu', { wet: 0, gap: .5 })) return; for (let i = 0; i < 3; i++) hiss(.12, { f: r(420, 620), to: 300, q: 4, vol: .3, at: i * .17, a: .04, wet: 0 }); });
 export const beep = play(() => tone(1760, .1, { vol: .06 }));
 export const eggTap = play(w => { tone(420 + w * 4, .06, { type: 'triangle', to: 260, vol: .2 }); hiss(.02, { f: 3000, vol: .12 }); if (w > 45) mew(); });
 export const crack = play(() => { for (let k = 0; k < 9; k++) hiss(r(.02, .06), { f: r(1200, 5000), q: 2, vol: r(.12, .3), at: k * .035 }); win(); });

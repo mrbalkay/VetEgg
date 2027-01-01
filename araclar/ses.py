@@ -42,6 +42,12 @@ CLIPS = {
     'tarak': [-21, [(389247, .34, .5), (389247, .66, .83), (389247, 1.02, 1.18), (389247, 1.38, 1.54), (389247, 1.9, 2.06), (389247, 2.28, 2.44)], {'giris': 0.025, 'hp': 500, 'lp': 9000}],
     'makas': [-18, [(401595, 6.24, 6.5), (401595, 7.05, 7.3), (401595, 8.75, 8.92)], {'hp': 500}],
     'deklansor': [-15, [(404846, .36, .7)], {'hp': 200}],
+    # muayene: gerçek bir kedinin kalbi (telefonda duyulsun diye üst sesleri üretilir, hızlandırılır), karın, hırıltılı nefes
+    'kalp': [-15, [(855884, a + .08, a + .42) for a in (30.64, 31.12, 31.62, 65.65, 18.88)], {'hp': 90, 'lp': 900, 'ust': 2.5, 'hiz': 1.5}],
+    'karin': [-17, [(788590, 50.56, 51.96), (788590, 295.52, 296.67), (788590, 85.74, 86.48), (788590, 12.71, 13.59)], {'giris': 0.01, 'hp': 110, 'tiz': 4}],
+    'fokur': [-22, [(788590, 70.59, 71.1), (788590, 201.33, 201.8), (788590, 238.36, 239.15)], {'giris': 0.01, 'hp': 150}],
+    'hirilti': [-19, [(811963, 4.35, 5.44), (811963, 7.97, 9.1), (811963, 11.74, 12.78)], {'giris': 0.06, 'hp': 130}],
+    'ogurtu': [-19, [(811963, 2.49, 3.5), (811963, 5.95, 7.0), (811963, 9.68, 10.75)], {'giris': 0.05, 'hp': 130}],
     # banyo
     'dus': [-20, [(365657, 1, 1.6), (365657, 3, 3.6), (365657, 5, 5.6)], {'giris': 0.14, 'hp': 250}],
     'sicrat': [-16, [(431627, 4.3, 5.5), (431627, 12.6, 13.9)], {'giris': 0.02, 'hp': 150}],
@@ -61,6 +67,10 @@ def band(x, hp=90, lp=None, tiz=0):
     if lp: g = g / np.sqrt(1 + (f / lp) ** 8)
     if tiz: g = g * (1 + (10 ** (tiz / 20) - 1) / (1 + (2000 / np.maximum(f, 1)) ** 2))
     return np.fft.irfft(np.fft.rfft(x) * g, len(x))
+
+# Kalın sesin üst seslerini üretir: küçük hoparlör 60 Hz'i veremez, kulak kalın sesi üstündekilerden tamamlar
+def over(x, k):
+    y = band(x, 60, 250); y = y / abs(y).max(); return x + k * band(np.tanh(5 * y + .6) - np.tanh(.6), 150, 900) * np.sqrt((x ** 2).mean()) * 3
 
 # Sivri vuruşları yumuşatır, aradaki ince taneleri duyulur yapar (sik: 0 dokunmaz, 1 dümdüz eder)
 def press(x, sik):
@@ -85,8 +95,10 @@ def main(src):
         where[name] = []
         for k, a, b in parts:
             if k not in cache: cache[k] = read(d, k)
-            o = dict(opt[0] if opt else {}); soft, sik = o.pop('giris', .004), o.pop('sik', 0); x = band(cache[k], **o)[int(a * SR):int(b * SR)].copy()
+            o = dict(opt[0] if opt else {}); soft, sik = o.pop('giris', .004), o.pop('sik', 0); ust, hiz = o.pop('ust', 0), o.pop('hiz', 1); x = band(cache[k], **o)[int(a * SR):int(b * SR)].copy()
             if sik: x = press(x, sik)
+            if ust: x = over(x, ust)
+            if hiz != 1: x = np.interp(np.arange(0, len(x) - 1, hiz), np.arange(len(x)), x)
             i, e = min(len(x) // 3, int(soft * SR)), min(len(x) // 3, int(max(.05, soft) * SR)); x[:i] *= np.linspace(0, 1, i); x[-e:] *= np.linspace(1, 0, e) ** (1 if soft > .1 else 2)
             where[name].append(add(fit(x, db)))
     k, a, b, cross = PURR; x = band(read(d, k), 45); n, c = int((b - a) * SR), int(cross * SR); s = int(a * SR)

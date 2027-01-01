@@ -3,6 +3,7 @@ import * as K from './klinik.js';
 import * as F from './arkadas.js';
 import * as C from './kontrol.js';
 import * as R from './kurtarma.js';
+import * as M from './muayene.js';
 import * as B from './bahce.js';
 import { rain, BAD } from './oyun.js';
 import * as A from './art.js';
@@ -108,7 +109,7 @@ function face() {
 const picture = o => G ? `<img src="${G.portrait(o)}" alt="">` : A.cat(o);
 const pawPrint = c => `<svg viewBox="0 0 40 40" aria-hidden="true" fill="${INK[c]}"><ellipse cx="20" cy="27" rx="10" ry="8"/><ellipse cx="7" cy="18" rx="3.800" ry="5" transform="rotate(-18 7 18)"/><ellipse cx="15" cy="11" rx="4" ry="5.500"/><ellipse cx="25" cy="11" rx="4" ry="5.500"/><ellipse cx="33" cy="18" rx="3.800" ry="5" transform="rotate(18 33 18)"/></svg>`;
 const catArt = (m, c = who()) => picture({ coat: c.coat, stage: visit?.baby && c === visit.cat ? visit.stage : E.stageOf(c).id, blind: !!visit?.baby && c === visit.cat && visit.blind, mood: m, ill: c.ill, look: E.lookOf(c, store.isPro()) });
-const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: visit?.baby ? visit.stage : E.stageOf(c).id, blind: !!visit?.blind, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, mud: visit ? 0 : c.mud, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit || yard || !!pal, yard, pals: pal && { id: pal.id, coat: pal.coat, stage: pal.stage, lv: F.level(s, pal.id) }, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', cast: !!visit?.cast, mend: visit?.mend ?? '', home: s.extras, place: s.place }); };
+const showWorld = () => { const c = who(); G?.set({ phase: c.phase, warmth: c.warmth, coat: c.coat, stage: visit?.baby ? visit.stage : E.stageOf(c).id, blind: !!visit?.blind, mood: c.phase === 'naming' ? 'happy' : face(), ill: c.ill, poops: visit ? 0 : c.poops, pees: visit ? 0 : c.pees, bare: !visit && c.bare, asleep: c.asleep, tangle: c.tangle, mud: visit ? 0 : c.mud, look: c.phase === 'home' ? E.lookOf(c, store.isPro()) : '', theme: visit ? 'klinik' : E.themeOf(s, store.isPro()), clinic: !!visit || yard || !!pal, yard, pals: pal && { id: pal.id, coat: pal.coat, stage: pal.stage, lv: F.level(s, pal.id) }, fav: visit ? '' : E.favOf(s), signs: Object.keys(s.vet?.signs ?? {}), who: visit?.id ?? '', trace: visit?.trace ?? '', cast: !!visit?.cast, mend: visit?.mend ?? '', home: s.extras, place: s.place }); };
 
 const loginBtn = () => store.cloud.ready && !store.cloud.nick ? '<button class="go" data-acc="login">Hesabım var, kedimi getir</button>' : '';
 
@@ -338,7 +339,22 @@ function playShow() {
     else if (c.good) { sign.innerHTML = '<strong>Harika!</strong>'; buzz(25); snd.clap(1); tell('Harika!'); el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop'); } else if (c.late) { sign.className = ''; tell('Olsun, sıradakine geçelim.'); }
   };
 }
-const EXAM = { termometre: ['cheek', 'Termometreyi yanağına tut'], stetoskop: ['chest', 'Stetoskopu göğsüne koy ve kalbini dinle'], buyutec: ['back', 'Büyüteci tüylerine tut'], el: ['belly', 'Karnına yumuşakça dokun'] };
+// Aletle muayene: sahne bulunanı bildirir, alttaki gösterge çizer (büyüteç ve el: bakılan yerler, termometre: derece, stetoskop: ses çizgisi).
+function lookWith(back, tool, ill, opt, finish) {
+  const P = M.plan(tool, ill, opt), num = t => t.toFixed(1).replace('.', ','); stepOut(back, 'bak', { tool, plan: P }, P.hint, finish); if (!G || !care) return;
+  const d = document.createElement('div'), lit = new Set(), line = []; d.id = 'olc'; d.className = tool; d.setAttribute('aria-hidden', 'true');
+  d.innerHTML = tool === 'termometre' ? `<strong>--,-</strong><div class="scale"><em style="left:${M.scale(M.NORMAL[0]) * 100}%;right:${100 - M.scale(M.NORMAL[1]) * 100}%">normal</em><u></u></div>` : tool === 'stetoskop' ? '<canvas width="600" height="120"></canvas><span></span>' : P.spots.map(q => `<span data-spot="${q}">${M.NAMES[q]}</span>`).join(''); $('care').append(d);
+  const cv = d.querySelector('canvas'), q = cv?.getContext('2d'); let at = '';
+  const draw = () => { q.clearRect(0, 0, 600, 120); q.lineWidth = 6; q.lineJoin = 'round'; q.strokeStyle = at === 'belly' ? '#ffc53d' : '#8ff2c8'; q.beginPath(); line.forEach((v, i) => q.lineTo(600 - (line.length - 1 - i) * 5, 68 - Math.max(-1, Math.min(1, v)) * 52)); q.stroke(); };
+  onCall = k => {
+    if ('temp' in k) { const t = Math.max(34, k.temp); d.querySelector('strong').textContent = num(t); d.querySelector('u').style.left = `${M.scale(t) * 100}%`; if (k.end && !lit.has('son')) { lit.add('son'); d.classList.add(M.fever(P.temp) === 'normal' ? 'iyi' : 'dikkat'); buzz([30, 40, 30]); } }
+    if ('wave' in k) { if (k.at !== at) { at = k.at; if (at) d.querySelector('span').textContent = at === 'chest' ? `Kalp: dakikada ${P.pulse}` : 'Karın sesi'; } line.push(k.wave); if (line.length > 120) line.shift(); draw(); }
+    if (k.beat) buzz(8);
+    if (k.spy) { buzz(20); tell('Bir şey gördün! Büyüteci orada tut.'); }
+    if (k.seen) { d.querySelector(`[data-spot=${k.seen}]`)?.classList.add(k.bad ? 'dikkat' : 'iyi'); if (k.bad) buzz([40, 40, 40]); if (tool === 'stetoskop' && k.seen === 'chest') tell('Şimdi karnını dinle'); lit.add(k.seen); }
+    if ((k.bad && tool !== 'stetoskop') || k.end || (tool !== 'termometre' && lit.size === P.spots.length)) { if (!lit.has('söz')) { lit.add('söz'); tell(P.text); } }
+  };
+}
 // Doğru tedavi elle yapılır. act: tut, damla(t), sür, sar, çek, çıkar. Diğerleri evdeki bakımın aynısıdır.
 const CURE = {
   nezle: ['tedavi', { act: 'sur', tool: 'mendil', spot: 'nose', need: 2.2 }, 'Mendille burnunu sil'], parazit: ['tedavi', { act: 'tut', tool: 'hap', spot: 'mouth' }, 'İlacı ağzına götür'], idrar: ['tedavi', { act: 'tut', tool: 'hap', spot: 'mouth' }, 'İlacı ağzına götür'],
@@ -357,7 +373,7 @@ function useTool(id) {
   const back = () => { if (!who().exam) return; note = ''; show('exam', true); };
   if (who().exam?.tools.includes(id)) return back();
   const end = () => { E.examine(who(), id); buzz(25); back(); };
-  if (id !== 'rontgen') return stepOut(back, 'exam', { tool: id, spot: EXAM[id][0] }, EXAM[id][1], end);
+  if (id !== 'rontgen') return lookWith(back, id, who().ill, { stage: E.stageOf(who()).id }, end);
   stepOut(back, 'rontgen', {}, 'Çerçeveyi sapından tut, halkalara götür', end); if (G) onCall = k => { if (k.found) { buzz([40, 40, 40]); tell('Bir şey göründü! İyi bak.'); } };
 }
 function giveShot(id) {
@@ -380,7 +396,7 @@ function receiveBack(id) {
 const again = () => show('kontrol', true);
 function lookAgain() {
   const t = C.PLANS[visit.back.ill].tool, mine = visit, end = () => { if (visit !== mine) return; visit.step = 'karar'; note = ''; buzz(25); again(); };
-  if (t !== 'rontgen') return stepOut(again, 'exam', { tool: t, spot: EXAM[t][0] }, EXAM[t][1], end);
+  if (t !== 'rontgen') return lookWith(again, t, visit.trace || null, { stage: E.stageOf(visit.cat).id, text: C.sees(visit.back), mild: true }, end);
   stepOut(again, 'rontgen', {}, 'Çerçeveyi sapından tut, halkalara götür', end); if (G) onCall = k => { if (k.found) { buzz(40); tell('Kırığın olduğu yer burası. İyi bak!'); } };
 }
 function decide(stop) {
@@ -393,13 +409,13 @@ function careAgain() {
   if (visit.step === 'bakim') go(MORE[c.ill], endBack);
 }
 function endBack() {
-  const r = K.recheck(s, visit.id, Date.now()); if (!r) return panel.open ? close() : goHome(); result = { ...r, ill: visit.back.ill }; note = ''; snd.win(); snd.coin(); buzz([30, 50, 60]); cheer('happy', 6000); if (r.end) G?.hearts(5); store.write(s); update(); again();
+  const r = K.recheck(s, visit.id, Date.now()); if (!r) return panel.open ? close() : goHome(); visit.trace = ''; result = { ...r, ill: visit.back.ill }; note = ''; snd.win(); snd.coin(); buzz([30, 50, 60]); cheer('happy', 6000); if (r.end) G?.hearts(5); store.write(s); update(); showWorld(); again();
 }
 // Kurtarılan yavru: kutudan çıkar, altı turda büyür, yuvasına gider.
 const NURSE = {
   isit: ['Havluyla ısıt', ['tedavi', { act: 'sur', tool: 'havlu', spot: 'stomach', need: 3, cold: true }, 'Havluyla nazikçe ov, ısınsın']], besle: ['Biberonla besle', ['tedavi', { act: 'emzir', tool: 'biberon', spot: 'mouth', need: 5 }, 'Biberonu ağzına götür ve tut']],
   sil: ['Karnını sil', ['tedavi', { act: 'sur', tool: 'pamuk', spot: 'stomach', need: 2 }, 'Islak pamukla karnının altını sil']], goz: ['Gözlerini sil', ['tedavi', { act: 'sur', tool: 'pamuk', spot: 'eye', need: 1.8 }, 'Nemli pamukla gözünü nazikçe sil']],
-  mama: ['İlk mamasını ver', ['pour', { food: 'yas' }, 'Yumuşak mamayı kabına koy']], dinle: ['Kalbini dinle', ['exam', { tool: 'stetoskop', spot: 'chest' }, 'Stetoskopu göğsüne koy']], tart: ['Tart', ['tart', { tool: 'tarti' }, 'Yavruyu tut, tartının üstüne bırak']],
+  mama: ['İlk mamasını ver', ['pour', { food: 'yas' }, 'Yumuşak mamayı kabına koy']], dinle: ['Kalbini dinle', ['bak', { tool: 'stetoskop' }]], tart: ['Tart', ['tart', { tool: 'tarti' }, 'Yavruyu tut, tartının üstüne bırak']],
 };
 const DONE = { isit: 'Isındı, titremesi geçti.', besle: 'Sütünü bitirdi. Karnı doydu!', sil: 'Tuvaletini yaptı, rahatladı.', goz: 'Gözlerini açtı ve ilk kez seni gördü!', mama: 'İlk mamasını yedi. Bıyıkları bile mama oldu!', dinle: 'Kalbi düzenli ve güçlü atıyor.' };
 const kit = () => s.vet.rescue.baby, tend = () => { const b = kit(); if (b && visit?.baby) Object.assign(visit, { stage: 'b' + b.r, blind: R.blind(b), age: R.ROUNDS[b.r].age }); if (b?.n) visit.cat.name = b.n; update(); showWorld(); };
@@ -413,7 +429,8 @@ function nameKit(n) { if (!visit?.baby || !R.call(s, n)) return; snd.trill(); bu
 function askKit(ok) { if (!visit?.baby) return; const r = R.ask(s, ok); if (!r) return; r.ok ? snd.pop(600) : snd.oops(); buzz(r.ok ? 20 : [30, 40, 30]); note = r.msg; tended(); }
 function tendKit() {
   const b = kit(); if (!b || !visit?.baby || care) return; const id = R.step(b), mine = visit, job = NURSE[id]; if (!job) return; const [kind, opt, text] = job[1], W = R.ROUNDS[b.r].w;
-  stepOut(() => show('minik', true), kind, id === 'tart' ? { ...opt, grams: W } : { ...opt }, text, () => {
+  const back = () => show('minik', true), go = end => kind === 'bak' ? lookWith(back, opt.tool, null, { stage: 'b' + b.r }, end) : stepOut(back, kind, id === 'tart' ? { ...opt, grams: W } : { ...opt }, text, end);
+  go(() => {
     if (visit !== mine || !R.did(s, id)) return; buzz(25); note = DONE[id] ?? (b.r ? `${W} gram! Geçen seferden ${W - R.ROUNDS[b.r - 1].w} gram fazla.` : `${W} gram. Bir elma kadar hafif!`); if (id === 'goz') { G?.sparkle(); snd.win(); }
     if (R.step(b) === 'tur') { const r = R.endRound(s, Date.now()), x = K.gain(s, r.xp); result = { ...r, up: x.up, note }; note = ''; snd.win(); snd.coin(); cheer('happy', 5000); store.write(s); update(); return show('minik', true); } tended();
   });

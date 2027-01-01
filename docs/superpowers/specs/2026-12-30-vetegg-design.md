@@ -194,3 +194,13 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Sesler:** Kum eşeleme ve tırmalama artık gerçek kedi kayıtlarıdır, her pati çekişinde bir vuruş çalar. Kürek ve elle örtme ayrı bir kedi kumu kaydındandır.
 - **Ses düzeltmesi:** Sayfa gizlenmeden gelen arama ya da alarmdan sonra da iPhone'da ilk dokunuş ses bağlantısını yeniler.
 - **Kendiliğinden:** Otomatik sürerken ekrana dokunulursa düğme yeniden basılabilir olur.
+
+## Sürüm 18: gerçek muayene
+
+- **Kural:** `muayene.js` her alet ve dert için bakılacak yerleri, sorunun nerede çıkacağını, dereceyi, nabzı ve duyulacak sesi söyler. Bulgu yazıları `engine.js` ve `kontrol.js`'tedir. Yer listesi derde göre değişmez, cevabı ele vermez.
+- **Büyüteç:** Camın içi aynı sahnenin yakından çizilmiş halidir. Kulak, göz, ağız, tüy, pati ve kuyruk altı gezilir. Diş taşı, çene kızarıklığı, kuyruk altındaki parçalar, dolaşık tüy ve sulanan göz artık kedide görünür. Kontrol gününde aynı izin azı kalır.
+- **Stetoskop:** Önce kalp, sonra karın dinlenir. Ses ekrandaki çizgide de akar, telefon her atışta hafifçe titrer. Nezlede hırıltı, mide derdinde gurultu duyulur, yutmada karın sessizdir.
+- **Termometre:** Kulağa tutulur, derece gerçek değere tırmanır. Yeşil bant normal aralıktır (38 - 39,2).
+- **Elle:** Altı yere basılır. Acıyan yerde kedi irkilip miyavlar, kaşıntılı yerde kaşınır, şiş karın yalnızca guruldar.
+- **Sesler:** Kalp atışı gerçek bir kedinin kaydıdır. Küçük hoparlörde duyulsun diye üst sesleri güçlendirilir (`ses.py`: `ust`, `hiz`).
+- **Yedek:** 3B yoksa bulgu eskisi gibi doğrudan yazılır. Herkese açıktır, Pro istemez.
