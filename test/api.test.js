@@ -46,7 +46,7 @@ async function panel() {
 before(async () => {
   if (skip) return;
   sql(`$p->exec('SET FOREIGN_KEY_CHECKS=0');foreach(['users','sessions','devices','visits','codes','subs','hits','settings','admins','admin_sessions'] as $t)$p->exec("DROP TABLE IF EXISTS $t");`);
-  for (const f of ['api', 'lib', 'vetx', 'setup.php', 'gizlilik.php', 'index.html']) cpSync(new URL('../web/' + f, import.meta.url), join(root, f), { recursive: true });
+  for (const f of ['api', 'lib', 'vetx', 'setup.php', 'gizlilik.php', 'index.html', 'oyun.html']) cpSync(new URL('../web/' + f, import.meta.url), join(root, f), { recursive: true });
   rmSync(join(root, 'lib/config.php'), { force: true });
   php = spawn('php', ['-S', `localhost:${PORT}`, '-t', root], { env: { ...process.env, PHP_CLI_SERVER_WORKERS: '6' }, stdio: 'ignore', detached: true });
   for (let i = 0; i < 50; i++) { try { await fetch(URL_ + '/index.html'); return; } catch { await new Promise(r => setTimeout(r, 100)); } }

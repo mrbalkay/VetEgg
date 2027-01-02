@@ -73,7 +73,7 @@ before(async () => {
   if (skip) return;
   await new Promise(r => store.listen(0, r));
   sql(`$p->exec('SET FOREIGN_KEY_CHECKS=0');foreach(${JSON.stringify(TABLES).replace(/"/g, "'")} as $t)$p->exec("DROP TABLE IF EXISTS $t");`);
-  for (const f of ['api', 'lib', 'vetx', 'setup.php', 'gizlilik.php', 'kosullar.php', 'destek.php', 'index.html']) cpSync(new URL('../web/' + f, import.meta.url), join(root, f), { recursive: true });
+  for (const f of ['api', 'lib', 'vetx', 'setup.php', 'gizlilik.php', 'kosullar.php', 'destek.php', 'index.html', 'oyun.html']) cpSync(new URL('../web/' + f, import.meta.url), join(root, f), { recursive: true });
   for (const f of ['config.php', 'market-keys.php']) rmSync(join(root, 'lib', f), { force: true });
   php = spawn('php', ['-S', `localhost:${PORT}`, '-t', root], { env: { ...process.env, PHP_CLI_SERVER_WORKERS: '4' }, stdio: 'ignore', detached: true });
   for (let i = 0; i < 50; i++) { try { await fetch(URL_ + '/index.html'); break; } catch { await new Promise(r => setTimeout(r, 100)); } }
@@ -187,6 +187,7 @@ test('eski kurulum güncellenince tablo kendiliğinden eklenir; kod ve mağaza s
   assert.match(await admin.get(`?s=oyuncu&id=${id}`), /Mağazadan alınmış abonelik yok/);
   for (const p of ['ozet', 'pro', 'oyuncular', 'magaza']) assert.ok((await admin.get('?s=' + p)).includes('</html>'), p);
   for (const p of ['/kosullar.php', '/gizlilik.php', '/destek.php', '/destek.php?uygulama=1']) assert.equal((await fetch(URL_ + p)).status, 200);
+  { const site = await (await fetch(URL_ + '/gizlilik.php')).text(), app = await (await fetch(URL_ + '/gizlilik.php?uygulama=1')).text(); assert.match(site, /site\.js[\s\S]*oyun\.html/); assert.doesNotMatch(app, /<script|oyun\.html|sayac|<details class="kart">/); assert.match(app, /destek\.php\?uygulama=1/); }
   assert.match(await admin.act({ act: 'anahtar-sil', which: 'apple' }), /satış kapandı/); assert.deepEqual((await app()('ping')).market, { ios: false, android: true });
   assert.ok(existsSync(join(root, 'lib/market-keys.php')));
 });

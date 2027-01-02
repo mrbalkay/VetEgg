@@ -1,6 +1,6 @@
 # VetEgg iPhone ve Android uygulaması
 
-Oyunun kendisi (`../web/index.html`, `web/js`, `web/css`) uygulamaya gömülür, internetsiz de açılır. Hesap ve Pro, `https://vetegg.balkay.net` sunucusuyla çalışır. Satın alma App Store ve Google Play'in kendi penceresinden yapılır.
+Oyunun kendisi (`../web/oyun.html`, `web/js`, `web/css`) uygulamaya gömülür, internetsiz de açılır. Hesap ve Pro, `https://vetegg.balkay.net` sunucusuyla çalışır. Satın alma App Store ve Google Play'in kendi penceresinden yapılır.
 
 - Paket kimliği (iki mağazada): `net.balkay.vetegg`
 - Abonelik ürünleri: `vetegg_pro_aylik` ve `vetegg_pro_yillik`. Adlar birebir aynı olmalı. Fiyatı mağazada sen belirlersin, uygulama oradan okur.
@@ -78,7 +78,7 @@ Yeni sürümde `android/app/build.gradle` içindeki `versionName` ile Xcode proj
 
 ## 5. Mağazasız güncelleme (OTA)
 
-Yalnızca `web/js`, `web/css`, `web/index.html` gibi oyun dosyaları değiştiyse mağaza beklenmez: ana dala gönderilen her değişiklik testlerden geçince kendiliğinden yayınlanır. Elle yayınlamak için Run workflow, platform **guncelleme**. Sunucu tarafı da değiştiyse önce siteyi güncelle.
+Yalnızca `web/js`, `web/css`, `web/oyun.html` gibi oyun dosyaları değiştiyse mağaza beklenmez: ana dala gönderilen her değişiklik testlerden geçince kendiliğinden yayınlanır. Elle yayınlamak için Run workflow, platform **guncelleme**. Sunucu tarafı da değiştiyse önce siteyi güncelle.
 
 - Paket, deponun `guncelleme` adlı GitHub sürümüne yüklenir. Uygulama açılışta ve öne gelince bakar, arka planda indirir, hazır olunca üstte **Yeni sürüm var** çubuğunu gösterir. Güncelle'ye basılınca oyun kaydedilip yeni sürümle açılır; çubuk kapatılırsa bir sonraki açılışta geçilir.
 - Apple uygulamayı incelerken kendiliğinden yayın durur, onaydan sonra nöbetçi yayınlar.

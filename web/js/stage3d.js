@@ -247,7 +247,7 @@ export function createStage(host, hooks) {
   const plate = new T.Group(), bars = [0, 1, 2, 3].map(() => put(plate, box(1, 1, .06, .02), white)), grip = put(plate, box(.16, .34, .1, .05), teal), lampOn = put(plate, ball(.035, 14), new T.MeshBasicMaterial({ color: '#3bb58a' }), 0, 0, .06, false); plate.visible = false; world.add(plate); let pw = 1, ph = 1;
   function fitPlate(W, H, handle) { pw = W; ph = H; const t = .075; bars.forEach((b, i) => { i < 2 ? (b.scale.set(W + t * 2, t, 1), b.position.set(0, (i ? 1 : -1) * (H + t) / 2, 0)) : (b.scale.set(t, H, 1), b.position.set((i > 2 ? 1 : -1) * (W + t) / 2, 0, 0)); }); grip.visible = handle; grip.position.set(0, -H / 2 - .2, 0); lampOn.position.set(W / 2, H / 2 + t / 2, .06); }
   function xray() {
-    if (!plate.visible || !cat) return; cam.updateMatrixWorld(); const px = (x, y) => { const p = V(x, y, 0).applyQuaternion(plate.quaternion).add(plate.position).project(cam); return [(p.x + 1) / 2 * w, (p.y + 1) / 2 * full]; }, [x0, y0] = px(-pw / 2, -ph / 2), [x1, y1] = px(pw / 2, ph / 2), a = max(0, x0), b = max(0, y0), W = min(w, x1) - a, H = min(full, y1) - b; if (W < 2 || H < 2) return;
+    if (!plate.visible || !cat) return; cam.updateMatrixWorld(); const px = (x, y) => { const p = V(x, y, 0).applyQuaternion(plate.quaternion).add(plate.position).project(cam); return [(p.x + 1) / 2 * fw, (p.y + 1) / 2 * full]; }, [x0, y0] = px(-pw / 2, -ph / 2), [x1, y1] = px(pw / 2, ph / 2), a = max(0, x0), b = max(0, y0), W = min(fw, x1) - a, H = min(full, y1) - b; if (W < 2 || H < 2) return;
     gl.setScissor(a, b, W, H); gl.setScissorTest(true); gl.setClearColor(0x0b2a3f, 1); gl.shadowMap.autoUpdate = false; cam.layers.set(1); gl.render(world, cam); cam.layers.set(0); gl.shadowMap.autoUpdate = true; gl.setClearColor(0x000000, 1); gl.setScissorTest(false);
   }
 
@@ -261,10 +261,10 @@ export function createStage(host, hooks) {
   TOOL.buyutec.traverse(o => { o.castShadow = o.receiveShadow = false; });
   function magnify() {
     const g = TOOL.buyutec; if (!magni || !g.visible || !cat) return false; cam.updateMatrixWorld(); g.quaternion.copy(cam.quaternion); g.updateMatrixWorld(true);
-    const c = g.position.clone().project(cam), e = V(LENS * g.scale.x, 0, 0).applyQuaternion(cam.quaternion).add(g.position).project(cam), rx = hypot(e.x - c.x, (e.y - c.y) * full / w), ry = rx * w / full, m = lensCam.projectionMatrix.copy(cam.projectionMatrix).elements;
+    const c = g.position.clone().project(cam), e = V(LENS * g.scale.x, 0, 0).applyQuaternion(cam.quaternion).add(g.position).project(cam), rx = hypot(e.x - c.x, (e.y - c.y) * full / fw), ry = rx * fw / full, m = lensCam.projectionMatrix.copy(cam.projectionMatrix).elements;
     for (let i = 0; i < 16; i += 4) { m[i] = ZOOM / rx * (m[i] - c.x * m[i + 3]); m[i + 1] = ZOOM / ry * (m[i + 1] - c.y * m[i + 3]); } lensCam.projectionMatrixInverse.copy(lensCam.projectionMatrix).invert(); lensCam.position.copy(cam.position); lensCam.quaternion.copy(cam.quaternion);
-    const x = (c.x - rx + 1) / 2 * w, y = (c.y - ry + 1) / 2 * full, r = ring.visible; g.visible = ring.visible = false; gl.autoClear = false; gl.clear(); gl.setViewport(x, y, rx * w, ry * full); gl.setScissor(x, y, rx * w, ry * full); gl.setScissorTest(true); gl.render(world, lensCam);
-    gl.setScissorTest(false); gl.setViewport(0, 0, w, full); g.visible = true; ring.visible = r; gl.clearDepth(); gl.shadowMap.autoUpdate = false; gl.render(world, cam); gl.shadowMap.autoUpdate = gl.autoClear = true; return true;
+    const x = (c.x - rx + 1) / 2 * fw, y = (c.y - ry + 1) / 2 * full, r = ring.visible; g.visible = ring.visible = false; gl.autoClear = false; gl.clear(); gl.setViewport(x, y, rx * fw, ry * full); gl.setScissor(x, y, rx * fw, ry * full); gl.setScissorTest(true); gl.render(world, lensCam);
+    gl.setScissorTest(false); gl.setViewport(0, 0, fw, full); g.visible = true; ring.visible = r; gl.clearDepth(); gl.shadowMap.autoUpdate = false; gl.render(world, cam); gl.shadowMap.autoUpdate = gl.autoClear = true; return true;
   }
   tool('el', g => { const m = std('#ffd3b0', .6); const p = put(g, ball(.14), m, 0, -.06, .14); p.scale.set(1, 1.05, .5); for (let i = 0; i < 4; i++) { const f = put(g, ball(.045, 14), m, -.1 + i * .066, .1 + (i === 1 || i === 2 ? .03 : 0), .1); f.scale.set(1, 2.1, .9); } const t = put(g, ball(.045, 14), m, .15, -.05, .12); t.scale.set(1, 1.9, .9); t.rotation.z = -.8; const c = put(g, new T.CylinderGeometry(.1, .13, .3, 20), teal, .04, -.32, .17); c.rotation.z = .1; });
   tool('asi', g => { const b = put(g, new T.CylinderGeometry(.06, .06, .36, 18), new T.MeshStandardMaterial({ color: '#bfeefa', roughness: .15, transparent: true, opacity: .75 }), .16, .16, .22); b.rotation.z = -.78; const n = put(g, new T.CylinderGeometry(.008, .003, .16, 8), steel, -.03, -.03, .2); n.rotation.z = -.78; const p = put(g, new T.CylinderGeometry(.03, .03, .22, 12), white, .34, .34, .22); p.rotation.z = -.78; const c = put(g, new T.CylinderGeometry(.075, .075, .03, 18), red, .42, .42, .22); c.rotation.z = -.78; });
@@ -832,11 +832,12 @@ export function createStage(host, hooks) {
   function moodHold(m, sec, on) { if (on) { moodNow = m; moodUntil = clock + sec; } }
 
   /* ---------- Kare ---------- */
-  let clock = 0, last = 0, w = 0, h = 0, full = 0, pad = 0, pan = 0, slow = 0, frames = 0, dpr = min(2, devicePixelRatio || 1), paused = false, skip = 0, snoreT = 0, zzT = 0, dead = false;
+  let clock = 0, last = 0, w = 0, h = 0, full = 0, pad = 0, fw = 0, side = 0, pan = 0, slow = 0, frames = 0, dpr = min(2, devicePixelRatio || 1), paused = false, skip = 0, snoreT = 0, zzT = 0, dead = false;
   function layout() {
     const b = host.getBoundingClientRect(); const i = host.parentElement.getBoundingClientRect(); if (!b.width || !b.height || !i.height) return;
     // Tuval telefonda üst ve alt düğmelerin arkasına da uzanır; kedi ortadaki boş alana göre yerleşir.
-    w = b.width; h = i.height; full = b.height; pad = i.top - b.top; gl.setPixelRatio(dpr); gl.setSize(w, full, false); cam.setViewOffset(w, h, 0, -pad, w, full);
+    // Tanıtım sitesinde oda yazıların arkasına, sola da uzanır (side).
+    w = i.width; h = i.height; fw = b.width; full = b.height; pad = i.top - b.top; side = i.left - b.left; gl.setPixelRatio(dpr); gl.setSize(fw, full, false); cam.setViewOffset(w, h, -side, -pad, fw, full);
   }
   { const ro = new ResizeObserver(layout); ro.observe(host); ro.observe(host.parentElement); } layout();
   function frame(now) {
@@ -889,7 +890,7 @@ export function createStage(host, hooks) {
   }
   const C1 = new T.Color('#7f93d6'), C2 = new T.Color('#9fb4ff'), C3 = new T.Color('#1c2b5e'), C4 = new T.Color(.2, .25, .5), C5 = new T.Color(.32, .36, .62), C6 = new T.Color(.2, .17, .28);
   const tanFit = width => max((h < 330 ? 2.75 : 3.45) * (.7 + .3 * width / 3.5) / (2 * .268), width / (2 * .268 * max(.2, w / h)));
-  const screen = p => { p.project(cam); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * full - pad]; };
+  const screen = p => { p.project(cam); return [(p.x + 1) / 2 * fw - side, (1 - p.y) / 2 * full - pad]; };
   requestAnimationFrame(frame);
 
   /* ---------- Portre: panellerdeki kedi resimleri ---------- */

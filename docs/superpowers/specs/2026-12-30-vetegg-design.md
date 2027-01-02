@@ -221,3 +221,10 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Çocuk ve veli:** Uygulamada hesap açmak da yetişkin sorusu ister. Oyun istatistiğinde kedinin adı gitmez, menüden kapatılınca sunucudaki kayıt silinir. Hesap silmek ve baştan başlamak da bu kaydı siler.
 - **Destek sayfası:** `destek.php`; iletişim adresi, geri yükleme, iptal, PIN ve silme yanıtları.
 - **Saklama süresi:** 365 günlük silme artık saatlik işte çalışır.
+
+## Sürüm 21: Canlı tanıtım sitesi
+
+- `/` artık tanıtım sitesidir, oyun `/oyun.html` adresindedir. Ana ekrana eklenmiş eski kısayol ve uygulama doğrudan oyunu açar.
+- Sayfanın arkasında oyunun gerçek 3B odası durur (`web/site/site.js`, `stage3d.js`). Kart değiştikçe oda değişir: yumurta, mama, tarak, olta, klinik, balkon, oda rengi. Oynamış ziyaretçi kendi kedisini görür; çatlatılan yumurtanın kedisi oyuna taşınır.
+- Gizlilik, koşullar ve destek aynı odanın içinde açılır, sayfa yenilenmez (`web/lib/site.php`). Betik olmadan ve uygulamadan (`?uygulama`) yalnızca metin gösterilir.
+- Gizlilik sayfasından oyun istatistiği kapatılıp kayıt silinebilir.

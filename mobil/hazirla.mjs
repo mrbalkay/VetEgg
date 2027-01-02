@@ -15,9 +15,9 @@ if (!Number.isInteger(no) || no < 0) throw new Error('DERLEME_NO tam sayı olmal
 rmSync(at('www'), { recursive: true, force: true }); mkdirSync(at('www'));
 for (const f of ['css', 'js', 'fonts', 'icons', 'ses']) cpSync(at('../web/' + f), at('www/' + f), { recursive: true });
 cpSync(at('node_modules/@capacitor/core/dist/capacitor.js'), at('www/js/capacitor.js'));
-const html = readFileSync(at('../web/index.html'), 'utf8').replace(/<link rel="manifest"[^>]*>\n/, '');
+const html = readFileSync(at('../web/oyun.html'), 'utf8').replace(/<link rel="manifest"[^>]*>\n/, '');
 const mark = '<script type="module" src="js/app.js"></script>';
-if (!html.includes(mark)) throw new Error('index.html değişmiş, uygulama betiği bulunamadı.');
+if (!html.includes(mark)) throw new Error('oyun.html değişmiş, uygulama betiği bulunamadı.');
 // Oyun dosyalarının izi: içeriği değişmeyen gönderim güncelleme sayılmaz.
 const h = createHash('sha256').update(server + html);
 for (const f of readdirSync(at('www'), { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => `${f.parentPath}/${f.name}`.replaceAll('\\', '/')).sort()) h.update(f.slice(f.indexOf('/www/'))).update(readFileSync(f));

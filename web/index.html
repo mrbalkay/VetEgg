@@ -3,34 +3,75 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>VetEgg</title>
-<meta name="claude:search" content="VetEgg, Türkçe bir sanal kedi ve veterinerlik oyunu. Hediye yumurtadan çıkan yavru kediyi besler, kum kabını temizler, muayene ve tedavi eder, büyütürsün. Renkli çizimli evcil hayvan bakım oyunu.">
-<meta name="theme-color" content="#ffc53d">
-<meta name="description" content="Yumurtadan çıkan yavru kediyi besle, temizle, muayene et ve büyüt.">
+<title>VetEgg: yumurtadan kedin çıksın</title>
+<script>
+// Ana ekrana eklenmiş oyun bu adresle açılırsa doğrudan oyuna gider.
+if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || new URLSearchParams(location.search).has('2b')) location.replace('oyun.html' + location.search);
+</script>
+<meta name="claude:search" content="VetEgg, Türkçe bir sanal kedi ve veterinerlik oyununun tanıtım sitesi. Ziyaretçi sayfadaki üç boyutlu odada yumurtayı çatlatır, çıkan yavru kediyi besler, tarar, bacağını sarar; oyunu tarayıcıda açar.">
+<meta name="description" content="Yumurtanı ısıt, yavru kedini büyüt, kendi kliniğini aç. Reklamsız, ücretsiz Türkçe kedi ve veterinerlik oyunu. Tarayıcıda hemen oyna.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:title" content="VetEgg: yumurtadan kedin çıksın">
+<meta property="og:description" content="Yumurtanı ısıt, yavru kedini büyüt, kendi kliniğini aç.">
+<meta property="og:image" content="https://vetegg.balkay.net/site/kapak.jpg">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://vetegg.balkay.net/">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
-<meta name="apple-mobile-web-app-title" content="VetEgg">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="css/font.css">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="site/site.css">
+<script type="module" src="site/site.js"></script>
 </head>
-<body>
-<main id="game">
-  <header id="top" hidden>
-    <div id="who"><strong id="name"></strong><span id="stage"></span></div>
-    <button id="shop" class="chip" data-open="shop"></button>
-    <button id="card" class="chip" data-open="card"></button>
-    <button id="menu" class="chip" data-open="menu" aria-label="Menü"></button>
-    <div id="stats"></div>
-  </header>
-  <section id="scene" aria-label="Oda"><div id="world"></div><div id="ui"></div></section>
-  <nav id="dock" aria-label="Bakım" hidden></nav>
+<body data-sayfa="tanitim">
+<a class="atla" href="#sayfa">İçeriğe geç</a>
+<header id="ust"><a class="marka" href="/">VetEgg</a>
+<nav aria-label="Sayfalar"><a href="/destek.php">Destek</a><a href="/gizlilik.php">Gizlilik</a><a href="/kosullar.php">Koşullar</a></nav>
+<button id="ses" type="button" hidden>Sesi kapat</button><a class="dugme" href="/oyun.html">Oyna</a></header>
+<div id="sahne" aria-label="Kedinin odası"><div id="bos"><div id="dunya"></div><p id="soz" role="status" hidden></p><div id="is" hidden><i><b></b></i><button type="button" data-kendi>Kendiliğinden</button><button type="button" data-birak>Bırak</button></div></div></div>
+<main id="sayfa" tabindex="-1">
+<section class="kart bas" data-oda="yumurta">
+  <h1 id="baslik">Yumurtana dokun, kedin çıksın</h1>
+  <p>VetEgg'de bir yumurtan olur. Isıtırsın, içinden yavru kedin çıkar; besler, tarar, iyileştirir ve büyütürsün. Bu odadaki kedi oyundaki kedinin ta kendisi, dokunabilirsin.</p>
+  <p class="dugmeler"><a class="dugme buyuk" href="/oyun.html" id="oyna">Tarayıcıda oyna</a><span data-magaza>iPhone ve Android uygulaması yakında</span></p>
+</section>
+<section class="kart" data-oda="mama">
+  <h2>Mamasını sen dökersin</h2>
+  <p>Paketi kabın üstünde tut, mama dolsun. Kedin gelir, çıtır çıtır yer, sonra yalanır.</p>
+  <button class="dugme" type="button" data-yap="mama">Mama ver</button>
+</section>
+<section class="kart" data-oda="tara">
+  <h2>Tarak tüylerinde iz bırakır</h2>
+  <p>Karışık tüyler tarağın gittiği yöne yatar. Okşayınca mırlar; en sevdiği yeri bulmak sana kalmış.</p>
+  <button class="dugme" type="button" data-yap="tara">Tarağı al</button>
+</section>
+<section class="kart" data-oda="oyun">
+  <h2>Siner, kalçasını sallar, atlar</h2>
+  <p>Oltayı gezdir, topu fırlat. Kedin gerçek bir kedi gibi avlanır. Kedi dilini öğrendikçe ne istediğini de anlarsın.</p>
+  <button class="dugme" type="button" data-yap="oyun">Oltayı salla</button>
+</section>
+<section class="kart" data-oda="klinik">
+  <h2>Kliniğinde 24 hasta seni bekler</h2>
+  <p>Kalbini dinle, röntgenini çek, teşhisi koy, tedaviyi seç. Bu hastanın bacağı incinmiş. Sargıyı sen sar.</p>
+  <button class="dugme" type="button" data-yap="klinik">Bacağını sar</button>
+</section>
+<section class="kart" data-oda="balkon">
+  <h2>Balkonda kedi otu yetişir</h2>
+  <p>Tohumu ek, sula, büyüyünce kedine koklat. Kelebeklere dokunursan peşlerinden zıplar.</p>
+  <button class="dugme" type="button" data-yap="balkon">Saksıyı sula</button>
+</section>
+<section class="kart" data-oda="oda">
+  <h2>Bakım ücretsiz, süsler Pro'da</h2>
+  <p>Mama, bakım, muayene ve tedavi her zaman ücretsizdir. VetEgg Pro isteğe bağlı bir aboneliktir: dört kediye kadar yeni yumurta, deniz ve orman odaları, papyon ve çiçekli taç.</p>
+  <div class="renkler" role="group" aria-label="Oda"><button type="button" data-renk="sari" aria-pressed="true">Sarı oda</button><button type="button" data-renk="deniz" aria-pressed="false">Deniz (Pro)</button><button type="button" data-renk="orman" aria-pressed="false">Orman (Pro)</button></div>
+</section>
+<section class="kart" data-oda="son">
+  <h2>Veliler için</h2>
+  <ul><li>Reklam ve sohbet yoktur.</li><li>Hesap açmadan oynanır, ad ya da e-posta istenmez.</li><li>Kedi cezalandırılmaz, oyuncu azarlanmaz.</li><li>Uygulamada satın almadan önce yetişkin sorusu çıkar.</li></ul>
+  <p>Neyi sakladığımızı <a href="/gizlilik.php">Gizlilik</a> sayfasında, sorularının yanıtını <a href="/destek.php">Destek</a> sayfasında bulursun.</p>
+  <p class="dugmeler"><a class="dugme buyuk" href="/oyun.html">Tarayıcıda oyna</a></p>
+</section>
 </main>
-<div id="rain" hidden></div>
-<dialog id="panel"></dialog>
-<noscript>VetEgg için JavaScript açık olmalı.</noscript>
-<script type="module" src="js/app.js"></script>
+<footer><a href="/destek.php">Destek</a><a href="/gizlilik.php">Gizlilik</a><a href="/kosullar.php">Koşullar</a></footer>
 </body>
 </html>

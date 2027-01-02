@@ -68,7 +68,7 @@ function input(string $id, string $label, string $attrs = '', string $help = '')
 <?php if ($done): ?>
   <p class="ok">Kurulum tamamlandı.</p>
   <p><?= $removed ? 'setup.php güvenlik için silindi.' : 'setup.php silinemedi. Artık çalışmaz, ama sunucudan elle silmen iyi olur.' ?></p>
-  <p><a class="btn" href="/vetx/">Yönetim paneline gir</a> <a class="btn plain" href="/">Oyunu aç</a></p>
+  <p><a class="btn" href="/vetx/">Yönetim paneline gir</a> <a class="btn plain" href="/oyun.html">Oyunu aç</a></p>
 <?php elseif (installed()): ?>
   <p>Kurulum zaten yapılmış. Bu sayfa artık çalışmaz; setup.php dosyasını silebilirsin.</p>
 <?php else: ?>
