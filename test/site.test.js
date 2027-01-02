@@ -15,6 +15,9 @@ test('tanıtımdan oyuna gidilir, ana ekrandaki eski kısayol doğrudan oyunu a�
   assert.ok(existsSync(web('oyun.html'))); assert.match(home, /href="\/oyun\.html"/); assert.match(home, /display-mode: standalone[^\n]*location\.replace\('oyun\.html'/);
   const m = JSON.parse(read('manifest.webmanifest')); assert.equal(m.start_url, 'oyun.html'); assert.equal(m.id, '/');
 });
+test('site dosyalarının sürümü çevrimdışı önbelleğinkiyle aynıdır', () => {
+  const v = read('sw.js').match(/'vetegg-(\d+)'/)[1]; for (const t of [home, frame]) for (const f of ['css', 'js']) assert.ok(t.includes(`site/site.${f}?v=${v}`), f);
+});
 test('her kartın ve her sayfanın odası vardır', () => {
   const rooms = js.slice(js.indexOf('const ODA'), js.indexOf('function durum'));
   for (const id of [...[...home.matchAll(/data-(?:oda|yap)="(\w+)"/g)].map(m => m[1]), 'destek', 'gizlilik', 'kosullar']) assert.match(rooms, new RegExp(`\\n  ${id}: `), id);

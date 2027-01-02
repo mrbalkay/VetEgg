@@ -59,6 +59,11 @@ if ! grep -qF "$ROOT/lib/cron.php" <<<"$("$V/v-list-cron-jobs" "$U" json)"; then
   "$V/v-add-cron-job" "$U" 7 '*' '*' '*' '*' "/usr/bin/php $ROOT/lib/cron.php >/dev/null 2>&1"
 fi
 
+# Önbellek ayarı gerçekten geçerli mi?
+if ! curl -sI -m 10 --resolve "$DOMAIN:443:$(hostname -I | awk '{print $1}')" "https://$DOMAIN/js/app.js" | grep -qi 'cache-control: no-cache'; then
+  echo "UYARI: nginx önbellek ayarı siteye işlememiş ($CONF/nginx.ssl.conf_vetegg). Bu satırı geliştiriciye ilet." >&2
+fi
+
 if [ -f "$ROOT/lib/config.php" ]; then say "VetEgg güncel: https://$DOMAIN"; exit 0; fi
 
 if grep -qF "\"${U}_vetegg\"" <<<"$("$V/v-list-databases" "$U" json)"; then

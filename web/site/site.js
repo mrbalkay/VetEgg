@@ -108,6 +108,7 @@ for (const t of ['pointerdown', 'keydown', 'touchend', 'click']) addEventListene
 const sesYaz = on => { $('ses').textContent = on ? 'Sesi kapat' : 'Sesi aç'; };
 addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(bak, 120); }, { passive: true }); addEventListener('resize', bak);
 
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { /* site onsuz da çalışır */ }); // dosyaların yenisi gelsin
 hazirla(); store.connect().then(ok => { magaza(); if (ok) store.hit(saved ?? E.newGame(Date.now()), { open: true }); });
 try {
   if (!document.createElement('canvas').getContext('webgl2')) throw 0;
