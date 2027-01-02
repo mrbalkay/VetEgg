@@ -649,7 +649,8 @@ const VIEWS = {
   acc: () => {
     if (code) return head('Kurtarma kodun') + `<p>PIN'ini unutursan hesabını yalnızca bu kod açar. Bir kâğıda yaz ve sakla, bir daha gösterilmez.</p><p class="code">${code.match(/.{4}/g).join('-')}</p><button class="go" data-close>Yazdım</button>`;
     if (accTab === 'home') return head('Hesabım') + `<p>Takma ad: <strong>${esc(store.cloud.nick)}</strong></p>${noteHtml()}<p>Çıkış yapınca kedin bu cihazdan kalkar, hesabında durur.</p><button class="go" data-logout>Çıkış yap</button>
-      <h3>Hesabı sil</h3><p>Hesabın ve sunucudaki kaydın silinir. Kedin bu cihazda kalır.${store.isPro() && store.bought.until ? ` Pro aboneliği bundan etkilenmez, ${market.storeName} hesabından ayrıca iptal edilir. <button class="link" data-manage>Aboneliği yönet</button>` : ''}</p><form id="acc-delete" class="acc">${field('pin', 'PIN', PIN + ' autocomplete="current-password"')}<button class="go">Hesabı sil</button></form>`;
+      <h3>Hesabı sil</h3><p>Hesabın ve sunucudaki kaydın silinir. Kedin bu cihazda kalır.${store.isPro() && store.bought.until ? ` Pro aboneliği bundan etkilenmez, ${market.storeName} hesabından ayrıca iptal edilir. <button class="link" data-manage>Aboneliği yönet</button>` : ''}</p><button class="go" data-acc="del">Hesabı sil</button>`;
+    if (accTab === 'del') return head('Hesap silinsin mi?') + noteHtml() + `<p><strong>${esc(store.cloud.nick)}</strong> hesabı ve sunucudaki kaydı kalıcı olarak silinir, geri alınamaz. Kedin bu cihazda kalır.</p><form id="acc-delete" class="acc" novalidate>${field('pin', "Silmek için PIN'ini yaz", PIN + ' autocomplete="off"')}<button class="go">Evet, hesabımı sil</button></form><button class="link" data-acc="home">Vazgeç</button>`;
     const swap = s.phase === 'home' ? `<p class="small">Giriş yapınca bu cihazdaki ${esc(s.name)} silinir, yerine hesabındaki kedi gelir.</p>` : '';
     return { register: () => head('Hesap aç') + noteHtml() + `<form id="acc-register" class="acc">${field('nick', 'Takma ad', NICK)}${field('pin', '6 rakamlı PIN', PIN + ' autocomplete="new-password"')}<p class="small">Gerçek adını yazma, eğlenceli bir takma ad seç. Yalnızca takma adın, PIN'in ve oyun kaydın saklanır.</p><button class="go">Hesap aç</button></form><button class="link" data-acc="login">Zaten hesabım var</button>`,
       login: () => head('Giriş yap') + noteHtml() + `<form id="acc-login" class="acc">${field('nick', 'Takma ad', NICK)}${field('pin', 'PIN', PIN + ' autocomplete="current-password"')}${swap}<button class="go">Giriş yap</button></form><button class="link" data-acc="recover">PIN'imi unuttum</button>`,
@@ -830,7 +831,7 @@ async function account(form) {
   if (btn.disabled) return;
   btn.disabled = true;
   const data = Object.fromEntries(new FormData(form));
-  const r = act === 'redeem' ? await store.redeem(data.code) : await store.account(act, data, s);
+  const r = act === 'delete' && !/^\d{6}$/.test(data.pin) ? { ok: false, msg: "Hesabı silmek için 6 rakamlı PIN'ini yaz." } : act === 'redeem' ? await store.redeem(data.code) : await store.account(act, data, s);
   btn.disabled = false;
   if (!r.ok) {
     let p = panel.querySelector('.note');

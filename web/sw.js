@@ -1,5 +1,5 @@
 // Önce ağ, olmazsa önbellek: güncellemeler hemen gelir, oyun çevrimdışı da açılır.
-const CACHE = 'vetegg-27';
+const CACHE = 'vetegg-28';
 const FILES = ['./', 'index.html', 'oyun.html', 'site/site.css', 'site/site.js', 'manifest.webmanifest', 'css/font.css', 'css/style.css', 'js/app.js', 'js/arkadas.js', 'js/art.js', 'js/bahce.js', 'js/balkon.js', 'js/cat3d.js', 'js/engine.js', 'js/foto.js', 'js/klinik.js', 'js/kontrol.js', 'js/kurtarma.js', 'js/market.js', 'js/misafir.js', 'js/muayene.js', 'js/ota.js', 'js/operasyon.js', 'js/oyun.js', 'js/pwa.js', 'js/sesler.js', 'js/sound.js', 'js/stage3d.js', 'js/store.js', 'js/three.js',
   'fonts/baloo2-latin.woff2', 'fonts/baloo2-latin-ext.woff2', 'ses/ses-17284966.mp3', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-180.png'];
 const OURS = new Set(FILES.map(f => new URL(f, self.location).href));
