@@ -8,9 +8,11 @@ const CONFIG = __DIR__ . '/config.php';
 const LOCK_AFTER = 5;
 const LOCK_SECONDS = 900;
 const FOREVER = 4102444800; // 2100: süresiz Pro
-const SCHEMA = 3; // lib/schema.php sürümü
+const SCHEMA = 4; // lib/schema.php sürümü
 // Üyenin Pro bitişi: kod ya da panelden verilen süre ile mağaza aboneliğinden hangisi geçse o. Tablo adı u olmalı.
 const PRO_SQL = "GREATEST(u.pro_until, COALESCE((SELECT MAX(b.expires) FROM subs b WHERE b.user_id=u.id AND b.status IN ('active','grace')),0))";
+// Misafirin Pro bitişi: panelden verilen süre ya da hesaba bağlanmamış mağaza aboneliği. Tablo adı d olmalı.
+const GUEST_PRO_SQL = "GREATEST(d.pro_until, COALESCE((SELECT MAX(b.expires) FROM subs b WHERE b.device=d.id AND b.user_id IS NULL AND b.status IN ('active','grace')),0))";
 const STAGE_NAMES = [0 => 'Yumurta', 1 => 'Yavru', 2 => 'Genç', 3 => 'Yetişkin'];
 
 function installed(): bool { return is_file(CONFIG); }
@@ -37,6 +39,11 @@ function upgrade(): void {
   foreach (require __DIR__ . '/schema.php' as $sql) db()->exec($sql);
   // 3: cihaz kaydı silinirken bütün ziyaretler taranmasın
   if (!q("SHOW INDEX FROM visits WHERE Key_name='device'")->fetch()) try { db()->exec('ALTER TABLE visits ADD KEY device(device)'); } catch (PDOException $e) { if (($e->errorInfo[1] ?? 0) !== 1061) throw $e; } // 1061: aynı anda gelen başka istek ekledi
+  // 4: misafirin oyuncu numarası, Pro'su ve satın alımı
+  foreach (['devices' => ['num', 'ADD COLUMN num INT NOT NULL AUTO_INCREMENT, ADD COLUMN app TINYINT NOT NULL DEFAULT 0, ADD COLUMN played TINYINT NOT NULL DEFAULT 0, ADD COLUMN pro_until BIGINT NOT NULL DEFAULT 0, ADD COLUMN detail TEXT NULL, ADD UNIQUE KEY num(num)'],
+    'subs' => ['device', 'ADD COLUMN device CHAR(64) NULL, ADD KEY device(device)']] as $t => [$col, $add])
+    if (!q("SHOW COLUMNS FROM $t LIKE '$col'")->fetch()) try { db()->exec("ALTER TABLE $t $add"); } catch (PDOException $e) { if (($e->errorInfo[1] ?? 0) !== 1060) throw $e; } // 1060: aynı anda gelen başka istek ekledi
+  q('UPDATE devices SET played=1 WHERE played=0 AND (stage>0 OR installed>0)'); // eskiden yalnızca tanıtım sayfasına bakanlar ayrılmıyordu
   setSetting('schema', (string)SCHEMA);
 }
 function proUntil(int $userId): int { return (int)q('SELECT ' . PRO_SQL . ' FROM users u WHERE u.id=?', [$userId])->fetchColumn(); }
@@ -81,12 +88,37 @@ function summary(?array $s): array {
     'cured' => $int($s['cured'] ?? 0), 'coins' => $int($s['coins'] ?? 0), 'vaccines' => is_array($s['vaccines'] ?? null) ? min(3, count($s['vaccines'])) : 0,
     'cats' => 1 + (is_array($s['den'] ?? null) ? min(3, count($s['den'])) : 0)];
 }
+// Misafirin oyun kaydından yalnızca sayılar: ihtiyaçlar ve klinik. Eski sürüm göndermez, o zaman null.
+function detail(?array $s): ?string {
+  $o = []; $int = fn($v, $max) => is_int($v) || is_float($v) ? (int)max(0, min($max, $v)) : 0;
+  if (is_array($s['stats'] ?? null)) foreach (['tok', 'temiz', 'mutlu', 'enerji', 'saglik'] as $k) $o['stats'][$k] = $int($s['stats'][$k] ?? 0, 100);
+  if (is_array($s['vet'] ?? null)) foreach (['xp', 'album', 'stamps', 'best'] as $k) $o['vet'][$k] = $int($s['vet'][$k] ?? 0, $k === 'album' ? 24 : 1e9);
+  return $o ? json_encode($o) : null;
+}
+// Cihaz kaydını siler. Abonelik mağazanındır, silinmez; yalnızca bu cihazla bağı kopar.
+function forgetDevice(string $id): void {
+  q('UPDATE subs SET device=NULL WHERE device=?', [$id]);
+  q('DELETE FROM visits WHERE device=?', [$id]); q('DELETE FROM devices WHERE id=?', [$id]);
+}
+// Misafir hesap açar ya da giriş yaparsa Pro'su hesaba geçer. Aynı anda gelen istekler süreyi iki kez ekleyemez.
+function claimGuest(string $id, int $userId): void {
+  q('UPDATE subs SET user_id=? WHERE device=? AND user_id IS NULL', [$userId, $id]);
+  $t = (int)q('SELECT pro_until FROM devices WHERE id=?', [$id])->fetchColumn();
+  if ($t <= time()) return;
+  db()->beginTransaction();
+  if (q('UPDATE devices SET pro_until=0 WHERE id=? AND pro_until=?', [$id, $t])->rowCount()) q('UPDATE users SET pro_until=GREATEST(pro_until,?) WHERE id=?', [$t, $userId]);
+  db()->commit();
+}
 // Gizlilik sayfasında söz verilen silme. Saatlik işte ve yönetici girişinde çalışır.
 function forgetOld(): void {
-  q('DELETE FROM devices WHERE last_seen<?', [time() - 365 * 86400]);
+  $t = time() - 365 * 86400;
+  q('UPDATE subs b JOIN devices d ON d.id=b.device SET b.device=NULL WHERE d.last_seen<?', [$t]);
+  q('DELETE FROM devices WHERE last_seen<?', [$t]);
   q('DELETE FROM visits WHERE day<?', [date('Y-m-d', time() - 365 * 86400)]);
 }
-function addPro(int $userId, int $days): void {
-  if ($days === 0) q('UPDATE users SET pro_until=? WHERE id=?', [FOREVER, $userId]);
-  else q('UPDATE users SET pro_until=LEAST(?,GREATEST(pro_until,?)+?) WHERE id=?', [FOREVER, time(), $days * 86400, $userId]);
+// $guest: $id üye değil, misafirin oyuncu numarasıdır.
+function addPro(int $id, int $days, bool $guest = false): void {
+  $w = $guest ? ['devices', 'num'] : ['users', 'id'];
+  if ($days === 0) q("UPDATE $w[0] SET pro_until=? WHERE $w[1]=?", [FOREVER, $id]);
+  else q("UPDATE $w[0] SET pro_until=LEAST(?,GREATEST(pro_until,?)+?) WHERE $w[1]=?", [FOREVER, time(), $days * 86400, $id]);
 }

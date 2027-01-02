@@ -109,6 +109,11 @@ function token(): string { return hash('sha256', rawToken()); }
 function maybeMe(): ?array { return rawToken() !== '' ? (q('SELECT u.*, ' . PRO_SQL . ' pro FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires>?', [token(), time()])->fetch() ?: null) : null; }
 function me(): array { return maybeMe() ?? fail(401, 'Oturumun kapandı. Yeniden giriş yap.'); }
 function view(array $u): array { return ['ok' => true, 'nick' => $u['nick'], 'rev' => (int)$u['rev'], 'pro' => (int)($u['pro'] ?? proUntil((int)$u['id'])), 'save' => json_decode($u['save'])]; }
+// Cihazın gönderdiği rastgele numaranın karılmış hali; sunucuda yalnızca bu durur.
+function deviceId(): string {
+  if (!preg_match('/^[a-f0-9]{32}$/D', str('device'))) fail(400, 'Cihaz numarası geçersiz.');
+  return hash_hmac('sha256', str('device'), cfg('secret'));
+}
 function progressSet(array $sum): string { return implode(',', array_map(fn($k) => "$k=?", array_keys($sum))); }
 
 if (!installed()) fail(503, 'Kurulum tamamlanmadı.');
@@ -124,27 +129,27 @@ switch ($_GET['a'] ?? '') {
   case 'ping': out(200, ['ok' => true, 'app' => 'vetegg', 'market' => ['ios' => appleReady(), 'android' => googleReady()],
     'apps' => ['ios' => setting('app_ios'), 'android' => setting('app_android')]]);
 
-  // Ziyaret ve ilerleme bildirimi. Tarayıcının rastgele numarası karılarak saklanır.
+  // Ziyaret ve ilerleme bildirimi. Hesabı olmayan oyuncu da panelde bununla listelenir.
   case 'hit':
-    if (!preg_match('/^[a-f0-9]{32}$/D', str('device'))) fail(400, 'Cihaz numarası geçersiz.');
-    limit('hit', 3000, 3600);
-    $id = hash_hmac('sha256', str('device'), cfg('secret')); $now = time();
+    $id = deviceId(); limit('hit', 3000, 3600); $now = time();
     $pf = in_array(str('platform'), ['ios', 'android'], true) ? str('platform') : 'diger';
     $inst = ($in['installed'] ?? false) === true ? $now : 0; $uid = maybeMe()['id'] ?? null;
-    $sum = summary(is_array($in['save'] ?? null) ? $in['save'] : null);
-    q('INSERT INTO devices(id,user_id,platform,installed,first_seen,last_seen,' . implode(',', array_keys($sum)) . ') VALUES(?,?,?,?,?,?' . str_repeat(',?', count($sum)) . ')
-       ON DUPLICATE KEY UPDATE user_id=?, last_seen=?, installed=IF(installed=0,?,installed),' . progressSet($sum),
-      [$id, $uid, $pf, $inst, $now, $now, ...array_values($sum), $uid, $now, $inst, ...array_values($sum)]);
+    $sv = is_array($in['save'] ?? null) ? $in['save'] : null; $sum = summary($sv) + ['app' => (int)inApp(), 'detail' => detail($sv)];
+    $play = ($in['site'] ?? false) === true ? 0 : 1; // tanıtım sayfasına bakan henüz oyuncu değildir
+    $set = 'played=GREATEST(played,?), user_id=?, last_seen=?, installed=IF(installed=0,?,installed),' . progressSet($sum); $vals = [$play, $uid, $now, $inst, ...array_values($sum)];
+    // Önce güncelleme denenir: her bildirimde ekleme denense oyuncu numaraları boşa harcanırdı.
+    if (!q("UPDATE devices SET $set WHERE id=?", [...$vals, $id])->rowCount()) q('INSERT INTO devices(id,played,user_id,platform,installed,first_seen,last_seen,' . implode(',', array_keys($sum)) . ') VALUES(?,?,?,?,?,?,?' . str_repeat(',?', count($sum)) . ')
+       ON DUPLICATE KEY UPDATE ' . $set, [$id, $play, $uid, $pf, $inst, $now, $now, ...array_values($sum), ...$vals]);
     $open = ($in['open'] ?? false) === true ? 1 : 0;
     $src = strtolower(str('source')); if (!preg_match('/^[a-z0-9.-]{1,80}$/D', $src)) $src = '';
     q('INSERT INTO visits(day,device,views,source,platform) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE views=views+?', [date('Y-m-d'), $id, $open, $src, $pf, $open]);
-    out(200, ['ok' => true]);
+    if ($uid) claimGuest($id, (int)$uid);
+    $d = q('SELECT num, pro_until FROM devices WHERE id=?', [$id])->fetch() ?: ['num' => 0, 'pro_until' => 0];
+    out(200, ['ok' => true, 'no' => (int)$d['num'], 'gift' => (int)$d['pro_until']] + ($uid ? ['pro' => proUntil((int)$uid)] : []));
 
   // Misafir "her şeyi sil" dediğinde ya da hesap silinince: bu cihazın ziyaret ve ilerleme kaydı da gider.
   case 'forget':
-    if (!preg_match('/^[a-f0-9]{32}$/D', str('device'))) fail(400, 'Cihaz numarası geçersiz.');
-    limit('forget', 60, 3600); $id = hash_hmac('sha256', str('device'), cfg('secret'));
-    q('DELETE FROM visits WHERE device=?', [$id]); q('DELETE FROM devices WHERE id=?', [$id]);
+    $id = deviceId(); limit('forget', 60, 3600); forgetDevice($id);
     out(200, ['ok' => true]);
 
   case 'register':
@@ -190,6 +195,7 @@ switch ($_GET['a'] ?? '') {
     out(200, ['ok' => true, 'rev' => $rev + 1, 'pro' => (int)$u['pro']]);
 
   // Uygulama içi satın alma. Uygulamanın dediğine güvenilmez; durum mağazaya sorulur. Hesap zorunlu değildir.
+  // device: istatistiği kapatmamış cihaz gönderir; hesabı olmayanın satın alımı misafir kaydına yazılır.
   // move: kişi Satın al ya da Geri yükle dedi, abonelik şimdiki hesaba taşınabilir.
   case 'market':
     limit('market', 60, 3600);
@@ -198,7 +204,9 @@ switch ($_GET['a'] ?? '') {
     $v = askStore($pf, $ref);
     if ($v === 'invalid') fail(400, 'Mağaza bu satın alımı tanımadı.');
     if ($v === 'down') fail(502, 'Mağazaya şu an ulaşılamıyor. Biraz sonra Geri yükle ile yine dene; ödemen kaybolmaz.');
-    saveSub($pf, $v, $u ? (int)$u['id'] : null, ($in['move'] ?? false) === true);
+    $dev = str('device') !== '' ? deviceId() : null; $now = time();
+    if ($dev && !q('SELECT 1 FROM devices WHERE id=?', [$dev])->fetch()) q('INSERT IGNORE INTO devices(id,user_id,platform,app,installed,first_seen,last_seen,played) VALUES(?,?,?,?,?,?,?,1)', [$dev, $u['id'] ?? null, $pf, (int)inApp(), $now, $now, $now]);
+    saveSub($pf, $v, $u ? (int)$u['id'] : null, ($in['move'] ?? false) === true, $dev);
     out(200, ['ok' => true, 'until' => isLive($v) ? $v['expires'] : 0] + ($u ? ['pro' => proUntil((int)$u['id'])] : []));
 
   case 'redeem':

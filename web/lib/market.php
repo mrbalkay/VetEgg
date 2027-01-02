@@ -124,18 +124,20 @@ function parseGoogle(array $j, string $token): array|string {
 }
 
 // Aboneliği yazar. Sahipsizse hesaba bağlar; başka hesaptaysa yalnızca $move ile taşır.
-function saveSub(string $platform, array $v, ?int $userId, bool $move): void {
+// $device: satın alan cihazın kaydı; hesabı olmayanın aboneliği panelde bununla bulunur.
+function saveSub(string $platform, array $v, ?int $userId, bool $move, ?string $device = null): void {
   $hash = $v['token'] !== '' ? hash('sha256', $v['token']) : ''; $now = time();
   $old = $v['linked'] !== '' ? hash('sha256', $v['linked']) : '';
   // Google'da yeniden abone olunca yeni jeton gelir: sahibi eskisinden devralınır, eskisi kapanır.
   if ($old !== '') {
-    $userId ??= q('SELECT user_id FROM subs WHERE platform=? AND token_hash=?', [$platform, $old])->fetchColumn() ?: null;
+    $was = q('SELECT user_id, device FROM subs WHERE platform=? AND token_hash=?', [$platform, $old])->fetch() ?: [];
+    $userId ??= $was['user_id'] ?? null; $device ??= $was['device'] ?? null;
     if (isLive($v)) q("UPDATE subs SET status='expired', renews=0 WHERE platform=? AND token_hash=? AND original_id<>?", [$platform, $old, $v['original_id']]);
   }
-  q('INSERT INTO subs(user_id,platform,original_id,product,status,expires,renews,sandbox,token_hash,token,created,checked) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
-     ON DUPLICATE KEY UPDATE user_id=' . ($move ? 'COALESCE(?,user_id)' : 'COALESCE(user_id,?)') . ', product=?, status=?, expires=?, renews=?, sandbox=?, token_hash=?, token=?, checked=?',
-    [$userId, $platform, $v['original_id'], $v['product'], $v['status'], $v['expires'], $v['renews'], $v['sandbox'], $hash, $v['token'], $now, $now,
-     $userId, $v['product'], $v['status'], $v['expires'], $v['renews'], $v['sandbox'], $hash, $v['token'], $now]);
+  q('INSERT INTO subs(user_id,platform,original_id,product,status,expires,renews,sandbox,token_hash,token,created,checked,device) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+     ON DUPLICATE KEY UPDATE user_id=' . ($move ? 'COALESCE(?,user_id)' : 'COALESCE(user_id,?)') . ', product=?, status=?, expires=?, renews=?, sandbox=?, token_hash=?, token=?, checked=?, device=' . ($move ? 'COALESCE(?,device)' : 'COALESCE(device,?)'),
+    [$userId, $platform, $v['original_id'], $v['product'], $v['status'], $v['expires'], $v['renews'], $v['sandbox'], $hash, $v['token'], $now, $now, $device,
+     $userId, $v['product'], $v['status'], $v['expires'], $v['renews'], $v['sandbox'], $hash, $v['token'], $now, $device]);
 }
 // Kayıtlı aboneliği yeniden sorar. Mağazaya ulaşılamazsa kayıt değişmez ve false döner.
 function refreshSub(array $s): bool {

@@ -139,6 +139,21 @@ test('App Store: hesapsız alınır, hesaba bağlanır, yenilenir, iade edilince
   assert.equal((await b('market', { platform: 'ios', ref: '../x' })).status, 400);
 });
 
+test('hesapsız satın alım misafir kaydına yazılır, hesap açınca üyeye geçer, kayıt silinince kopar', { skip }, async () => {
+  const exp = now() + 20 * DAY, id = '1'.repeat(32), a = app(); apple['500'] = { orig: '500', status: 1, expires: exp };
+  assert.equal((await a('market', { platform: 'ios', ref: '500', device: 'kotu' })).status, 400);
+  assert.equal((await a('market', { platform: 'ios', ref: '500' })).until, exp); // eski sürüm numara göndermez
+  assert.equal((await a('market', { platform: 'ios', ref: '500', device: id })).until, exp);
+  const { no, gift } = await a('hit', { device: id, platform: 'ios', installed: true, save: { v: 1, phase: 'home', growth: 5 } }); assert.ok(no > 0); assert.equal(gift, 0);
+  const has = async p => (await admin.get(p)).includes(`Misafir ${no}<`);
+  for (const p of ['?s=magaza', '?s=pro', '?s=oyuncular&yer=ios&plan=pro']) assert.ok(await has(p), p);
+  assert.match(await admin.get(`?s=misafir&no=${no}`), /iOS uygulaması[\s\S]*Aylık<\/td><td>Etkin/);
+  const b = app(); await b('market', { platform: 'ios', ref: '500', device: '2'.repeat(32) }); assert.ok(await has('?s=pro'), 'başka telefon kendiliğinden alamaz');
+  await b('market', { platform: 'ios', ref: '500', device: '2'.repeat(32), move: true }); assert.ok(!await has('?s=pro')); await a('market', { platform: 'ios', ref: '500', device: id, move: true });
+  await a('forget', { device: id }); assert.match(await admin.get('?s=magaza'), /Hesapsız/); await a('market', { platform: 'ios', ref: '500', device: id });
+  await a('register', reg('Nar')); assert.equal((await a('hit', { device: id, platform: 'ios', save: {} })).pro, exp); assert.match(await admin.get('?s=pro'), />Nar<\/a>/); assert.equal((await a('me')).pro, exp);
+});
+
 test('App Store: başka uygulama ve ürün kabul edilmez, TestFlight ve yayın öncesi çalışır', { skip }, async () => {
   const a = app(), exp = now() + DAY;
   apple['1'] = { orig: '1', status: 1, expires: exp, bundle: 'baska.uygulama' }; assert.equal((await a('market', { platform: 'ios', ref: '1' })).status, 400);
@@ -180,8 +195,9 @@ test('bildirim adresi anahtarsız çalışmaz; saatlik kontrol kaçanı yakalar;
 });
 
 test('eski kurulum güncellenince tablo kendiliğinden eklenir; kod ve mağaza süresi karışmaz', { skip }, async () => {
-  sql('$p->exec("ALTER TABLE visits DROP KEY device");$p->exec("DROP TABLE subs");$p->exec("DELETE FROM settings WHERE k=\'schema\'");');
-  const w = web(); await w('register', reg('Ayva')); assert.equal((await w('me')).pro, 0);
+  sql('$p->exec("ALTER TABLE visits DROP KEY device");$p->exec("ALTER TABLE devices DROP COLUMN num, DROP COLUMN app, DROP COLUMN played, DROP COLUMN pro_until, DROP COLUMN detail");$p->exec("DROP TABLE subs");$p->exec("DELETE FROM settings WHERE k=\'schema\'");');
+  const w = web(); await w('register', reg('Ayva')); assert.ok((await w('hit', { device: '3'.repeat(32), save: {} })).no > 0);
+  sql('$p->exec("ALTER TABLE subs DROP COLUMN device");$p->exec("UPDATE settings SET v=3 WHERE k=\'schema\'");'); assert.equal((await w('me')).pro, 0);
   const id = sql('echo $p->query("SELECT id FROM users WHERE nick=\'Ayva\'")->fetchColumn();');
   assert.match(await admin.act({ act: 'pro-ver', id, days: '10' }), /Pro eklendi/); assert.ok((await w('me')).pro > now() + 9 * DAY);
   assert.match(await admin.get(`?s=oyuncu&id=${id}`), /Mağazadan alınmış abonelik yok/);

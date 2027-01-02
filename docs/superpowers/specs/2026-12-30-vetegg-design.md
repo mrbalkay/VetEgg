@@ -228,3 +228,10 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - Sayfanın arkasında oyunun gerçek 3B odası durur (`web/site/site.js`, `stage3d.js`). Kart değiştikçe oda değişir: yumurta, mama, tarak, olta, klinik, balkon, oda rengi. Oynamış ziyaretçi kendi kedisini görür; çatlatılan yumurtanın kedisi oyuna taşınır.
 - Gizlilik, koşullar ve destek aynı odanın içinde açılır, sayfa yenilenmez (`web/lib/site.php`). Betik olmadan ve uygulamadan (`?uygulama`) yalnızca metin gösterilir.
 - Gizlilik sayfasından oyun istatistiği kapatılıp kayıt silinebilir.
+
+## Sürüm 22: hesapsız oyuncular panelde
+
+- **Liste:** Oyuncular sayfası üyeleri ve misafirleri birlikte gösterir; web, iOS ve Android uygulaması, Pro ve ücretsiz olarak süzülür. Misafir ilk açılışta, yumurtası çatlamadan listelenir. Yalnızca tanıtım sayfasına bakan (`played=0`) oyuncu sayılmaz.
+- **Misafir:** `devices.num` oyuncu numarasıdır, oyunda Menü'nün altında da yazar. Sayfasında oyun kaydı, ziyaretleri, aboneliği ve Pro işlemleri vardır. Kedinin adı gönderilmez.
+- **Pro:** Hesapsız satın alım `subs.device` ile misafire bağlanır. Panelden misafire Pro verilebilir (`devices.pro_until`), oyun bunu `hit` yanıtından öğrenir. Hesap açılınca ya da giriş yapılınca ikisi de hesaba geçer.
+- **Gizlilik:** Oyun istatistiğini kapatan listelenmez, satın alımı numaraya bağlanmaz ama çalışır.

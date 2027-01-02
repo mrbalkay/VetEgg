@@ -1,7 +1,7 @@
 // Kayıt katmanı: her zaman bu tarayıcıya, hesap varsa ayrıca sunucuya yazar.
 import { load } from './engine.js';
 
-const KEY = 'vetegg.v1', ACC = 'vetegg.hesap', TOKEN = 'vetegg.oturum', MARKET = 'vetegg.magaza';
+const KEY = 'vetegg.v1', ACC = 'vetegg.hesap', TOKEN = 'vetegg.oturum', MARKET = 'vetegg.magaza', GUEST = 'vetegg.misafir';
 // Mağazadan inen uygulamanın içindeyiz. Oyun dosyaları uygulamadadır, sunucunun adresini mobil/hazirla.mjs yazar.
 export const inApp = !!window.Capacitor?.isNativePlatform?.();
 export const server = window.VETEGG_SUNUCU ?? '';
@@ -14,7 +14,11 @@ export const cloud = { ready: false, nick: '', rev: 0, dirty: false, pro: 0, mar
 // Bu telefonun mağaza hesabındaki abonelik. Hesap açmadan alınan Pro da çalışsın diye cihazda tutulur.
 export const bought = { ref: '', until: 0, at: 0 };
 try { const b = JSON.parse(get(MARKET)); if (inApp && b?.ref) Object.assign(bought, { ref: String(b.ref), until: +b.until || 0, at: +b.at || 0 }); } catch { /* bozuksa mağazaya yeniden sorulur */ }
-export const proUntil = () => Math.max(cloud.nick ? cloud.pro : 0, bought.until);
+// Hesabı olmayan oyuncunun yönetim panelindeki numarası ve ona panelden verilen Pro.
+// kept: kendi kaydını silen oyuncunun o sıradaki hediyesi. Sunucu artık bilmez, süresi dolana kadar telefonda kalır.
+export const guest = { no: 0, gift: 0, kept: 0 };
+try { const g = JSON.parse(get(GUEST)); Object.assign(guest, { no: +g?.no || 0, gift: +g?.gift || 0, kept: +g?.kept || 0 }); } catch { /* sonraki bildirimde yeniden gelir */ }
+export const proUntil = () => Math.max(cloud.nick ? cloud.pro : 0, bought.until, guest.gift, guest.kept);
 export const isPro = () => proUntil() * 1000 > Date.now();
 try { const a = JSON.parse(get(ACC)); if (a?.nick) Object.assign(cloud, { nick: String(a.nick), rev: +a.rev || 0, dirty: a.dirty === true, pro: +a.pro || 0 }); } catch { /* bozuksa hesapsız başla */ }
 const keep = () => put(ACC, cloud.nick ? JSON.stringify({ nick: cloud.nick, rev: cloud.rev, dirty: cloud.dirty, pro: cloud.pro }) : null);
@@ -46,10 +50,11 @@ export async function connect() {
 }
 // Satın alımı sunucuya doğrulatır. byUser: kişi Satın al ya da Geri yükle dedi.
 export async function verify(ref, byUser = false) {
-  const r = await call('market', { platform, ref, move: byUser });
+  const id = shares() ? device() : null, sent = call('market', { platform, ref, move: byUser, ...(id ? { device: id } : {}) });
+  sending = Promise.all([sending, sent]); const r = await sent;
   if (r.status === 400 && ref === bought.ref) { bought.until = 0; put(MARKET, null); }
   if (r.ok) {
-    if (r.until || ref === bought.ref) { Object.assign(bought, { ref, until: r.until, at: Date.now() }); put(MARKET, JSON.stringify(bought)); }
+    if (r.until || ref === bought.ref) { Object.assign(bought, { ref, until: r.until, at: id && get('vetegg.cihaz') !== id ? 0 : Date.now() }); put(MARKET, JSON.stringify(bought)); }
     if (cloud.nick && r.pro !== undefined) { cloud.pro = r.pro; keep(); }
   }
   return r;
@@ -72,20 +77,31 @@ function device() {
 const QUIET = 'vetegg.bildirim';
 export const shares = () => get(QUIET) !== '0';
 export const share = on => put(QUIET, on ? null : '0');
-const counts = s => ({ v: 1, phase: s.phase, growth: s.growth, clock: s.clock, cured: s.cured, coins: s.coins, vaccines: s.vaccines, den: s.den.map(() => 0) });
+const size = o => Object.keys(o ?? {}).length;
+const counts = s => ({ v: 1, phase: s.phase, growth: s.growth, clock: s.clock, cured: s.cured, coins: s.coins, vaccines: s.vaccines, den: s.den.map(() => 0),
+  stats: s.stats, vet: { xp: s.vet?.xp ?? 0, album: size(s.vet?.album), stamps: s.vet?.stamps ?? 0, best: s.vet?.best ?? 0 } });
 // Sunucudaki cihaz kaydını siler, telefon yeni numara alır. İnternet yoksa numara sırada bekler, sonraki bağlantıda silinir.
 const GONE = 'vetegg.silinecek'; let sending = Promise.resolve();
+const keepGuest = () => put(GUEST, guest.no || guest.kept ? JSON.stringify(guest) : null);
 const gone = () => (get(GONE) ?? '').split(',').filter(Boolean);
-export function forgetDevice() { const d = get('vetegg.cihaz'); if (d) { put(GONE, [...new Set([...gone(), d])].join(',')); put('vetegg.cihaz', null); } return clearGone(); }
+export function forgetDevice() { const d = get('vetegg.cihaz'); if (d) { put(GONE, [...new Set([...gone(), d])].join(',')); put('vetegg.cihaz', null); } Object.assign(guest, { no: 0, gift: 0, kept: Math.max(guest.kept, guest.gift) }); keepGuest(); if (bought.ref) { bought.at = 0; put(MARKET, JSON.stringify(bought)); } return clearGone(); } // at: abonelik yeni numaraya bağlansın
 async function clearGone() {
   if (!cloud.ready) return;
-  await sending; // yoldaki bildirim silinen kaydı yeniden açmasın
+  await sending; // yoldaki bildirim ya da satın alma sorgusu silinen kaydı yeniden açmasın
   for (const d of gone()) { const r = await call('forget', { device: d }); if (r.ok || r.status === 400) put(GONE, gone().filter(x => x !== d).join(',') || null); }
 }
-export function hit(s, { open = false, installed = standalone(), leaving = false } = {}) {
-  const id = cloud.ready && shares() && device(); if (!id) return;
-  let source = ''; try { const h = new URL(document.referrer).hostname; if (h !== location.hostname) source = h; } catch { /* doğrudan geldi */ }
-  sending = call('hit', { device: id, platform, installed, open, source, save: counts(s) }, leaving);
+// Dönüş: Pro'nun bitişi değiştiyse true.
+export function hit(s, { site = false, open = false, installed = standalone(), leaving = false } = {}) {
+  const id = cloud.ready && shares() && device(); if (!id) return Promise.resolve(false);
+  const nick = cloud.nick; let source = ''; try { const h = new URL(document.referrer).hostname; if (h !== location.hostname) source = h; } catch { /* doğrudan geldi */ }
+  const sent = call('hit', { device: id, platform, installed, open, source, ...(site ? { site } : {}), save: counts(s) }, leaving).then(r => {
+    if (!r.ok || !r.no || get('vetegg.cihaz') !== id) return false;
+    const was = proUntil();
+    Object.assign(guest, { no: r.no, gift: r.gift || 0 }); keepGuest();
+    if (cloud.nick && nick === cloud.nick && r.pro !== undefined && r.pro !== cloud.pro) { cloud.pro = r.pro; keep(); }
+    return proUntil() !== was;
+  });
+  sending = Promise.all([sending, sent]); return sent;
 }
 
 const expired = msg => { setAcc(''); return { ok: false, expired: true, msg }; };

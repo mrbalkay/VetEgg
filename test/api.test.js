@@ -163,10 +163,31 @@ test('ziyaret, kurulum ve ilerleme panelde görünür; üye iki kez sayılmaz', 
   const p = await panel(), home = await p.get('');
   assert.match(home, /1 iOS, 0 Android/); assert.match(home, /Bugünkü ziyaretçi<\/dt><dd>3</);
   const guest = await p.get('?s=oyuncular&tur=misafir');
-  assert.match(guest, /&lt;i&gt;Boncuk/); assert.doesNotMatch(guest, /<i>Boncuk/); assert.match(guest, /Yetişkin<\/td><td>11\. gün/);
+  assert.doesNotMatch(guest, /Boncuk|panelci/); assert.match(guest, /Yetişkin<\/td><td>11\. gün/);
   assert.match(await p.get('?s=oyuncular&q=PANEL'), /panelci/);
   const v = await p.get('?s=ziyaret&gun=7'); assert.match(v, /google\.com/); assert.doesNotMatch(v, /<script>/);
   for (const s of ['pro', 'ayarlar']) assert.match(await p.get('?s=' + s), /<h1>/);
+});
+
+test('hesabı olmayan oyuncu listelenir, panelden Pro alır, hesap açınca Pro hesabına geçer', { skip }, async () => {
+  const p = await panel(), g = client(), id = 'e'.repeat(32), now = Date.now() / 1000;
+  const egg = { v: 1, phase: 'egg', growth: 0, clock: 0 }, play = { ...save(40), growth: 120, clock: 9, stats: { tok: 61.4, mutlu: 900, enerji: 'x' }, vet: { xp: 75, album: 3, stamps: 2, best: 11 } };
+  const a = await g('hit', { device: id, platform: 'ios', open: true, save: egg }); assert.ok(a.no > 0); assert.equal(a.gift, 0); assert.equal(a.pro, undefined);
+  assert.match(await p.get('?s=oyuncular'), new RegExp(`Misafir ${a.no}</a></td><td>Ücretsiz</td><td>Web, iOS</td><td>Yumurta`), 'yumurtası çatlamayan da listelenir');
+  const v = await g('hit', { device: '9'.repeat(32), site: true, open: true, save: egg }); assert.ok(!(await p.get('?s=oyuncular')).includes(`Misafir ${v.no}<`), 'tanıtım sayfasına bakan oyuncu sayılmaz');
+  await g('hit', { device: '9'.repeat(32), save: egg }); await g('hit', { device: '9'.repeat(32), site: true, save: egg }); assert.match(await p.get('?s=oyuncular'), new RegExp(`Misafir ${v.no}<`));
+  const rs = await Promise.all(Array.from({ length: 6 }, () => g('hit', { device: id, platform: 'ios', save: play }))); assert.ok(rs.every(r => r.no === a.no));
+  const b = await g('hit', { device: 'f'.repeat(32), platform: 'diger', save: egg }); assert.equal(b.no, a.no + 2, 'bildirimler numara harcamaz');
+  const page = await p.get(`?s=misafir&no=${a.no}`); assert.match(page, /Web, iOS/); assert.match(page, /Genç/); assert.match(page, /Klinik puanı<\/dt><dd>75</); assert.match(page, /Tokluk<\/dt><dd><i style="width:61%/); assert.match(page, /Mutluluk<\/dt><dd><i style="width:100%/); assert.doesNotMatch(page, /Pamuk/);
+  const list = u => p.get('?s=oyuncular&' + u), has = h => h.includes(`Misafir ${a.no}<`);
+  assert.ok(has(await list('q=Misafir+' + a.no))); assert.ok(!has(await list('q=' + b.no))); assert.ok(has(await list('yer=web'))); assert.ok(!has(await list('yer=ios'))); assert.ok(!has(await list('tur=uye'))); assert.ok(!has(await list('plan=pro'))); assert.ok(has(await list('plan=yok')));
+  assert.match(await p.act({ act: 'misafir-pro-ver', no: a.no, days: 9999 }), /0 ile 3650/); assert.match(await p.act({ act: 'misafir-pro-ver', no: a.no, days: 10 }), /Pro eklendi: 10 gün/);
+  assert.ok(Math.abs((await g('hit', { device: id, save: play })).gift - now - 10 * 86400) < 60); assert.ok(has(await list('plan=pro'))); assert.ok(has(await p.get('?s=pro'))); assert.match(await p.get(''), /0 üye, 1 misafir|\d+ üye, 1 misafir/);
+  await g('register', { nick: 'eskimisafir', pin: '482915', save: save(1) }); const r = await g('hit', { device: id, save: play });
+  assert.equal(r.gift, 0); assert.ok(Math.abs(r.pro - now - 10 * 86400) < 60); assert.ok(!has(await list('')));
+  assert.match(await p.get(`?s=misafir&no=${a.no}`), /^$/); // üye sayfasına yönlenir
+  assert.match(await list('q=eskimisafir&yer=web&plan=pro'), /eskimisafir/); assert.match(await list('q=' + a.no), /eskimisafir<\/a>/, 'üye de numarasıyla bulunur');
+  assert.match(await p.act({ act: 'misafir-sil', no: b.no }), new RegExp(`Misafir ${b.no} silindi`)); assert.ok((await client()('hit', { device: 'f'.repeat(32), save: egg })).no > b.no);
 });
 
 test('panel girişsiz açılmaz, CSRF ister, yanlış parolada kilitlenir', { skip }, async () => {

@@ -612,7 +612,7 @@ const VIEWS = {
       ${canBuzz ? `<li>${A.icon('phone')}<div><strong>Titreşim</strong><small>${buzzOn ? 'Açık' : 'Kapalı'}</small></div><button class="go" id="buzz" data-buzz aria-pressed="${buzzOn}">${buzzOn ? 'Kapat' : 'Aç'}</button></li>` : ''}
       ${c.ready ? `<li>${A.icon('card')}<div><strong>Oyun istatistiği</strong><small>${store.shares() ? 'Açık, kedinin adı gönderilmez' : 'Kapalı'}</small></div><button class="go" id="share" data-share aria-pressed="${store.shares()}">${store.shares() ? 'Kapat' : 'Aç'}</button></li>` : ''}</ul>
       ${c.ready ? `<p class="small">${legal()}</p>` : ''}
-      ${sure ? `<p class="note">${esc([s, ...s.den].map(k => k.name || 'Yumurta').join(', '))} ve tüm ilerlemen silinir. Emin misin?</p><button class="go" data-reset>Evet, sil</button> <button class="go" data-keep>Vazgeç</button>` : '<button class="link small" data-sure>Her şeyi silip baştan başla</button>'}${ota.surum ? `<p class="small">Sürüm ${ota.surum}</p>` : ''}`;
+      ${sure ? `<p class="note">${esc([s, ...s.den].map(k => k.name || 'Yumurta').join(', '))} ve tüm ilerlemen silinir. Emin misin?</p><button class="go" data-reset>Evet, sil</button> <button class="go" data-keep>Vazgeç</button>` : '<button class="link small" data-sure>Her şeyi silip baştan başla</button>'}${store.guest.no || ota.surum ? `<p class="small">${[store.guest.no && `Oyuncu numarası ${store.guest.no}`, ota.surum && `Sürüm ${ota.surum}`].filter(Boolean).join(', ')}</p>` : ''}`;
   },
   cats: () => {
     const pro = store.isPro(), full = s.den.length + 1 >= E.CATS.pro;
@@ -698,7 +698,7 @@ let linking = false;
 async function online() {
   if (linking) return; linking = true; if (open === 'pro') show('pro', true);
   const ok = await store.connect(); linking = false;
-  if (ok) { store.hit(s, { open: true }); await sync(); await market.check(); }
+  if (ok) { const h = store.hit(s, { open: true }); await sync(); await market.check(); await h; }
   proChanged(); if (ok && s.phase === 'egg') build();
 }
 const close = () => panel.open && panel.close();
@@ -838,7 +838,7 @@ async function account(form) {
     p.textContent = r.msg; return;
   }
   if (act === 'redeem') { note = 'Pro açıldı. Tadını çıkar!'; build(); return show('pro', true); }
-  if (act === 'delete') store.forgetDevice(); else store.hit(s);
+  if (act === 'delete') store.forgetDevice(); else store.hit(s).then(x => x && proChanged());
   if (act !== 'delete') market.check(true).then(proChanged); // telefondaki abonelik bu hesaba bağlansın
   if (act === 'login' || act === 'recover') { adopt(r.state); build(); }
   if (r.code) { code = r.code; show('acc'); }

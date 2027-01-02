@@ -25,6 +25,17 @@ function ago(mixed $t): string {
 function proText(mixed $t): string { $t = (int)$t; return $t >= FOREVER ? 'Süresiz' : ($t > time() ? date('d.m.Y', $t) . "'e kadar" : 'Yok'); }
 const SUB_STATES = ['active' => 'Etkin', 'grace' => 'Ödeme bekleniyor, ek süre', 'expired' => 'Bitti', 'refunded' => 'İade edildi', 'pending' => 'Onay bekliyor'];
 function subState(array $b): string { return (isLive($b) ? (SUB_STATES[$b['status']] . ($b['renews'] ? '' : ', yenilenmeyecek')) : ($b['status'] === 'active' || $b['status'] === 'grace' ? 'Bitti' : (SUB_STATES[$b['status']] ?? ''))) . ($b['sandbox'] ? ' (deneme)' : ''); }
+// "1ios" gibi: ilk rakam uygulamadan mı, kalanı cihaz türü.
+function device(string $x): string { $pf = substr($x, 1); return $x[0] === '1' ? (PLATFORMS[$pf] ?? 'Diğer') . ' uygulaması' : 'Web, ' . ($pf === 'diger' ? 'bilgisayar' : (PLATFORMS[$pf] ?? 'diğer')); }
+// Oyuncunun sayfasına bağlantı. k: u üye, m misafir.
+function who(array $r): string { return $r['k'] === 'u' ? '<a href="/vetx/?s=oyuncu&amp;id=' . $r['no'] . '">' . h($r['nick']) . '</a>' : '<a href="/vetx/?s=misafir&amp;no=' . $r['no'] . '">Misafir ' . $r['no'] . '</a>'; }
+function facts(array $l): string { $o = '<dl class="facts">'; foreach ($l as $k => $v) $o .= "<div><dt>$k</dt><dd>$v</dd></div>"; return $o . '</dl>'; }
+function needs(array $st): string {
+  $o = '<dl class="bars">';
+  foreach (['tok' => 'Tokluk', 'temiz' => 'Temizlik', 'mutlu' => 'Mutluluk', 'enerji' => 'Enerji', 'saglik' => 'Sağlık'] as $k => $t) { $v = is_numeric($st[$k] ?? null) ? (int)max(0, min(100, $st[$k])) : 0; $o .= "<div><dt>$t</dt><dd><i style=\"width:$v%\"></i><span>$v</span></dd></div>"; }
+  return $o . '</dl>';
+}
+function subTable(array $subs): string { return table(['Mağaza', 'Plan', 'Durum', 'Bitiş'], array_map(fn($b) => [PLATFORMS[$b['platform']] ?? '', PRODUCTS[$b['product']] ?? h($b['product']), subState($b), date('d.m.Y', (int)$b['expires'])], $subs), 'Mağazadan alınmış abonelik yok.'); }
 function days(int $d): string { return $d === 0 ? 'Süresiz' : "$d gün"; }
 function adminCookie(string $v, int $exp): void { setcookie('vetx', $v, ['expires' => $exp, 'path' => '/vetx', 'secure' => isHttps(), 'httponly' => true, 'samesite' => 'Strict']); }
 function go(string $url, string $msg = ''): never { if ($msg !== '') setcookie('vetx_msg', $msg, ['path' => '/vetx', 'httponly' => true, 'samesite' => 'Strict', 'secure' => isHttps()]); header("Location: /vetx/$url", true, 303); exit; }
@@ -68,7 +79,7 @@ function daily(int $days): string {
   return $o . '</div></div><details><summary>Tablo olarak göster</summary>' . table(['Gün', 'Ziyaretçi', 'Açılış'], array_reverse($rows), '') . '</details>';
 }
 
-$s = isset(PAGES[get('s')]) ? get('s') : (get('s') === 'oyuncu' ? 'oyuncular' : 'ozet');
+$s = isset(PAGES[get('s')]) ? get('s') : (in_array(get('s'), ['oyuncu', 'misafir'], true) ? 'oyuncular' : 'ozet');
 $csrf = '';
 $tok = hash('sha256', is_string($_COOKIE['vetx'] ?? null) ? $_COOKIE['vetx'] : '');
 $admin = isset($_COOKIE['vetx']) ? q('SELECT a.*, s.csrf FROM admins a JOIN admin_sessions s ON s.admin_id=a.id WHERE s.token=? AND s.expires>?', [$tok, time()])->fetch() : null;
@@ -102,11 +113,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!hash_equals($csrf, post('csrf'))) { http_response_code(403); page('İşlem yapılmadı', '<p>Sayfanın süresi dolmuş. Geri dönüp yeniden dene.</p>'); }
   $id = (int)post('id'); $u = $id ? q('SELECT u.* FROM users u WHERE u.id=?', [$id])->fetch() : null;
   if ($id && !$u) go('?s=oyuncular', 'Bu oyuncu artık yok.');
+  $no = (int)post('no'); $g = $no ? q('SELECT id FROM devices WHERE num=? AND user_id IS NULL', [$no])->fetchColumn() : null;
+  if ($no && !$g) go("?s=misafir&no=$no");
   $back = "?s=oyuncu&id=$id"; $d = filter_var(post('days'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 3650]]);
   switch (post('act')) {
     case 'cikis': q('DELETE FROM admin_sessions WHERE token=?', [$tok]); adminCookie('', 1); go('');
     case 'pro-ver': if (!$u || $d === false) go($back, 'Gün sayısı 0 ile 3650 arasında olmalı.'); addPro($id, $d); go($back, 'Pro eklendi: ' . days($d) . '.');
     case 'pro-al': if ($u) q('UPDATE users SET pro_until=0 WHERE id=?', [$id]); go($back, 'Verilen Pro kapatıldı.');
+    case 'misafir-pro-ver': if (!$g || $d === false) go("?s=misafir&no=$no", 'Gün sayısı 0 ile 3650 arasında olmalı.'); addPro($no, $d, true); go("?s=misafir&no=$no", 'Pro eklendi: ' . days($d) . '.');
+    case 'misafir-pro-al': if ($g) q('UPDATE devices SET pro_until=0 WHERE num=?', [$no]); go("?s=misafir&no=$no", 'Verilen Pro kapatıldı.');
+    case 'misafir-sil': if ($g) forgetDevice($g); go('?s=oyuncular', "Misafir $no silindi.");
     case 'kilit-ac': if ($u) q('UPDATE users SET fails=0, locked=0 WHERE id=?', [$id]); go($back, 'PIN kilidi açıldı.');
     case 'kurtarma':
       if (!$u) go('?s=oyuncular');
@@ -160,20 +176,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $today = date('Y-m-d'); $now = time();
 $dayStart = strtotime('today');
 
+if (get('s') === 'misafir') {
+  $d = q('SELECT d.*, ' . GUEST_PRO_SQL . ' pro, u.nick FROM devices d LEFT JOIN users u ON u.id=d.user_id WHERE d.num=?', [(int)get('no')])->fetch();
+  if (!$d) go('?s=oyuncular', 'Bu misafirin kaydı artık yok.');
+  if ($d['user_id']) go('?s=oyuncu&id=' . $d['user_id'], "Misafir {$d['num']} hesap açtı ya da giriş yaptı: {$d['nick']}.");
+  $no = '<input type="hidden" name="no" value="' . (int)$d['num'] . '">'; $det = json_decode((string)$d['detail'], true) ?: []; $vet = fn(string $k) => n($det['vet'][$k] ?? 0);
+  $v = q('SELECT COUNT(*) gun, COALESCE(SUM(views),0) ac, MAX(source) src FROM visits WHERE device=?', [$d['id']])->fetch();
+  $subs = q('SELECT * FROM subs WHERE device=? AND user_id IS NULL ORDER BY expires DESC LIMIT 10', [$d['id']])->fetchAll();
+  page('Misafir ' . $d['num'], '<p><a href="/vetx/?s=oyuncular">Tüm oyuncular</a></p><p>Hesap açmadan oynuyor. Hesap açarsa bu kayıt ve Pro\'su hesabına geçer.</p>'
+    . facts(['Nereden' => device($d['app'] . $d['platform']) . (!$d['app'] && $d['installed'] ? ', ana ekranda' : ''), 'İlk görülme' => date('d.m.Y', (int)$d['first_seen']), 'Son görülme' => ago($d['last_seen']), 'Oynadığı gün' => n($v['gun']), 'Açılış' => n($v['ac']), 'Geldiği site' => $v['src'] ? h($v['src']) : 'Doğrudan', 'Pro' => proText($d['pro'])])
+    . '<div class="two"><section><h2>Oyun kaydı</h2>' . facts(['Evre' => STAGE_NAMES[$d['stage']], 'Kedi günü' => n($d['game_day']), 'Kedi sayısı' => n($d['cats']), 'Altın' => n($d['coins']), 'İyileşme' => n($d['cured']), 'Aşı' => n($d['vaccines']) . '/3'] + (isset($det['vet']) ? ['Klinik puanı' => $vet('xp'), 'İyileşen hasta türü' => $vet('album') . '/24', 'Günlük hediye' => $vet('stamps'), 'Mini oyun rekoru' => $vet('best')] : []))
+    . '<h2>Mağaza aboneliği</h2>' . subTable($subs) . '</section><section><h2>Son kayıttaki durumu</h2>' . (isset($det['stats']) && $d['stage'] ? needs($det['stats']) : '<p class="empty">' . ($d['stage'] ? 'Oyunun eski sürümü bu bilgiyi göndermiyor.' : 'Yumurta henüz çatlamadı.') . '</p>') . '</section></div>
+    <h2>İşlemler</h2><div class="acts">' . form('misafir-pro-ver', $no . '<label for="days">Pro ekle (gün, 0 = süresiz)</label><span class="row"><input id="days" name="days" type="number" min="0" max="3650" value="30" required><button class="btn">Ekle</button></span>')
+    . ($d['pro_until'] > $now ? form('misafir-pro-al', $no . '<button class="btn plain">Verilen Pro\'yu kapat</button>') : '') . '<p class="hint">Oyuncunun ekranına, oyunu bir sonraki açışında yansır.</p>
+    <details><summary>Kaydı sil</summary><p>Ziyaretleri, ilerlemesi ve panelden verilen Pro silinir. Mağaza aboneliği sürer. Verilen Pro oyuncunun ekranından, oyunu bir sonraki açışında kalkar. Kişi oyunu yeniden açarsa yeni numarayla listelenir; kedisi kendi cihazında kalır.</p>' . form('misafir-sil', $no . '<button class="btn danger">Kaydı sil</button>') . '</details></div>');
+}
+
 if (get('s') === 'oyuncu') {
   $u = q('SELECT u.*, ' . PRO_SQL . ' pro FROM users u WHERE u.id=?', [(int)get('id')])->fetch();
   if (!$u) go('?s=oyuncular', 'Bu oyuncu artık yok.');
   $id = '<input type="hidden" name="id" value="' . (int)$u['id'] . '">'; $save = json_decode($u['save'], true); $stats = is_array($save['stats'] ?? null) ? $save['stats'] : [];
-  $dev = q('SELECT platform, installed, last_seen FROM devices WHERE user_id=? ORDER BY last_seen DESC LIMIT 20', [$u['id']])->fetchAll();
+  $dev = q('SELECT num, platform, app, installed, last_seen FROM devices WHERE user_id=? ORDER BY last_seen DESC LIMIT 20', [$u['id']])->fetchAll();
   $subs = q('SELECT * FROM subs WHERE user_id=? ORDER BY expires DESC LIMIT 10', [$u['id']])->fetchAll();
   $cats = [[h($u['cat'] ?: 'İsimsiz') . ' (etkin)', STAGE_NAMES[$u['stage']], n($u['game_day']) . '. gün', n($u['cured']), n($u['vaccines']) . '/3']];
   foreach (is_array($save['den'] ?? null) ? array_slice($save['den'], 0, 3) : [] as $c) { $x = summary(is_array($c) ? $c : null); $cats[] = [h($x['cat'] ?: 'İsimsiz'), STAGE_NAMES[$x['stage']], n($x['game_day']) . '. gün', n($x['cured']), n($x['vaccines']) . '/3']; }
-  $need = []; foreach (['tok' => 'Tokluk', 'temiz' => 'Temizlik', 'mutlu' => 'Mutluluk', 'enerji' => 'Enerji', 'saglik' => 'Sağlık'] as $k => $t) $need[$t] = is_numeric($stats[$k] ?? null) ? (int)max(0, min(100, $stats[$k])) : 0;
   $vet = function (string $k) use ($save) { $v = is_array($save['vet'] ?? null) ? ($save['vet'][$k] ?? 0) : 0; return n(is_array($v) ? min(24, count($v)) : (is_numeric($v) ? (int)max(0, min(1e9, $v)) : 0)); };
-  $needHtml = '<dl class="bars">'; foreach ($need as $t => $v) $needHtml .= "<div><dt>$t</dt><dd><i style=\"width:$v%\"></i><span>$v</span></dd></div>"; $needHtml .= '</dl>';
   page($u['nick'], '<p><a href="/vetx/?s=oyuncular">Tüm oyuncular</a></p><dl class="facts"><div><dt>Üyelik</dt><dd>' . date('d.m.Y', (int)$u['created']) . '</dd></div><div><dt>Son görülme</dt><dd>' . ago($u['seen']) . '</dd></div><div><dt>Altın</dt><dd>' . n($u['coins']) . '</dd></div><div><dt>Pro</dt><dd>' . proText($u['pro']) . '</dd></div><div><dt>Klinik puanı</dt><dd>' . $vet('xp') . '</dd></div><div><dt>İyileşen hasta türü</dt><dd>' . $vet('album') . '/24</dd></div><div><dt>Günlük hediye</dt><dd>' . $vet('stamps') . '</dd></div><div><dt>Mini oyun rekoru</dt><dd>' . $vet('best') . '</dd></div></dl>
-    <div class="two"><section><h2>Kediler</h2>' . table(['Ad', 'Evre', 'Kedi günü', 'İyileşme', 'Aşı'], $cats, '') . '<h2>Cihazlar</h2>' . table(['Tür', 'Uygulama', 'Son görülme'], array_map(fn($d) => [PLATFORMS[$d['platform']] ?? '', $d['installed'] ? 'Kurulu' : 'Tarayıcı', ago($d['last_seen'])], $dev), 'Cihaz bilgisi yok.') . '<h2>Mağaza aboneliği</h2>' . table(['Mağaza', 'Plan', 'Durum', 'Bitiş'], array_map(fn($b) => [PLATFORMS[$b['platform']] ?? '', PRODUCTS[$b['product']] ?? h($b['product']), subState($b), date('d.m.Y', (int)$b['expires'])], $subs), 'Mağazadan alınmış abonelik yok.') . '</section>
-    <section><h2>Son kayıttaki durumu</h2>' . $needHtml . '</section></div>
+    <div class="two"><section><h2>Kediler</h2>' . table(['Ad', 'Evre', 'Kedi günü', 'İyileşme', 'Aşı'], $cats, '') . '<h2>Cihazlar</h2>' . table(['Oyuncu numarası', 'Nereden', 'Son görülme'], array_map(fn($d) => [$d['num'], device($d['app'] . $d['platform']) . (!$d['app'] && $d['installed'] ? ', ana ekranda' : ''), ago($d['last_seen'])], $dev), 'Cihaz bilgisi yok.') . '<h2>Mağaza aboneliği</h2>' . subTable($subs) . '</section>
+    <section><h2>Son kayıttaki durumu</h2>' . needs($stats) . '</section></div>
     <h2>İşlemler</h2><div class="acts">' . form('pro-ver', $id . '<label for="days">Pro ekle (gün, 0 = süresiz)</label><span class="row"><input id="days" name="days" type="number" min="0" max="3650" value="30" required><button class="btn">Ekle</button></span>')
     . ($u['pro_until'] > $now ? form('pro-al', $id . '<button class="btn plain">Verilen Pro\'yu kapat</button>') : '') . ($u['locked'] > $now ? form('kilit-ac', $id . '<button class="btn plain">PIN kilidini aç</button>') : '')
     . '<details><summary>Yeni kurtarma kodu üret</summary><p>Eski kod geçersiz olur. PIN\'ini ve kodunu kaybeden oyuncu için kullan.</p>' . form('kurtarma', $id . '<button class="btn plain">Kodu üret</button>') . '</details>
@@ -182,35 +212,46 @@ if (get('s') === 'oyuncu') {
 
 if ($s === 'ozet') {
   $tv = one('SELECT COUNT(*) FROM visits WHERE day=?', [$today]); $yv = one('SELECT COUNT(*) FROM visits WHERE day=?', [date('Y-m-d', strtotime('-1 day'))]);
-  $guests = one('SELECT COUNT(*) FROM devices WHERE user_id IS NULL AND stage>0'); $members = one('SELECT COUNT(*) FROM users');
+  $guests = one('SELECT COUNT(*) FROM devices WHERE user_id IS NULL AND played=1'); $members = one('SELECT COUNT(*) FROM users');
   $ios = one("SELECT COUNT(*) FROM devices WHERE installed>0 AND platform='ios'"); $and = one("SELECT COUNT(*) FROM devices WHERE installed>0 AND platform='android'"); $inst = one('SELECT COUNT(*) FROM devices WHERE installed>0');
-  $pro = one('SELECT COUNT(*) FROM users u WHERE ' . PRO_SQL . '>?', [$now]); $live = one("SELECT COUNT(*) FROM subs WHERE status IN ('active','grace') AND sandbox=0 AND expires>?", [$now]); $new = one('SELECT COUNT(*) FROM users WHERE created>=?', [$dayStart]);
+  $pro = one('SELECT COUNT(*) FROM users u WHERE ' . PRO_SQL . '>?', [$now]); $gpro = one('SELECT COUNT(*) FROM devices d WHERE d.user_id IS NULL AND ' . GUEST_PRO_SQL . '>?', [$now]); $live = one("SELECT COUNT(*) FROM subs WHERE status IN ('active','grace') AND sandbox=0 AND expires>?", [$now]); $new = one('SELECT COUNT(*) FROM users WHERE created>=?', [$dayStart]);
   $tile = fn($t, $v, $x) => "<div><dt>$t</dt><dd>" . n($v) . "</dd><small>$x</small></div>";
   // İlerleme: üyeler hesabından, misafirler cihazından sayılır.
-  $st = [0, 0, 0, 0]; foreach (q('SELECT stage, COUNT(*) c FROM (SELECT stage FROM users UNION ALL SELECT stage FROM devices WHERE user_id IS NULL) t GROUP BY stage') as $r) $st[$r['stage']] = (int)$r['c'];
-  page('Özet', '<dl class="tiles">' . $tile('Bugünkü ziyaretçi', $tv, 'Dün ' . n($yv)) . $tile('Oyuncu', $members + $guests, n($members) . ' üye (bugün ' . n($new) . ' yeni), ' . n($guests) . ' misafir') . $tile('Uygulama kurulumu', $inst, n($ios) . ' iOS, ' . n($and) . ' Android') . $tile('Pro üye', $pro, n($live) . ' mağaza aboneliği') . '</dl>
-    <h2>Son 30 günde günlük ziyaretçi</h2>' . daily(30) . '<div class="two"><section><h2>Oyuncular nereye kadar geldi?</h2>' . bars(['Siteyi açtı' => array_sum($st), 'Kedisi çıktı' => $st[1] + $st[2] + $st[3], 'Genç kediye ulaştı' => $st[2] + $st[3], 'Yetişkin kediye ulaştı' => $st[3]]) . '</section>
-    <section><h2>Son görülen üyeler</h2>' . table(['Takma ad', 'Kedi', 'Son görülme'], array_map(fn($u) => ['<a href="/vetx/?s=oyuncu&amp;id=' . $u['id'] . '">' . h($u['nick']) . '</a>', h($u['cat']) . ', ' . STAGE_NAMES[$u['stage']], ago($u['seen'])], q('SELECT id,nick,cat,stage,seen FROM users ORDER BY seen DESC LIMIT 6')->fetchAll()), 'Henüz üye yok.') . '</section></div>');
+  $st = [0, 0, 0, 0]; foreach (q('SELECT stage, COUNT(*) c FROM (SELECT stage FROM users UNION ALL SELECT stage FROM devices WHERE user_id IS NULL AND played=1) t GROUP BY stage') as $r) $st[$r['stage']] = (int)$r['c'];
+  page('Özet', '<dl class="tiles">' . $tile('Bugünkü ziyaretçi', $tv, 'Dün ' . n($yv)) . $tile('Oyuncu', $members + $guests, n($members) . ' üye (bugün ' . n($new) . ' yeni), ' . n($guests) . ' misafir') . $tile('Uygulama kurulumu', $inst, n($ios) . ' iOS, ' . n($and) . ' Android') . $tile('Pro oyuncu', $pro + $gpro, n($pro) . ' üye, ' . n($gpro) . ' misafir, ' . n($live) . ' mağaza aboneliği') . '</dl>
+    <h2>Son 30 günde günlük ziyaretçi</h2>' . daily(30) . '<div class="two"><section><h2>Oyuncular nereye kadar geldi?</h2>' . bars(['Siteyi açtı' => array_sum($st) + one('SELECT COUNT(*) FROM devices WHERE user_id IS NULL AND played=0'), 'Oyunu açtı' => array_sum($st), 'Kedisi çıktı' => $st[1] + $st[2] + $st[3], 'Genç kediye ulaştı' => $st[2] + $st[3], 'Yetişkin kediye ulaştı' => $st[3]]) . '</section>
+    <section><h2>Son görülen oyuncular</h2>' . table(['Oyuncu', 'Kedi', 'Son görülme'], array_map(fn($u) => [who($u), ($u['cat'] !== '' ? h($u['cat']) . ', ' : '') . STAGE_NAMES[$u['stage']], ago($u['seen'])], q("(SELECT 'u' k, id no, nick, cat, stage, seen FROM users ORDER BY seen DESC LIMIT 8) UNION ALL (SELECT 'm', num, '', '', stage, last_seen FROM devices WHERE user_id IS NULL AND played=1 ORDER BY last_seen DESC LIMIT 8) ORDER BY seen DESC LIMIT 8")->fetchAll()), 'Henüz oyuncu yok.') . '</section></div>');
 }
 
 if ($s === 'oyuncular') {
-  $guest = get('tur') === 'misafir'; $find = $guest ? '' : substr(get('q'), 0, 40); $p = max(1, (int)get('p')); $per = 50; $off = ($p - 1) * $per;
-  $tabs = '<p class="tabs"><a href="/vetx/?s=oyuncular"' . ($guest ? '' : ' aria-current="page"') . '>Üyeler</a><a href="/vetx/?s=oyuncular&amp;tur=misafir"' . ($guest ? ' aria-current="page"' : '') . '>Misafirler</a></p>';
-  if ($guest) {
-    $total = one('SELECT COUNT(*) FROM devices WHERE user_id IS NULL AND stage>0');
-    $rows = array_map(fn($d) => [h($d['cat']), STAGE_NAMES[$d['stage']], n($d['game_day']) . '. gün', n($d['cured']), n($d['coins']), PLATFORMS[$d['platform']] ?? '', $d['installed'] ? 'Kurulu' : 'Tarayıcı', ago($d['last_seen'])],
-      q('SELECT * FROM devices WHERE user_id IS NULL AND stage>0 ORDER BY last_seen DESC LIMIT ? OFFSET ?', [$per, $off])->fetchAll());
-    $body = '<p>Hesap açmadan oynayanlar. Kim oldukları bilinmez, yalnızca ilerlemeleri görünür.</p>' . table(['Kedi', 'Evre', 'Kedi günü', 'İyileşme', 'Altın', 'Cihaz', 'Uygulama', 'Son görülme'], $rows, 'Henüz misafir oyuncu yok.');
-  } else {
-    $like = '%' . addcslashes($find, '%_\\') . '%';
-    $total = one('SELECT COUNT(*) FROM users WHERE nick LIKE ? OR cat LIKE ?', [$like, $like]);
-    $rows = array_map(fn($u) => ['<a href="/vetx/?s=oyuncu&amp;id=' . $u['id'] . '">' . h($u['nick']) . '</a>', h($u['cat']) . ($u['cats'] > 1 ? ' +' . ($u['cats'] - 1) : ''), STAGE_NAMES[$u['stage']], n($u['game_day']) . '. gün', n($u['cured']), n($u['coins']), proText($u['pro']), ago($u['seen'])],
-      q('SELECT u.*, ' . PRO_SQL . ' pro FROM users u WHERE nick LIKE ? OR cat LIKE ? ORDER BY seen DESC LIMIT ? OFFSET ?', [$like, $like, $per, $off])->fetchAll());
-    $body = '<form class="row find" action="/vetx/"><input type="hidden" name="s" value="oyuncular"><input name="q" aria-label="Takma ad veya kedi adı ara" placeholder="Takma ad veya kedi adı" value="' . h($find) . '"><button class="btn">Ara</button></form>'
-      . table(['Takma ad', 'Kedi', 'Evre', 'Kedi günü', 'İyileşme', 'Altın', 'Pro', 'Son görülme'], $rows, $find === '' ? 'Henüz üye yok.' : 'Bu aramaya uyan oyuncu yok.');
+  // Üyeler ve hesap açmadan oynayanlar tek listede. Misafirin kaydı cihazından gelir.
+  $pick = fn(string $k, array $ok) => isset($ok[get($k)]) ? get($k) : '';
+  $kinds = ['' => 'Tümü', 'uye' => 'Üyeler', 'misafir' => 'Misafirler']; $places = ['' => 'Her yerden', 'ios' => 'iOS uygulaması', 'android' => 'Android uygulaması', 'web' => 'Web']; $plans = ['' => 'Pro ve ücretsiz', 'pro' => 'Yalnızca Pro', 'yok' => 'Yalnızca ücretsiz'];
+  $kind = $pick('tur', $kinds); $place = $pick('yer', $places); $plan = $pick('plan', $plans); $find = preg_match('/^.{0,40}/us', get('q'), $m) ? $m[0] : ''; $p = max(1, min(100000, (int)get('p'))); $per = 50; $off = ($p - 1) * $per;
+  $at = ['' => '1', 'ios' => "x.app=1 AND x.platform='ios'", 'android' => "x.app=1 AND x.platform='android'", 'web' => 'x.app=0'][$place];
+  $like = '%' . addcslashes($find, '%_\\') . '%'; $num = preg_match('/^\D*(\d{1,9})$/u', $find, $m) ? (int)$m[1] : 0; $part = []; $arg = [];
+  if ($kind !== 'misafir') {
+    $part[] = "SELECT 'u' k, u.id no, u.nick, u.cat, u.cats, u.stage, u.game_day, u.cured, u.coins, u.seen, " . PRO_SQL . " pro, (SELECT GROUP_CONCAT(DISTINCT x.app, x.platform ORDER BY x.app DESC) FROM devices x WHERE x.user_id=u.id) dev
+      FROM users u WHERE (u.nick LIKE ? OR u.cat LIKE ? OR EXISTS(SELECT 1 FROM devices x WHERE x.user_id=u.id AND x.num=?))" . ($place ? " AND EXISTS(SELECT 1 FROM devices x WHERE x.user_id=u.id AND $at)" : '');
+    array_push($arg, $like, $like, $num);
   }
-  $link = fn(int $x, string $t) => '<a class="btn plain" href="/vetx/?' . h(http_build_query(['s' => 'oyuncular', 'tur' => $guest ? 'misafir' : '', 'q' => $find, 'p' => $x])) . '">' . $t . '</a>';
-  page('Oyuncular', $tabs . $body . '<p class="pager">' . ($p > 1 ? $link($p - 1, 'Önceki') : '') . ($off + $per < $total ? $link($p + 1, 'Sonraki') : '') . ' Toplam ' . n($total) . '</p>');
+  if ($kind !== 'uye') {
+    $part[] = "SELECT 'm' k, d.num no, '' nick, '' cat, d.cats, d.stage, d.game_day, d.cured, d.coins, d.last_seen seen, " . GUEST_PRO_SQL . " pro, CONCAT(d.app, d.platform) dev FROM devices d WHERE d.user_id IS NULL AND d.played=1" . ($find !== '' ? ' AND d.num=?' : '') . ($place ? ' AND ' . str_replace('x.', 'd.', $at) : '');
+    if ($find !== '') $arg[] = $num;
+  }
+  $from = '(' . implode(' UNION ALL ', $part) . ') t' . ($plan ? ' WHERE pro' . ($plan === 'pro' ? '>' : '<=') . $now : '');
+  $total = one("SELECT COUNT(*) FROM $from", $arg);
+  $rows = array_map(fn($r) => [who($r), $r['pro'] > $now ? '<strong>' . proText($r['pro']) . '</strong>' : 'Ücretsiz', implode('<br>', array_map(fn($x) => device($x), array_filter(explode(',', (string)$r['dev'])))) ?: 'Bilinmiyor',
+      ($r['cat'] !== '' ? h($r['cat']) . ', ' : '') . STAGE_NAMES[$r['stage']] . ($r['cats'] > 1 ? ' +' . ($r['cats'] - 1) : ''), $r['stage'] ? n($r['game_day']) . '. gün' : '', n($r['cured']), n($r['coins']), ago($r['seen'])],
+    q("SELECT * FROM $from ORDER BY seen DESC, k, no LIMIT ? OFFSET ?", [...$arg, $per, $off])->fetchAll());
+  $url = fn(array $x) => '/vetx/?' . h(http_build_query(array_filter($x + ['s' => 'oyuncular', 'tur' => $kind, 'yer' => $place, 'plan' => $plan, 'q' => $find], fn($v) => $v !== '')));
+  $tabs = '<p class="tabs">'; foreach ($kinds as $k => $v) $tabs .= '<a href="' . $url(['tur' => $k]) . '"' . ($k === $kind ? ' aria-current="page"' : '') . ">$v</a>"; $tabs .= '</p>';
+  $select = function (string $name, string $label, array $o, string $on) { $r = "<select name=\"$name\" aria-label=\"$label\">"; foreach ($o as $k => $v) $r .= "<option value=\"$k\"" . ($k === $on ? ' selected' : '') . ">$v</option>"; return $r . '</select>'; };
+  $any = $find !== '' || $place !== '' || $plan !== '';
+  page('Oyuncular', $tabs . '<form class="find" action="/vetx/"><input type="hidden" name="s" value="oyuncular"><input type="hidden" name="tur" value="' . $kind . '"><input name="q" aria-label="Takma ad, kedi adı veya oyuncu numarası ara" placeholder="Ad veya oyuncu numarası" value="' . h($find) . '">' . $select('yer', 'Nereden oynuyor', $places, $place) . $select('plan', 'Plan', $plans, $plan) . '<button class="btn">Göster</button></form>'
+    . table(['Oyuncu', 'Plan', 'Nereden', 'Kedi', 'Kedi günü', 'İyileşme', 'Altın', 'Son görülme'], $rows, $any ? 'Bu seçime uyan oyuncu yok.' : 'Henüz oyuncu yok.')
+    . '<p class="pager">' . ($p > 1 ? '<a class="btn plain" href="' . $url(['p' => $p - 1]) . '">Önceki</a>' : '') . ($off + $per < $total ? '<a class="btn plain" href="' . $url(['p' => $p + 1]) . '">Sonraki</a>' : '') . ' Toplam ' . n($total) . '</p>'
+    . '<p class="hint">Misafir, hesap açmadan oynayan kişidir; oyunu web, iOS ya da Android\'de ilk açışında kendiliğinden listelenir. Aynı kişi iki cihazdan oynarsa iki misafir görünür; ikisinde de aynı hesaba girerse tek üye olur. Oyuncu kendi numarasını oyunda Menü\'nün altında görür; üye de numarasıyla aranabilir. Oyun istatistiğini kapatanlar listelenmez.</p>');
 }
 
 if ($s === 'ziyaret') {
@@ -226,21 +267,21 @@ if ($s === 'ziyaret') {
 
 if ($s === 'pro') {
   $codes = q('SELECT * FROM codes ORDER BY used_at>0, created DESC LIMIT 300')->fetchAll();
-  $mem = q('SELECT u.id, u.nick, u.pro_until, ' . PRO_SQL . ' pro FROM users u WHERE ' . PRO_SQL . '>? ORDER BY pro LIMIT 200', [$now])->fetchAll();
+  $mem = q("SELECT * FROM (SELECT 'u' k, u.id no, u.nick, u.pro_until, " . PRO_SQL . " pro FROM users u UNION ALL SELECT 'm', d.num, '', d.pro_until, " . GUEST_PRO_SQL . ' FROM devices d WHERE d.user_id IS NULL) t WHERE pro>? ORDER BY pro LIMIT 200', [$now])->fetchAll();
   page('Pro', '<p>Pro, iPhone ve Android uygulamasında mağaza aboneliği olarak satılır. Kodlar hediye içindir ve yalnızca web sitesinde kullanılır.</p>
     <section><h2>Hediye kodu üret</h2>' . form('kod-uret', '<label for="count">Adet</label><input id="count" name="count" type="number" min="1" max="100" value="1" required><label for="cdays">Süre (gün, 0 = süresiz)</label><input id="cdays" name="days" type="number" min="0" max="3650" value="365" required><label for="note">Not</label><input id="note" name="note" maxlength="60" placeholder="Kime, ne için"><button class="btn">Üret</button>', 'form') . '</section>
     <h2>Kodlar</h2>' . table(['Kod', 'Süre', 'Not', 'Durum', ''], array_map(fn($c) => ['<code>' . dashed($c['code']) . '</code>', days((int)$c['days']), h($c['note']), $c['used_at'] ? h($c['used_nick']) . ' kullandı, ' . date('d.m.Y', (int)$c['used_at']) : 'Kullanılmadı', $c['used_at'] ? '' : form('kod-sil', '<input type="hidden" name="code" value="' . h($c['code']) . '"><button class="link">Sil</button>')], $codes), 'Henüz kod yok.') . '
-    <h2>Pro üyeler</h2>' . table(['Takma ad', 'Süre', 'Kaynak'], array_map(fn($m) => ['<a href="/vetx/?s=oyuncu&amp;id=' . $m['id'] . '">' . h($m['nick']) . '</a>', proText($m['pro']), $m['pro'] > $m['pro_until'] ? 'Mağaza' : 'Kod veya panel'], $mem), 'Henüz Pro üye yok.'));
+    <h2>Pro oyuncular</h2>' . table(['Oyuncu', 'Süre', 'Kaynak'], array_map(fn($m) => [who($m), proText($m['pro']), $m['pro'] > $m['pro_until'] ? 'Mağaza' : ($m['k'] === 'u' ? 'Kod veya panel' : 'Panel')], $mem), 'Henüz Pro oyuncu yok.'));
 }
 
 if ($s === 'magaza') {
   $url = (isHttps() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . '/api/bildirim.php?k=' . hookKey(); $cron = (int)setting('cron_at');
   $box = fn(string $w, bool $on, string $f) => $on ? '<p class="ok">Anahtar kayıtlı, satış açık.</p>' . form('magaza-dene', '<input type="hidden" name="which" value="' . $w . '"><button class="btn">Bağlantıyı dene</button>') . '<details><summary>Anahtarı değiştir veya sil</summary>' . $f . form('anahtar-sil', '<input type="hidden" name="which" value="' . $w . '"><button class="btn danger">Anahtarı sil, satışı kapat</button>') . '</details>' : '<p>Anahtar yok. Uygulamada Pro satışı kapalı görünür.</p>' . $f;
-  $subs = q('SELECT b.*, u.nick FROM subs b LEFT JOIN users u ON u.id=b.user_id ORDER BY b.created DESC LIMIT 200')->fetchAll();
+  $subs = q('SELECT b.*, u.nick, d.num FROM subs b LEFT JOIN users u ON u.id=b.user_id LEFT JOIN devices d ON d.id=b.device ORDER BY b.created DESC LIMIT 200')->fetchAll();
   $cnt = fn(string $w) => one("SELECT COUNT(*) FROM subs WHERE status IN ('active','grace') AND sandbox=0 AND expires>? AND $w", [$now]);
   page('Mağaza', '<dl class="tiles"><div><dt>Etkin abonelik</dt><dd>' . n($cnt('1')) . '</dd></div><div><dt>App Store</dt><dd>' . n($cnt("platform='ios'")) . '</dd></div><div><dt>Google Play</dt><dd>' . n($cnt("platform='android'")) . '</dd></div><div><dt>Yıllık plan</dt><dd>' . n($cnt("product='vetegg_pro_yillik'")) . '</dd></div></dl>'
     . ($cron > $now - 3 * 3600 ? '' : '<p class="err">Saatlik abonelik kontrolü ' . ($cron ? ago($cron) . ' çalıştı, sonra durdu' : 'hiç çalışmadı') . '. Kurulumu README dosyasındaki “Mağaza satışı” bölümünde.</p>')
-    . '<h2>Abonelikler</h2>' . table(['Üye', 'Mağaza', 'Plan', 'Durum', 'Bitiş', 'Başlangıç'], array_map(fn($b) => [$b['nick'] !== null ? '<a href="/vetx/?s=oyuncu&amp;id=' . $b['user_id'] . '">' . h($b['nick']) . '</a>' : 'Hesapsız', PLATFORMS[$b['platform']] ?? '', PRODUCTS[$b['product']] ?? h($b['product']), subState($b), date('d.m.Y', (int)$b['expires']), date('d.m.Y', (int)$b['created'])], $subs), 'Henüz abonelik yok.')
+    . '<h2>Abonelikler</h2>' . table(['Oyuncu', 'Mağaza', 'Plan', 'Durum', 'Bitiş', 'Başlangıç'], array_map(fn($b) => [$b['nick'] !== null || $b['num'] ? who(['k' => $b['nick'] !== null ? 'u' : 'm', 'no' => $b['nick'] !== null ? $b['user_id'] : $b['num'], 'nick' => $b['nick']]) : 'Hesapsız', PLATFORMS[$b['platform']] ?? '', PRODUCTS[$b['product']] ?? h($b['product']), subState($b), date('d.m.Y', (int)$b['expires']), date('d.m.Y', (int)$b['created'])], $subs), 'Henüz abonelik yok.')
     . '<div class="two"><section><h2>App Store</h2>' . $box('apple', appleReady(), form('apple', '<label for="issuer">Issuer ID</label><input id="issuer" name="issuer" autocomplete="off" required><label for="key_id">Key ID</label><input id="key_id" name="key_id" maxlength="10" autocomplete="off" required><label for="key">.p8 dosyasının içeriği</label><textarea id="key" name="key" rows="5" autocomplete="off" spellcheck="false" required></textarea><button class="btn">Kaydet</button>', 'form')) . '</section>
     <section><h2>Google Play</h2>' . $box('google', googleReady(), form('google', '<label for="json">Hizmet hesabı JSON dosyasının içeriği</label><textarea id="json" name="json" rows="5" autocomplete="off" spellcheck="false" required></textarea><button class="btn">Kaydet</button>', 'form')) . '</section></div>
     <h2>Bildirim adresi</h2><p>Yenileme, iptal ve iadeyi mağazalar buraya bildirir. App Store Connect\'e iş akışı yazar. Google\'da Pub/Sub push aboneliğine bunu yaz. Kimseyle paylaşma.</p><p class="hook"><code>' . h($url) . '</code></p>
