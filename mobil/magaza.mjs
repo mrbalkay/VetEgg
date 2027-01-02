@@ -114,6 +114,15 @@ if (group?.id) for (const u of metin.abonelikler) {
     const p = near(await get(`/v1/subscriptions/${sub.id}/pricePoints?filter[territory]=${YER}&limit=8000`), u.fiyat);
     await post('subscriptionPrices', { startDate: null }, { subscription: one('subscriptions', sub.id), territory: one('territories', YER), subscriptionPricePoint: one('subscriptionPricePoints', p.id) }); return `${p.attributes.customerPrice} TL`;
   });
+  // Apple, satış yalnızca Türkiye'de açık olsa da her ülkede fiyat ister; yoksa abonelik "MISSING_METADATA" kalır ve gönderilemez.
+  // Türkiye fiyatının Apple'ın hesapladığı karşılıkları girilir, satış yeri değişmez.
+  await step(`${u.kimlik} diğer ülke fiyatları`, async () => {
+    const all = await get(`/v1/subscriptions/${sub.id}/prices?include=territory,subscriptionPricePoint&limit=200`), has = new Set(all.map(x => x.relationships.territory.data.id));
+    const base = all.find(x => x.relationships.territory.data.id === YER)?.relationships.subscriptionPricePoint.data.id; if (!base) throw new Todo('Türkiye fiyatı okunamadı');
+    const todo = (await get(`/v1/subscriptionPricePoints/${base}/equalizations?include=territory&filter[planType]=UPFRONT&limit=8000`)).filter((x, i, l) => { const t = x.relationships.territory.data.id; return !has.has(t) && l.findIndex(y => y.relationships.territory.data.id === t) === i; }), n = todo.length;
+    await Promise.all(Array.from({ length: 4 }, async () => { for (let p; (p = todo.pop());) await post('subscriptionPrices', { startDate: null }, { subscription: one('subscriptions', sub.id), territory: one('territories', p.relationships.territory.data.id), subscriptionPricePoint: one('subscriptionPricePoints', p.id) }); }));
+    return `${has.size + n} ülke, ${n} yeni`;
+  });
   await step(`${u.kimlik} inceleme görüntüsü`, async () => {
     const file = new URL('magaza/pro.jpg', import.meta.url), old = await none(`/v1/subscriptions/${sub.id}/appStoreReviewScreenshot`);
     if (old?.attributes.sourceFileChecksum === md5(file) && old.attributes.assetDeliveryState?.state !== 'FAILED') return 'zaten var';

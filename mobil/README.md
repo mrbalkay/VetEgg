@@ -30,7 +30,7 @@ Oyunun kendisi (`../web/index.html`, `web/js`, `web/css`) uygulamaya gömülür,
 
 - TestFlight'a derleme, iç test grubu ve hesap sahibini test kullanıcısı olarak ekleme
 - Mağaza adı, açıklama, anahtar kelimeler, kategori, yaş derecesi, ekran görüntüleri, gizlilik adresi; uygulama ücretsiz, satış ülkesi Türkiye
-- `VetEgg Pro` abonelik grubu, aylık ve yıllık ürünler, fiyat, inceleme görüntüsü
+- `VetEgg Pro` abonelik grubu, aylık ve yıllık ürünler, fiyat, inceleme görüntüsü. Apple satış yapılmayan ülkeler için de fiyat ister, Türkiye fiyatının karşılıkları girilir; satış yalnızca Türkiye'de açıktır
 - Abonelik bildirim adresi ve inceleme iletişim bilgisi (hesaptaki başka bir uygulamadan alınır, günlüğe yazılmaz)
 
 Metinler ve ilk fiyatlar `magaza/metinler.json` içindedir. Fiyat yalnızca ilk kez yazılır, sonra App Store Connect'te değiştirdiğin geçerli kalır. Metinler ise her çalıştırmada bu dosyadan yenilenir. Derleme almadan yalnızca bunları yenilemek için Run workflow'da platform **magaza** seçilir.
