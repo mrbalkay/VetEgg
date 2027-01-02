@@ -1,9 +1,9 @@
 name: App Store nöbetçisi
 
-# Saatte bir bakar. Eksikler tamamlanınca uygulamayı Apple'ın incelemesine gönderir; onaylanınca inceleme sırasında
+# Saatte iki kez bakar (GitHub yoğunken bazılarını atlar). Eksikler tamamlanınca uygulamayı Apple'ın incelemesine gönderir; onaylanınca inceleme sırasında
 # bekletilen oyun güncellemesini yayınlar ve kendini kapatır. Apple reddederse hata verip (GitHub e-posta atar) kapanır.
 on:
-  schedule: [{ cron: '23 * * * *' }]
+  schedule: [{ cron: '11,41 * * * *' }]
   workflow_dispatch:
 
 permissions: { contents: read, actions: write }
