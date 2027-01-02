@@ -24,6 +24,14 @@ async function site() {
   for (const f of ['destek.php', 'gizlilik.php', 'kosullar.php']) if (!(await fetch(`${SITE}/${f}`, t).catch(() => null))?.ok) bad.push(`${f} sayfası sitede yok: site güncellenmeli.`);
   return bad;
 }
+// Apple neyin eksik olduğunu söylemez; parçaların durumu yazılır ki eksik olan bulunsun.
+async function parts(id) {
+  const q = async (name, path, f) => { try { const d = await get(`/v1/subscriptions/${id}/${path}`); return `${name}: ${f(d)}`; } catch (e) { return `${name}: ${e.status === 404 ? 'yok' : e.message}`; } };
+  const st = l => l.map(x => `${x.attributes.locale ?? ''} ${x.attributes.state ?? '?'}`.trim()).join(', ') || 'yok';
+  return (await Promise.all([q('metin', 'subscriptionLocalizations?limit=50', st), q('taslak', 'versions?limit=50', st), q('fiyat', 'prices?limit=200', l => `${l.length} ülke`),
+    q('görüntü', 'appStoreReviewScreenshot', d => `${d.attributes.assetDeliveryState?.state} ${(d.attributes.assetDeliveryState?.errors ?? []).map(e => e.code).join()}`.trim()), q('satış yeri', 'subscriptionAvailability', () => 'var'),
+  ])).join('; ');
+}
 try {
   const app = await findApp(); if (!app) end('eksik', ['Uygulama kaydı yok.']);
   const versions = await get(`/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=50`), state = v => v.attributes.appVersionState;
@@ -49,7 +57,7 @@ try {
     if (d) items.push([kind, type, d.id]); else if (!all.some(x => DONE.includes(x.attributes.state))) bad.push(`${name}: gönderilecek taslak yok.`);
   };
   for (const s of subs) {
-    if (s.attributes.state === 'MISSING_METADATA') bad.push(`${s.attributes.productId}: bilgileri eksik (MISSING_METADATA).`);
+    if (s.attributes.state === 'MISSING_METADATA') bad.push(`${s.attributes.productId}: bilgileri eksik (MISSING_METADATA). ${await parts(s.id)}`);
     await draft(`/v1/subscriptions/${s.id}`, 'subscriptionVersion', 'subscriptionVersions', s.attributes.productId);
   }
   if (group) await draft(`/v1/subscriptionGroups/${group.id}`, 'subscriptionGroupVersion', 'subscriptionGroupVersions', 'Abonelik grubu');
