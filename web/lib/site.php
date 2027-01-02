@@ -21,8 +21,8 @@ function site(string $id, string $title, string $desc, string $body): never {
 <meta name="description" content="<?= h($desc) ?>">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="/css/font.css">
-<link rel="stylesheet" href="/site/site.css?v=26">
-<?php if (!$app): ?><script type="module" src="/site/site.js?v=26"></script>
+<link rel="stylesheet" href="/site/site.css?v=27">
+<?php if (!$app): ?><script type="module" src="/site/site.js?v=27"></script>
 <?php endif ?></head>
 <body data-sayfa="<?= h($id) ?>"<?= $app ? ' class="sade"' : '' ?>>
 <?php if (!$app): ?><a class="atla" href="#sayfa">İçeriğe geç</a>

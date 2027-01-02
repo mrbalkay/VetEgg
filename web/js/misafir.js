@@ -8,7 +8,7 @@ const { sin, cos, atan2, PI, random, hypot, min, max, abs, floor } = Math;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), wrap = a => atan2(sin(a), cos(a));
 const GAP = [1.06, .94, .8, .62], FACE = [.72, .8, .6, .3], NEED = { koku: 2, odul: 4, oyna: 6, sev: 2, uyku: 1 };
 
-export function createPals({ world, cam, host, onPlane, put, box, std, ball, bit, hearts, sparkle, happy, calm, hooks }) {
+export function createPals({ world, cam, host, onPlane, put, box, std, ball, bit, hearts, sparkle, happy, calm, hooks, arrive }) {
   const root = new T.Group(); world.add(root); let guest = null, info = null, act = null, auto = null, scene = null, wait = 4, t = 0, stage = 'kutu', open = 0, door = 0, down = false, moved = 0, lastP = null, bye = null, dark = 0, love = [0, 0], turnCap = 0;
   const X = V(0, 0, 1), Y = V(0, 1, 0);
   /* ---------- Eşyalar ---------- */
@@ -41,7 +41,7 @@ export function createPals({ world, cam, host, onPlane, put, box, std, ball, bit
   function enter(next) {
     info = { ...next }; guest = new Cat({ coat: next.coat, stage: next.stage }); guest.dress({ mess: .12 }); world.add(guest.root); guest.onStep = () => snd.step(); guest.onLand = () => snd.land(); root.visible = true; hide(); act = auto = scene = bye = null; wait = 5; stage = 'kutu'; open = door = 0; dark = 0; t = 0; love = [0, 0]; turnCap = 0; down = false; for (const k in beats) delete beats[k];
     const k = sz(), b = .9 + .2 * guest.size; bag.scale.setScalar(b); bag.position.set(GAP[info.lv] * k + .12, .02, -1.25); bag.rotation.y = -.22; guest.root.position.set(bag.position.x, .12, bag.position.z - .12); guest.heading = guest.p.turn = -.22; guest.stay = true; guest.loaf = 1; guest.p.loaf = 1; guest.nod = .25;
-    const h = H(); h.hops = []; rest(h); h.root.position.set(-1.9, 0, .2); sit(0); snd.rustle();
+    const h = H(); h.hops = []; rest(h); arrive(seat(0).x, seat(0).z); snd.rustle();
   }
   function leave() { if (!guest) return; cancel(); const h = H(); if (h) { rest(h); h.stay = false; h.hops = []; h.root.position.set(0, 0, 0); h.heading = 0; } guest.dispose(); guest = null; info = null; root.visible = false; }
   function unlock() { if (stage !== 'kutu') return; stage = 'cikiyor'; door = 1; snd.pop(360); snd.bounce(.3); voice(1, snd.mew); rest(guest); const p = seat(1), me = guest; setTimeout(() => { if (guest !== me || stage !== 'cikiyor') return; go(1, bag.position.x - .15, bag.position.z + 1.05, 1); go(1, p.x, p.z, 1); }, 650); }
