@@ -235,3 +235,8 @@ Amaç: bakım bir düğmeye basmak değil, elle yapılan bir iş olsun.
 - **Misafir:** `devices.num` oyuncu numarasıdır, oyunda Menü'nün altında da yazar. Sayfasında oyun kaydı, ziyaretleri, aboneliği ve Pro işlemleri vardır. Kedinin adı gönderilmez.
 - **Pro:** Hesapsız satın alım `subs.device` ile misafire bağlanır. Panelden misafire Pro verilebilir (`devices.pro_until`), oyun bunu `hit` yanıtından öğrenir. Hesap açılınca ya da giriş yapılınca ikisi de hesaba geçer.
 - **Gizlilik:** Oyun istatistiğini kapatan listelenmez, satın alımı numaraya bağlanmaz ama çalışır.
+
+## Oyunun adı
+
+- Tam ad "VetEgg: Veterinerlik ve Kedi Bakım Oyunu": sitede, açılış ekranında ve ana ekrana eklemede. App Store adı en çok 30 karakter olduğundan orada ad "VetEgg: Veterinerlik Oyunu", alt başlık "Kedi bakım ve klinik oyunu". Simgenin altında "VetEgg" yazar.
+- Apple'ın inceleme sorularının yanıtları `mobil/magaza/apple-yanit.txt` dosyasındadır, notlara buradan yazılır.

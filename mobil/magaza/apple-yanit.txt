@@ -1,0 +1,31 @@
+VetEgg: Veterinerlik Oyunu - information for App Review
+
+1. SCREEN RECORDING
+The recording was captured on a physical iPhone and is attached to our reply in App Store Connect. It starts with launching the app and shows: hatching the egg, feeding and caring for the kitten, the clinic, account registration, logout, login, account deletion, and the VetEgg Pro purchase. The app has no user-generated content that other people can see: no chat, no sharing, no public profiles. The kitten's name and the account nickname are visible only to the player.
+
+2. PURPOSE AND AUDIENCE
+VetEgg is a Turkish-language virtual kitten and veterinary game for children aged about 6 to 12 and families. The player receives an egg, warms it until a kitten hatches, then feeds, grooms, plays with and heals it, and runs a small animal clinic. It teaches responsibility for a pet and gentle, routine care (food, water, litter, brushing, vaccines, check-ups) without a real animal. Vet scenes are cartoon-like and bloodless. The kitten never dies and there is no penalty for being away. The game is not veterinary advice.
+
+3. HOW TO ACCESS THE MAIN FEATURES
+No login, sample file or setup is needed.
+- Tap the egg repeatedly until it hatches, then name the kitten.
+- Use the buttons at the bottom of the screen to feed, care for, play with and examine the kitten, and to open the clinic.
+- Optional account (sync between devices): Menu (top right) > "Hesap aç". Answer the adult question (a multiplication), choose any nickname and a 6-digit PIN. No email, phone number or real name is asked.
+- Logout: Menu > "Hesabım" > "Çıkış yap". Login: Menu > "Hesap aç" > "Zaten hesabım var".
+- Account deletion: Menu > "Hesabım" > "Hesabı sil", enter the PIN. The account and its server data are deleted at once.
+- A demo account is not needed, because registration takes a few seconds and needs no verification.
+
+4. EXTERNAL SERVICES
+- Apple In-App Purchase (StoreKit) for payment, and the App Store Server API to verify subscriptions.
+- Our own server, vetegg.balkay.net: optional accounts, saved games, subscription status, and basic first-party play statistics. The statistics can be turned off in the menu.
+- GitHub (file hosting): the app downloads updated web assets of the same game from there. This never changes the purpose of the app or its purchases.
+There are no ads, no third-party analytics or tracking, no third-party login and no AI services.
+
+5. REGIONAL DIFFERENCES
+None. The app is offered in Turkey only, in Turkish, and works the same for every user. Please use a Turkey storefront sandbox account to see the subscriptions.
+
+6. REGULATED INDUSTRY OR THIRD-PARTY MATERIAL
+The app does not operate in a regulated industry and gives no medical advice. It uses no protected third-party brands or characters. All sound recordings are public domain (CC0); the font and code libraries have open licences.
+
+7. IN-APP PURCHASES
+One optional auto-renewable subscription group, "VetEgg Pro", in two durations: monthly (vetegg_pro_aylik) and yearly (vetegg_pro_yillik). Both unlock the same things: up to 4 kittens instead of 1, the sea and forest rooms, and the bow tie and flower crown. All care, treatment, clinic and mini games are free. To see it: Menu > "Ücretsiz ve Pro". A parental gate (a multiplication question) appears before the purchase. "Satın alımı geri yükle" on the same screen restores it. In-game coins are earned by playing and cannot be bought.

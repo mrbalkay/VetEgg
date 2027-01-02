@@ -1,5 +1,5 @@
 {
-  "id": "/", "name": "VetEgg", "short_name": "VetEgg", "lang": "tr", "start_url": "oyun.html", "scope": "./", "display": "standalone",
+  "id": "/", "name": "VetEgg: Veterinerlik ve Kedi Bakım Oyunu", "short_name": "VetEgg", "lang": "tr", "start_url": "oyun.html", "scope": "./", "display": "standalone",
   "description": "Yumurtadan çıkan yavru kediyi besle, temizle, muayene et ve büyüt.",
   "background_color": "#ffc53d", "theme_color": "#ffc53d", "categories": ["games", "kids", "education"],
   "icons": [

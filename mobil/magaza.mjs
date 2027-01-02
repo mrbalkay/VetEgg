@@ -7,6 +7,8 @@ import { AscError, EDITABLE, call, die, findApp, get, none, one, patch, post } f
 
 const { DERLEME_NO, GITHUB_STEP_SUMMARY, BEKLE = '1500' } = process.env, SITE = 'https://vetegg.balkay.net', BILDIRIM = `${SITE}/api/bildirim.php`, YER = 'TUR', DIL = 'tr';
 const metin = JSON.parse(readFileSync(new URL('magaza/metinler.json', import.meta.url), 'utf8'));
+// Apple'ın inceleme sorularının yanıtları. Aynı metin App Review sayfasındaki yanıta da yapıştırılır.
+const yanit = readFileSync(new URL('magaza/apple-yanit.txt', import.meta.url), 'utf8').trim();
 const report = []; let bad = 0;
 async function step(name, work) {
   try { const r = await work(); report.push(`✅ ${name}${typeof r === 'string' ? `: ${r}` : ''}`); return r; }
@@ -135,9 +137,9 @@ if (group?.id) for (const u of metin.abonelikler) {
 const owner = (await get('/v1/users?filter[roles]=ACCOUNT_HOLDER&limit=1').catch(() => []))[0]?.attributes;
 await step('İnceleme iletişimi', async () => {
   if (!version?.id) throw new Todo('sürüm yok'); const old = await none(`/v1/appStoreVersions/${version.id}/appStoreReviewDetail`); let c = null;
-  if (old?.attributes.contactPhone) { if (old.attributes.notes !== metin.incelemeNotu) await patch('appStoreReviewDetails', old.id, { notes: metin.incelemeNotu }); return 'zaten var'; }
+  if (old?.attributes.contactPhone) { if (old.attributes.notes?.trim() !== yanit) await patch('appStoreReviewDetails', old.id, { notes: yanit }); return 'zaten var, notlar güncel'; }
   for (const a of await get('/v1/apps?limit=50')) { if (a.id === app.id) continue; const d = (await none(`/v1/apps/${a.id}/betaAppReviewDetail`))?.attributes; if (d?.contactPhone && d.contactEmail) { c = d; break; } }
-  const a = { contactFirstName: c?.contactFirstName ?? owner?.firstName, contactLastName: c?.contactLastName ?? owner?.lastName, contactEmail: c?.contactEmail ?? owner?.username, ...(c && { contactPhone: c.contactPhone }), demoAccountRequired: false, notes: metin.incelemeNotu };
+  const a = { contactFirstName: c?.contactFirstName ?? owner?.firstName, contactLastName: c?.contactLastName ?? owner?.lastName, contactEmail: c?.contactEmail ?? owner?.username, ...(c && { contactPhone: c.contactPhone }), demoAccountRequired: false, notes: yanit };
   old ? await patch('appStoreReviewDetails', old.id, a) : await post('appStoreReviewDetails', a, { appStoreVersion: one('appStoreVersions', version.id) });
   if (!c) throw new Todo('telefon numarası bulunamadı, inceleme öncesi girilmeli'); return 'diğer uygulamadaki bilgiler kullanıldı';
 });

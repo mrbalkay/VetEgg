@@ -122,7 +122,7 @@ function build() {
   $('top').hidden = $('dock').hidden = s.phase !== 'home';
   scene.className = '';
   if (s.phase === 'egg') {
-    ui.innerHTML = `${G ? '' : A.room()}<div class="intro"><div class="plate"><h1>VetEgg</h1><p>Sana bir yumurta hediye! Dokunarak ısıt, bakalım içinden kim çıkacak.</p></div>
+    ui.innerHTML = `${G ? '' : A.room()}<div class="intro"><div class="plate"><h1>VetEgg<small>Veterinerlik ve Kedi Bakım Oyunu</small></h1><p>Sana bir yumurta hediye! Dokunarak ısıt, bakalım içinden kim çıkacak.</p></div>
       <button id="egg" aria-label="Yumurtayı ısıt">${G ? '' : A.egg(s.warmth)}</button><div id="warm"><b style="width:${s.warmth}%"></b></div>${loginBtn()}${s.den.length ? '<button class="go" data-open="cats">Diğer kedilerim</button>' : ''}</div>`;
   } else if (s.phase === 'naming') {
     ui.innerHTML = `${G ? '' : A.room()}<div class="intro"><div class="plate"><p>Bir yavru kedi! Ona ne isim verelim?</p>

@@ -47,6 +47,7 @@ button { cursor: pointer; touch-action: manipulation; }
 
 .intro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; padding: calc(4cqh + env(safe-area-inset-top)) 16px calc(5cqh + env(safe-area-inset-bottom)); text-align: center; }
 .intro h1 { margin: 0; font-size: clamp(52px, 13cqh, 104px); font-weight: 800; line-height: .9; }
+.intro h1 small { display: block; margin-top: 8px; font-size: clamp(18px, 2.6cqh, 22px); font-weight: 800; line-height: 1.15; }
 .intro p { margin: 6px auto 0; max-width: 24em; font-size: 20px; font-weight: 700; line-height: 1.25; }
 .intro .plate { background: #fff; border: var(--line); border-radius: 22px; padding: 14px 24px; max-width: 100%; }
 #egg { padding: 0; border: 0; background: none; height: min(56cqh, 88cqw); aspect-ratio: 290 / 330; border-radius: 45%; }
